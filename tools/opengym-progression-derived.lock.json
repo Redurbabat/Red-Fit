@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
   "upstreamCommit": "8fb98b16861a2728652302a7e6e30c50548493a0",
-  "derivedTotalBytes": 2118361,
+  "derivedTotalBytes": 2118933,
   "overrides": {
     "accent.js": {
       "upstreamSha": "e0c2afd9e8aefa3660b290555828873e5870ed43",
-      "derivedSha": "dbb7ddfb660521f7a0c3f7461c2faca9df8d7b8b",
-      "reason": "RED Fit product branding; existing protocol and storage compatibility retained"
+      "derivedSha": "2c5b87a9406d0285ca9c6c0b9d639ed2212d623f",
+      "reason": "RED Fit lime gorilla branding; legacy red accent resolves to default without rewriting stored preferences."
     },
     "api.js": {
       "upstreamSha": "4ec876e99a5e04537c453a7ced37144a6705c26e",
@@ -25,8 +25,8 @@
     },
     "mobile.js": {
       "upstreamSha": "fe5d0605016107611d0ecafd40acee86f164437c",
-      "derivedSha": "22429625aac13ef4c2c1c188917cf6bb0de80474",
-      "reason": "RED Fit product branding; existing protocol and storage compatibility retained"
+      "derivedSha": "697cf941642a18d709a4d3f9d2317941ef90188b",
+      "reason": "RED Fit native local storage; optional strict writes propagate persistence errors rather than silently accepting failure."
     },
     "modules.js": {
       "upstreamSha": "477b8f2994e19dcfb6fea221a266ed0241e7fe15",
