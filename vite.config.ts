@@ -1,6 +1,6 @@
-/// <reference types="vitest/config" />
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
+import { configDefaults } from "vitest/config";
 import { VitePWA } from "vite-plugin-pwa";
 
 export default defineConfig({
@@ -44,6 +44,8 @@ export default defineConfig({
     }),
   ],
   test: {
+    // Vendored openGym and node:test QA have independent test runners.
+    exclude: [...configDefaults.exclude, "vendor/**", "tools/opengym-qa/**"],
     environment: "happy-dom",
     setupFiles: ["./vitest.setup.ts"],
   },
