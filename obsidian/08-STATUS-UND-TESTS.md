@@ -361,6 +361,9 @@ Nächster konkreter Schritt:
 ## 2026-12-25 — Gemeinsames Backup, Diagnose für den iPhone-UI-Test, Cloudflare geprüft
 
 - **Backup:** „Backup exportieren“ (JSON und ZIP) enthält jetzt auch Ernährung, Wasser und Ziele unter dem Zusatzschlüssel `redfitNutrition` (`src/nutrition/combined-backup.js`). Der Import ergänzt Mahlzeiten und löscht keine; alte Sicherungen und `redfit-ios`-Dateien bleiben lesbar. Die automatische Trainingskopie ist unverändert.
-- **iPhone-UI-Test `testNativePlanExerciseAndWorkout`:** weiterhin **nicht gelöst**. Der Test wartet jetzt auf den gefilterten Treffer. Bei einem Fehler gibt der Workflow Meldung und Bildschirmaufbau im Log aus. Run `51818192565` startete nicht: „an Actions budget is preventing further use“. Kein Budget geändert.
+- **iPhone-UI-Tests:** Run `51822891159` (Commit `c8085251`): Simulator-Build, Gerätebuild und Prüfung des unsignierten IPA erfolgreich; zwei UI-Tests rot.
+  - `testNativePlanExerciseAndWorkout`: „Plan erstellen“ war nach dem Tippen nicht offen. Vermutete Ursache: Die erste Kernmeldung `ready:false` ersetzte den Startcache und baute die Tabs neu auf. Korrigiert in `RFAppModel.receive` (Commit `c0858cd9`).
+  - `testNativeNavigationWaterAndColdRestart`: Nach dem Neustart stand noch der alte Cachewert. Der Cache wird jetzt regelmäßig und beim Verlassen der App geschrieben; der Test wartet auf den Wert des Kerns.
+  - **Korrektur noch nicht nachgewiesen:** Vier Läufe danach (zuletzt `51835447266`) erhielten von GitHub keinen macOS-Runner („capacity constraints“), 0 Schritte ausgeführt.
 - **Cloudflare:** `npm ci`, `npm run build` und `wrangler deploy --dry-run` laufen auf sauberem Checkout durch. Ohne `dist/` erscheint der in `docs/CLOUDFLARE-DEPLOY.md` beschriebene Fehler. Wahrscheinlich fehlt der Build command im Dashboard; das echte Build-Log wurde nicht eingesehen. Nichts veröffentlicht.
-- **Nachweise:** Vitest 671 Dateien, 8.046/8.046; iOS-Node-Prüfungen 26/26; Export und Import zwischen zwei getrennten Browserprofilen (80 g = 296 kcal). Kein iOS-Build in dieser Sitzung.
+- **Nachweise:** Vitest 671 Dateien, 8.046/8.046; iOS-Node-Prüfungen 26/26; Export und Import zwischen zwei getrennten Browserprofilen (80 g = 296 kcal).
