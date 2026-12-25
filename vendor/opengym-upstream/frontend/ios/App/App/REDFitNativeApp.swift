@@ -52,7 +52,9 @@ struct RFRecord: Identifiable {
     var active: RFRecord { data.record("active") }
     var hasActive: Bool { !active.id.isEmpty }
     var ready: Bool { data.bool("ready") }
-    var accent: Color { Color(red: 0.12, green: 0.75, blue: 0.26) }
+    var accent: Color { RFTheme.accent }
+    /// Every native view observes the model, so changing the look redraws them all.
+    @Published var look = RFLook.current { didSet { RFLook.current = look } }
     func receive(_ message: Any) {
         guard let envelope = message as? [String: Any], envelope["v"] as? Int == 1 else { return }
         if envelope["type"] as? String == "error" { error = envelope["message"] as? String; return }
@@ -203,13 +205,13 @@ struct RFRootView: View {
                 }
                 .tabBarMinimizeBehavior(.onScrollDown)
                 .modifier(RFOptionalAccessory(model: model))
-                .overlay(alignment: .top) {
+                .overlay(alignment: model.look != .classic && model.selected == "home" ? .topLeading : .top) {
                     if !model.live {
                         Label("Aktualisiere …", systemImage: "arrow.triangle.2.circlepath")
                             .font(.caption.weight(.semibold))
                             .padding(.horizontal, 12).padding(.vertical, 6)
                             .glassEffect(.regular, in: .capsule)
-                            .padding(.top, 2)
+                            .padding(.top, 2).padding(.leading, 20)
                             .transition(.move(edge: .top).combined(with: .opacity))
                             .accessibilityLabel("Daten werden aktualisiert")
                     }
@@ -221,7 +223,14 @@ struct RFRootView: View {
             }
         }
         .tint(model.accent)
-        .preferredColorScheme(model.data.string("theme") == "dark" ? .dark : model.data.string("theme") == "light" ? .light : nil)
+        // The root view is hosted inside a UIKit container, where preferredColorScheme never reaches
+        // the window: "Dunkel" stayed light on a light iPhone.
+        .onChange(of: model.data.string("theme"), initial: true) { _, theme in
+            let style: UIUserInterfaceStyle = theme == "dark" ? .dark : theme == "light" ? .light : .unspecified
+            for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+                for window in scene.windows { window.overrideUserInterfaceStyle = style }
+            }
+        }
         .sheet(isPresented: $model.originalVisible, onDismiss: { model.perform("refresh") }) {
             NavigationStack {
                 RFOriginalView(model: model).ignoresSafeArea(edges: .bottom)
@@ -274,7 +283,7 @@ private struct RFTrainingView: View {
     @State private var source = "free"
     @Namespace private var zoom
     var body: some View {
-        List {
+        List { Group {
             Section {
                 Button(model.hasActive ? "Training fortsetzen" : "Freies Training starten", systemImage: "play.fill") {
                     source = "free"
@@ -287,19 +296,24 @@ private struct RFTrainingView: View {
             Section("Deine Trainingspläne") {
                 if model.data.records("routines").isEmpty { ContentUnavailableView("Dein erster Plan", systemImage: "list.bullet.clipboard", description: Text("Stelle deine Übungen zusammen oder starte ein freies Training.")) }
                 ForEach(model.data.records("routines")) { routine in
-                    VStack(alignment: .leading, spacing: 10) {
-                        // Two buttons in one List row: .borderless/.bordered keep each tap to its own button.
-                        Button { edit = routine } label: { HStack { VStack(alignment: .leading) { Text(routine.string("name")).font(.headline); Text("\(routine.records("ex").count) Übungen").font(.subheadline).foregroundStyle(.secondary) }; Spacer(); Image(systemName: "chevron.right").foregroundStyle(.secondary) }.contentShape(.rect) }.buttonStyle(.borderless).foregroundStyle(.primary)
-                        Button("Plan trainieren", systemImage: "play.fill") { source = routine.id; model.perform("start", ["routineIds": [routine.id]]) { workout = true } }.buttonStyle(.bordered).disabled(model.pending > 0)
+                    if model.look != .classic {
+                        RFPlanPoster(model: model, routine: routine, edit: { edit = routine }) { source = routine.id; model.perform("start", ["routineIds": [routine.id]]) { workout = true } }
                             .matchedTransitionSource(id: routine.id, in: zoom)
-                    }.padding(.vertical, 6)
+                    } else {
+                        VStack(alignment: .leading, spacing: 10) {
+                            // Two buttons in one List row: .borderless/.bordered keep each tap to its own button.
+                            Button { edit = routine } label: { HStack { VStack(alignment: .leading) { Text(routine.string("name")).font(.headline); Text("\(routine.records("ex").count) Übungen").font(.subheadline).foregroundStyle(.secondary) }; Spacer(); Image(systemName: "chevron.right").foregroundStyle(.secondary) }.contentShape(.rect) }.buttonStyle(.borderless).foregroundStyle(.primary)
+                            Button("Plan trainieren", systemImage: "play.fill") { source = routine.id; model.perform("start", ["routineIds": [routine.id]]) { workout = true } }.buttonStyle(.bordered).disabled(model.pending > 0)
+                                .matchedTransitionSource(id: routine.id, in: zoom)
+                        }.padding(.vertical, 6)
+                    }
                 }
                 Button("Plan erstellen", systemImage: "plus") { create = true }.frame(minHeight: 44)
             }
             Section("Weitere Trainingswerkzeuge") {
                 Button("Wochenplan & Programme", systemImage: "calendar") { model.showOriginal("/plan", title: "Trainingsplanung") }
             }
-        }.rfScreen().navigationTitle("Training").accessibilityIdentifier("redfit-native-training")
+        }.listRowBackground(RFTheme.card) }.rfScreen().navigationTitle("Training").accessibilityIdentifier("redfit-native-training")
             .sheet(item: $edit) { RFRoutineEditor(model: model, routine: $0) }
             .sheet(isPresented: $create) { RFRoutineEditor(model: model, routine: RFRecord()) }
             .fullScreenCover(isPresented: $workout) { NavigationStack { RFWorkoutView(model: model) }.navigationTransition(.zoom(sourceID: source, in: zoom)) }
@@ -340,11 +354,15 @@ struct RFWorkoutView: View {
     @State private var finish = false
     @State private var summary: RFRecord?
     var body: some View {
-        List {
+        List { Group {
             if model.hasActive {
+                if model.look != .classic, model.data.raw["timer"] is [String: Any] {
+                    Section { RFRestGorilla(model: model).listRowInsets(EdgeInsets()).listRowBackground(Color.clear).listRowSeparator(.hidden) }
+                        .listSectionSpacing(14)
+                }
                 Section {
                     RFWorkoutHeader(model: model)
-                    RFRestRing(model: model)
+                    if model.look == .classic { RFRestRing(model: model) }
                 }
                 .animation(RFMotion.spring, value: model.data.raw["timer"] is [String: Any])
                 ForEach(Array(model.active.records("entries").enumerated()), id: \.offset) { index, entry in
@@ -363,7 +381,7 @@ struct RFWorkoutView: View {
                     Button("Alle Trainingswerkzeuge", systemImage: "slider.horizontal.3") { model.showOriginal("/workout", title: "Training") }
                 }
             } else { ContentUnavailableView("Training gespeichert", systemImage: "checkmark.circle", description: Text("Du findest es im Trainingsverlauf.")); Button("Schließen") { dismiss() } }
-        }.rfScreen().navigationTitle(model.active.string("name", "Training")).navigationBarTitleDisplayMode(.inline)
+        }.listRowBackground(RFTheme.card) }.rfScreen().navigationTitle(model.active.string("name", "Training")).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Minimieren", systemImage: "chevron.down") { dismiss() } } }
             .confirmationDialog("Training abschließen und alle erfassten Sätze speichern?", isPresented: $finish, titleVisibility: .visible) {
                 Button("Abschließen und speichern") { model.perform("finish", ["workoutId": model.active.id]) { summary = model.data.records("workouts").first } }
@@ -456,7 +474,7 @@ private struct RFExerciseLibrary: View {
     @State private var count = 0
     @State private var loadError: String?
     var body: some View {
-        List {
+        List { Group {
             if loading && items.isEmpty { ProgressView("Übungen laden …") }
             if let loadError { Text(loadError).foregroundStyle(.red) }
             ForEach(items) { ex in
@@ -465,7 +483,7 @@ private struct RFExerciseLibrary: View {
             }
             if !loading && items.isEmpty && loadError == nil { ContentUnavailableView.search(text: query) }
             if count > items.count { Text("\(count) Treffer · Suche verfeinern").font(.caption).foregroundStyle(.secondary) }
-        }.rfScreen().navigationTitle("Übungen").searchable(text: $query, prompt: "Name oder Gerät")
+        }.listRowBackground(RFTheme.card) }.rfScreen().navigationTitle("Übungen").searchable(text: $query, prompt: "Name oder Gerät")
             .task(id: query + (muscle ?? "")) {
                 loading = true
                 do {
@@ -503,11 +521,11 @@ struct RFExerciseDetail: View {
 struct RFHistoryView: View {
     @ObservedObject var model: RFAppModel
     var body: some View {
-        List {
+        List { Group {
             ForEach(model.data.records("workouts")) { w in NavigationLink { RFWorkoutSummary(workout: w, unit: model.data.string("unit")) } label: { VStack(alignment: .leading, spacing: 5) { Text(w.string("name")).font(.headline); Text(w.string("d") + " · " + w.number("volume").formatted() + " " + model.data.string("unit")).font(.subheadline).foregroundStyle(.secondary) } } }
             if model.data.records("workouts").isEmpty { ContentUnavailableView("Noch kein Training", systemImage: "clock", description: Text("Dein nächstes abgeschlossenes Training erscheint hier.")) }
             Button("Vollständiger Verlauf & Bearbeiten") { model.showOriginal("/history", title: "Verlauf") }
-        }.rfScreen().navigationTitle("Verlauf")
+        }.listRowBackground(RFTheme.card) }.rfScreen().navigationTitle("Verlauf")
     }
 }
 
@@ -529,10 +547,11 @@ private struct RFMoreView: View {
     @ObservedObject var model: RFAppModel
     @AppStorage("redfit.displayName") private var displayName = ""
     var body: some View {
-        List {
+        List { Group {
             Section { HStack(spacing: 16) { Image("REDFitBrand").resizable().frame(width: 64, height: 64).clipShape(.rect(cornerRadius: 15)); VStack(alignment: .leading, spacing: 5) { Text("RED Fit").font(.title2.weight(.semibold)); Text("Deine Daten bleiben auf deinem Gerät.").font(.caption).foregroundStyle(.secondary) } }.padding(.vertical, 8) }
             Section("Profil") { TextField("Dein Name für die Begrüßung", text: $displayName).textContentType(.givenName).accessibilityIdentifier("redfit-display-name") }
             Section("Darstellung") {
+                Picker("Aussehen", selection: $model.look) { ForEach(RFLook.allCases) { Text($0.title).tag($0) } }.accessibilityIdentifier("redfit-look")
                 Picker("Design", selection: setting("theme", fallback: "dark")) { Text("Dunkel").tag("dark"); Text("Hell").tag("light"); Text("System").tag("system") }
                 Picker("Einheit", selection: setting("unit", fallback: "kg")) { Text("Kilogramm").tag("kg"); Text("Pfund").tag("lb") }
                 Picker("Trainingsansicht", selection: setting("workoutView", fallback: "cards")) { Text("Karten").tag("cards"); Text("Liste").tag("list"); Text("Kompakt").tag("compact") }
@@ -556,7 +575,7 @@ private struct RFMoreView: View {
             }
             Section("Bestehende Werkzeuge") { Button("Alle Einstellungen & Integrationen", systemImage: "gearshape") { model.showOriginal("/settings", title: "Einstellungen") } }
             Section { Text("Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "") · Build \(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "")").font(.caption).foregroundStyle(.secondary) }
-        }.rfScreen().navigationTitle("Mehr")
+        }.listRowBackground(RFTheme.card) }.rfScreen().navigationTitle("Mehr")
     }
     private func setting(_ key: String, fallback: String) -> Binding<String> { Binding(get: { model.data.string(key, fallback) }, set: { model.perform("settings", ["key": key, "value": $0]) }) }
 }
@@ -569,7 +588,7 @@ private struct RFBackupView: View {
     @State private var importing = false
     @State private var preview: RFRecord?
     var body: some View {
-        List {
+        List { Group {
             Section("Sichern") {
                 Button("Backup exportieren", systemImage: "square.and.arrow.up") { Task { do { let r = try await model.request("export", ["displayName": displayName]); document = RFJSONDocument(text: r["text"] as? String ?? ""); exporting = true } catch { model.error = error.localizedDescription } } }.disabled(model.pending > 0)
                 Text("Training, Ernährung, Wasser, Ziele, Einkaufsliste und dein Begrüßungsname werden gemeinsam gesichert. Eigene Fotos und Videos lassen sich zusätzlich über die bestehenden Werkzeuge exportieren.").font(.footnote).foregroundStyle(.secondary)
@@ -579,7 +598,7 @@ private struct RFBackupView: View {
                 Button("Sicherung prüfen und importieren", systemImage: "square.and.arrow.down") { importing = true }.disabled(model.pending > 0)
                 Text("Die bestehende openGym-App bleibt erhalten. Exportiere dort eine JSON-Sicherung und wähle sie hier aus. Der Import zeigt zuerst eine Vorschau und führt die Daten zusammen.").font(.footnote).foregroundStyle(.secondary)
             }
-        }.rfScreen().navigationTitle("Backup")
+        }.listRowBackground(RFTheme.card) }.rfScreen().navigationTitle("Backup")
             .fileExporter(isPresented: $exporting, document: document, contentType: .json, defaultFilename: "RED-Fit-Backup-" + model.data.string("date")) { result in if case .failure(let error) = result { model.error = error.localizedDescription } }
             .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
                 Task { do {

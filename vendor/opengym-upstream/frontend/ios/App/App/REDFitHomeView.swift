@@ -8,14 +8,6 @@ import PhotosUI
 // in `home.widget`, so Home and the Home Screen widgets always agree. Exercise animations are the
 // existing local demonstrations (RFExerciseMedia); nothing here invents another animation system.
 
-enum RFTheme {
-    static let background = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 0.055, green: 0.067, blue: 0.086, alpha: 1) : .systemGroupedBackground })
-    /// The same colour as the rows of every grouped list, so Home's cards and the other tabs match.
-    static let card = Color(uiColor: .secondarySystemGroupedBackground)
-    static let water = Color(red: 0.16, green: 0.45, blue: 1.0)
-    static let radius: CGFloat = 28
-}
-
 extension View {
     /// Every native screen sits on RED Fit's background, so the tabs look like one app with Home.
     func rfScreen() -> some View {
@@ -77,25 +69,21 @@ struct RFHomeView: View {
 
     private var home: RFRecord { model.data.record("home") }
     private var widget: RFRecord { home.record("widget") }
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// Full-screen scenes have a fixed height; very large text needs the scrolling cards.
+    private var scenes: Bool { model.look != .classic && !typeSize.isAccessibilitySize }
+
+    private func start() {
+        if model.hasActive { openWorkout = true; model.perform("route", ["path": "/workout"]) }
+        else { model.perform("start", ["routineIds": (home.record("plan").raw["ids"] as? [String]) ?? []]) { openWorkout = true } }
+    }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 30) {
-                RFHomeGreeting(name: displayName, widget: widget, today: model.data.string("date"), accent: model.accent)
-                    .modifier(RFEntrance(index: 0, shown: appeared))
-                RFProgressCard(model: model, widget: widget, photo: home.record("latestPhoto"))
-                    .modifier(RFEntrance(index: 1, shown: appeared))
-                RFNutritionSection(model: model)
-                .modifier(RFEntrance(index: 2, shown: appeared))
-                RFTodayWorkout(model: model, home: home, openWorkout: $openWorkout, motion: motion)
-                    .modifier(RFEntrance(index: 3, shown: appeared))
-            }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 32)
+        Group {
+            if scenes { RFSceneHome(model: model, name: displayName, start: start, motion: motion) } else { cards }
         }
-        .scrollIndicators(.hidden)
-        .background(RFTheme.background.ignoresSafeArea())
-        .navigationTitle("RED Fit")
+        .navigationTitle(scenes ? "" : "RED Fit")
+        .toolbarBackgroundVisibility(scenes ? .hidden : .automatic, for: .navigationBar)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
@@ -121,6 +109,25 @@ struct RFHomeView: View {
         }
         .onAppear { appeared = true }
         .accessibilityIdentifier("redfit-native-home")
+    }
+
+    private var cards: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 30) {
+                RFHomeGreeting(name: displayName, widget: widget, today: model.data.string("date"), accent: model.accent)
+                    .modifier(RFEntrance(index: 0, shown: appeared))
+                RFProgressCard(model: model, widget: widget, photo: home.record("latestPhoto"))
+                    .modifier(RFEntrance(index: 1, shown: appeared))
+                RFNutritionSection(model: model)
+                .modifier(RFEntrance(index: 2, shown: appeared))
+                RFTodayWorkout(model: model, home: home, openWorkout: $openWorkout, motion: motion)
+                    .modifier(RFEntrance(index: 3, shown: appeared))
+            }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 32)
+        }
+        .scrollIndicators(.hidden)
+        .background(RFTheme.background.ignoresSafeArea())
     }
 }
 
@@ -202,6 +209,8 @@ struct RFProgressPhotoTile: View {
     let photo: RFRecord
     /// A Menu label gets no size from outside, so the tile sets its own and clips the photo to it.
     var size = CGSize(width: 150, height: 170)
+    /// Small and round, with only a symbol: for the gorilla scene.
+    var compact = false
     @State private var image: UIImage?
     @State private var showLibrary = false
     @State private var showCamera = false
@@ -220,14 +229,18 @@ struct RFProgressPhotoTile: View {
             ZStack(alignment: .bottomLeading) {
                 if let image { Image(uiImage: image).resizable().scaledToFill().transition(.opacity.combined(with: .scale(scale: 1.04))) }
                 else { Image("REDFitBrand").resizable().scaledToFill() }
-                Label(image == nil ? "Foto" : RFDates.date(photo.string("d"))?.formatted(.dateTime.day().month(.abbreviated)) ?? "",
-                      systemImage: image == nil ? "plus" : "camera.fill")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 10).padding(.vertical, 6)
-                    .background(.black.opacity(0.5), in: .capsule)
-                    .background(.ultraThinMaterial, in: .capsule)
-                    .padding(10)
+                if compact {
+                    if image == nil { Image(systemName: "camera.fill").font(.headline).foregroundStyle(.white).frame(maxWidth: .infinity, maxHeight: .infinity).background(.black.opacity(0.45)) }
+                } else {
+                    Label(image == nil ? "Foto" : RFDates.date(photo.string("d"))?.formatted(.dateTime.day().month(.abbreviated)) ?? "",
+                          systemImage: image == nil ? "plus" : "camera.fill")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 10).padding(.vertical, 6)
+                        .background(.black.opacity(0.5), in: .capsule)
+                        .background(.ultraThinMaterial, in: .capsule)
+                        .padding(10)
+                }
                 if saving {
                     ProgressView().controlSize(.large).frame(maxWidth: .infinity, maxHeight: .infinity).background(.black.opacity(0.35))
                         .transition(.opacity)
@@ -235,8 +248,8 @@ struct RFProgressPhotoTile: View {
             }
             .animation(RFMotion.spring, value: saving)
             .frame(width: size.width, height: size.height)
-            .clipShape(.rect(cornerRadius: RFTheme.radius))
-            .contentShape(.rect(cornerRadius: RFTheme.radius))
+            .clipShape(.rect(cornerRadius: compact ? size.width / 2 : RFTheme.radius))
+            .contentShape(.rect(cornerRadius: compact ? size.width / 2 : RFTheme.radius))
         }
         .buttonStyle(RFPressStyle())
         .disabled(saving)
@@ -420,7 +433,7 @@ private struct RFWaterPanel: View {
 
 /// This week as a calendar: per day a calorie ring against the goal and how much water, today
 /// marked. On glass, so it reads as the second face of the meals card.
-private struct RFNutritionWeek: View {
+struct RFNutritionWeek: View {
     @ObservedObject var model: RFAppModel
 
     private var days: [(key: String, date: Date)] {
@@ -478,9 +491,7 @@ private struct RFWaterBottle: View {
     var onSwipe: () -> Void = {}
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var phase
-    /// The last entry added here, offered for undo for a few seconds.
-    @State private var lastAdded: (id: String, ml: Int)?
-    @State private var undoTask: Task<Void, Never>?
+    @StateObject private var water = RFWaterActions()
     /// While a finger drags the water level: the amount it points at.
     @State private var dragML: Double?
     @State private var dragStart: Double = 0
@@ -492,46 +503,10 @@ private struct RFWaterBottle: View {
     private var goal: Double { max(250, model.data.record("goal").number("water", 2500)) }
     private var shownML: Double { dragML ?? ml }
 
-    private func add(_ amount: Int) {
-        let id = UUID().uuidString
-        model.perform("water", ["id": id, "date": model.data.string("date"), "ml": amount])
-        offerUndo(id, amount)
-    }
-
-    private func offerUndo(_ id: String, _ amount: Int) {
-        withAnimation(RFMotion.spring) { lastAdded = (id, amount) }
-        undoTask?.cancel()
-        undoTask = Task { try? await Task.sleep(for: .seconds(8)); if !Task.isCancelled { withAnimation(RFMotion.spring) { lastAdded = nil } } }
-    }
-
-    private func undo() {
-        guard let last = lastAdded else { return }
-        model.perform("removeWater", ["id": last.id])
-        undoTask?.cancel()
-        withAnimation(RFMotion.spring) { lastAdded = nil }
-    }
-
-    /// Sets today's total to `target` with the existing actions: more is one new entry, less removes
-    /// the newest entries and adds back what was taken too much. Nothing else is rewritten.
-    private func setTotal(_ target: Double) {
-        let today = model.data.string("date")
-        let diff = Int(target.rounded()) - Int(ml.rounded())
-        guard diff != 0 else { return }
-        if diff > 0 { add(diff); return }
-        let entries = model.data.record("extras").records("water").filter { $0.string("date") == today }
-        Task {
-            do {
-                var left = -diff
-                for entry in entries.reversed() where left > 0 {
-                    _ = try await model.request("removeWater", ["id": entry.id])
-                    left -= Int(entry.number("ml"))
-                }
-                if left < 0 {
-                    _ = try await model.request("water", ["id": UUID().uuidString, "date": today, "ml": -left])
-                }
-            } catch { model.error = error.localizedDescription }
-        }
-    }
+    private var lastAdded: (id: String, ml: Int)? { water.lastAdded }
+    private func add(_ amount: Int) { water.add(amount, model) }
+    private func undo() { water.undo(model) }
+    private func setTotal(_ target: Double) { water.setTotal(target, model) }
 
     private var bottleGesture: some Gesture {
         LongPressGesture(minimumDuration: 0.5)
@@ -641,7 +616,7 @@ private struct RFWaterBottle: View {
 }
 
 /// Changes only the water target of today's goals; calories and macros stay as they are.
-private struct RFWaterGoalSheet: View {
+struct RFWaterGoalSheet: View {
     @ObservedObject var model: RFAppModel
     @State var current: Double
     @Environment(\.dismiss) private var dismiss
@@ -910,12 +885,15 @@ private struct RFTodayWorkout: View {
 
 /// One exercise of the next workout. The card that is in front plays the existing local
 /// demonstration (RFExerciseMedia); the others show its still picture, so only one clip runs.
-private struct RFExerciseCard: View {
+struct RFExerciseCard: View {
     @ObservedObject var model: RFAppModel
     let entry: RFRecord
     let animate: Bool
     let motion: Namespace.ID
     let sourceID: String
+    /// Width of the large version in the workout scene; nil is the small Home card.
+    var poster: CGFloat?
+    var position = ""
     @State private var record: RFRecord?
     @State private var still: UIImage?
 
@@ -924,34 +902,7 @@ private struct RFExerciseCard: View {
             Group { if let record { RFExerciseDetail(model: model, exercise: record) } else { ProgressView() } }
                 .navigationTransition(.zoom(sourceID: sourceID, in: motion))
         } label: {
-            ZStack(alignment: .top) {
-                Group {
-                    if animate, let record { RFExerciseMedia(exercise: record, controls: false).allowsHitTesting(false).transition(.opacity) }
-                    else if let still { Image(uiImage: still).resizable().scaledToFill() }
-                    else { Color.black.overlay { Image(systemName: "figure.strengthtraining.traditional").font(.largeTitle).foregroundStyle(.secondary) } }
-                }
-                .frame(width: 170, height: 230)
-                .clipped()
-                .animation(.easeInOut(duration: 0.35), value: animate)
-                VStack {
-                    HStack {
-                        Spacer()
-                        if !entry.string("line").isEmpty {
-                            Text(entry.string("line")).font(.caption.weight(.semibold)).lineLimit(1)
-                                .padding(.horizontal, 10).padding(.vertical, 6)
-                                .glassEffect(.regular, in: .capsule)
-                        }
-                    }
-                    Spacer()
-                    Text(entry.string("name")).font(.subheadline.weight(.semibold)).foregroundStyle(.white).lineLimit(2)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(10)
-                        .background(LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .top, endPoint: .bottom))
-                }
-                .padding(.top, 10).padding(.horizontal, 10)
-            }
-            .frame(width: 170, height: 230)
-            .clipShape(.rect(cornerRadius: RFTheme.radius))
+            Group { if let poster { large(poster) } else { small } }
             .matchedTransitionSource(id: sourceID, in: motion)
         }
         .buttonStyle(RFPressStyle())
@@ -960,21 +911,78 @@ private struct RFExerciseCard: View {
         .task(id: entry.id) {
             guard record == nil, let result = try? await model.request("exercise", ["id": entry.id]),
                   let raw = result["exercise"] as? [String: Any] else { return }
-            let r = RFRecord(raw)
+            let r = RFRecord(raw), edge = poster == nil ? 360 : 900
             record = r
-            still = await Task.detached(priority: .utility) { RFExerciseStill.load(r) }.value
+            still = await Task.detached(priority: .utility) { RFExerciseStill.load(r, edge: edge) }.value
         }
+    }
+
+    private func large(_ width: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            // The pictures are square on white; they are shown whole, never cropped or tinted.
+            ZStack {
+                Color.white
+                if let still { Image(uiImage: still).resizable().scaledToFit() }
+                if animate, let record { RFExerciseMedia(exercise: record, controls: false).allowsHitTesting(false).transition(.opacity) }
+            }
+            .frame(width: width, height: width)
+            .animation(.easeInOut(duration: 0.35), value: animate)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(entry.string("name")).font(.system(.title2, design: .rounded).weight(.heavy)).foregroundStyle(.primary)
+                    .lineLimit(2).minimumScaleFactor(0.75).multilineTextAlignment(.leading)
+                HStack {
+                    Text(entry.string("line")).font(.title3.weight(.bold)).foregroundStyle(RFTheme.accent).monospacedDigit()
+                    Spacer()
+                    Text(position).font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
+                }
+            }
+            .padding(.horizontal, 20).padding(.vertical, 16)
+            .frame(width: width, height: 132, alignment: .topLeading)
+        }
+        .background(RFTheme.card)
+        .clipShape(.rect(cornerRadius: 36))
+    }
+
+    private var small: some View {
+        ZStack(alignment: .top) {
+            Group {
+                if animate, let record { RFExerciseMedia(exercise: record, controls: false).allowsHitTesting(false).transition(.opacity) }
+                else if let still { Image(uiImage: still).resizable().scaledToFill() }
+                else { Color.black.overlay { Image(systemName: "figure.strengthtraining.traditional").font(.largeTitle).foregroundStyle(.secondary) } }
+            }
+            .frame(width: 170, height: 230)
+            .clipped()
+            .animation(.easeInOut(duration: 0.35), value: animate)
+            VStack {
+                HStack {
+                    Spacer()
+                    if !entry.string("line").isEmpty {
+                        Text(entry.string("line")).font(.caption.weight(.semibold)).lineLimit(1)
+                            .padding(.horizontal, 10).padding(.vertical, 6)
+                            .glassEffect(.regular, in: .capsule)
+                    }
+                }
+                Spacer()
+                Text(entry.string("name")).font(.subheadline.weight(.semibold)).foregroundStyle(.white).lineLimit(2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(10)
+                    .background(LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .top, endPoint: .bottom))
+            }
+            .padding(.top, 10).padding(.horizontal, 10)
+        }
+        .frame(width: 170, height: 230)
+        .clipShape(.rect(cornerRadius: RFTheme.radius))
     }
 }
 
 /// The first frame of an exercise's existing local picture, small, for cards that are not playing.
 enum RFExerciseStill {
-    static func load(_ exercise: RFRecord) -> UIImage? {
+    static func load(_ exercise: RFRecord, edge: Int = 360) -> UIImage? {
         let clips = exercise.raw["clips"] as? [String] ?? []
         for source in [exercise.string("image")] + clips {
             guard let url = RFLocalMedia.url(source), !["mp4", "mov"].contains(url.pathExtension.lowercased()),
                   let src = CGImageSourceCreateWithURL(url as CFURL, nil) else { continue }
-            let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: 360, kCGImageSourceCreateThumbnailWithTransform: true]
+            let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: edge, kCGImageSourceCreateThumbnailWithTransform: true]
             if let cg = CGImageSourceCreateThumbnailAtIndex(src, 0, options as CFDictionary) { return UIImage(cgImage: cg) }
         }
         return nil

@@ -51,7 +51,7 @@ struct RFMacroSummary: View {
     var body: some View {
         HStack(spacing: 22) {
             ZStack {
-                RFRing(value: share("kcal"), color: .green, lineWidth: 14)
+                RFRing(value: share("kcal"), color: RFTheme.accent, lineWidth: 14)
                 VStack(spacing: 0) {
                     Text(totals.number("kcal").formatted(.number.precision(.fractionLength(0))))
                         .font(.system(.title, design: .rounded).weight(.bold))
@@ -107,7 +107,8 @@ struct RFNutritionView: View {
         return RFRecord(total)
     }
     var body: some View {
-        List {
+        List { Group {
+            if model.look != .classic { Section { RFNutritionHero(meals: meals, kcal: totals.number("kcal"), goal: model.data.record("goal").number("kcal")).listRowInsets(EdgeInsets()).listRowBackground(Color.clear).listRowSeparator(.hidden) } }
             Section {
                 DatePicker("Tag", selection: $day, displayedComponents: .date)
                 RFMacroSummary(totals: totals, goal: model.data.record("goal"))
@@ -140,7 +141,7 @@ struct RFNutritionView: View {
                 }
                 if model.data.record("nutrition").records("foods").isEmpty { Text("Lege ein Lebensmittel mit den Nährwerten seiner Verpackung an.").foregroundStyle(.secondary) }
             }
-        }.rfScreen().navigationTitle("Ernährung").accessibilityIdentifier("redfit-native-nutrition")
+        }.listRowBackground(RFTheme.card) }.rfScreen().navigationTitle("Ernährung").accessibilityIdentifier("redfit-native-nutrition")
             .sheet(isPresented: $addMeal) { RFMealEditor(model: model, date: day, planned: false) }
             .sheet(isPresented: $addFood) { RFFoodEditor(model: model) }
             .sheet(isPresented: $addRecipe) { RFRecipeEditor(model: model) }
@@ -262,7 +263,7 @@ private struct RFMealPlanView: View {
     @State private var from = Date()
     @State private var planning = false
     var body: some View {
-        List {
+        List { Group {
             Section { DatePicker("Woche ab", selection: $from, displayedComponents: .date); Button("Mahlzeit planen", systemImage: "plus") { planning = true }; NavigationLink("Einkaufsliste") { RFShoppingView(model: model, initialDate: from) } }
             ForEach(0..<7, id: \.self) { offset in
                 let day = Calendar.current.date(byAdding: .day, value: offset, to: from) ?? from
@@ -279,7 +280,7 @@ private struct RFMealPlanView: View {
                     }
                 }
             }
-        }.rfScreen().navigationTitle("Essensplan").sheet(isPresented: $planning) { RFMealEditor(model: model, date: from, planned: true) }
+        }.listRowBackground(RFTheme.card) }.rfScreen().navigationTitle("Essensplan").sheet(isPresented: $planning) { RFMealEditor(model: model, date: from, planned: true) }
     }
 }
 
@@ -295,7 +296,7 @@ private struct RFShoppingView: View {
         return grouped.sorted { $0.key < $1.key }.map { RFRecord(["id": $0.key, "name": $0.value.0, "grams": $0.value.1]) }
     }
     var body: some View {
-        List {
+        List { Group {
             Section { DatePicker("Woche ab", selection: $from, displayedComponents: .date) }
             Section("Aus offenen Mahlzeiten") {
                 ForEach(rows) { row in
@@ -306,7 +307,7 @@ private struct RFShoppingView: View {
                 }
                 if rows.isEmpty { ContentUnavailableView("Deine Einkaufsliste ist leer", systemImage: "basket", description: Text("Plane Mahlzeiten für diese Woche. Die benötigten Zutaten erscheinen automatisch hier.")) }
             }
-        }.rfScreen().navigationTitle("Einkaufsliste").onAppear { from = initialDate }
+        }.listRowBackground(RFTheme.card) }.rfScreen().navigationTitle("Einkaufsliste").onAppear { from = initialDate }
     }
 }
 

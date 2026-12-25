@@ -112,7 +112,7 @@ private struct RFWeightCard: View {
             if let current = pts.last?.w {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(current.formatted(.number.precision(.fractionLength(0...1))))
-                        .font(.system(size: 44, weight: .bold, design: .rounded)).monospacedDigit()
+                        .font(.system(size: model.look == .classic ? 44 : 72, weight: model.look == .classic ? .bold : .black, design: .rounded)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
                         .contentTransition(.numericText()).animation(RFMotion.spring, value: current)
                     Text(unit).font(.title3).foregroundStyle(.secondary)
                     Spacer()
@@ -134,9 +134,12 @@ private struct RFWeightCard: View {
                 }
                 .pickerStyle(.segmented)
                 if pts.count > 1 {
+                    // An area always reaches down to zero on its own, which flattens the line.
+                    let values = pts.map(\.w) + (goal > 0 ? [goal] : [])
+                    let floor = ((values.min() ?? 0) - 1).rounded(.down), top = ((values.max() ?? 0) + 1).rounded(.up)
                     Chart {
                         ForEach(Array(pts.enumerated()), id: \.offset) { _, p in
-                            AreaMark(x: .value("Datum", p.date), y: .value("Gewicht", p.w))
+                            AreaMark(x: .value("Datum", p.date), yStart: .value("Unten", floor), yEnd: .value("Gewicht", p.w))
                                 .foregroundStyle(LinearGradient(colors: [model.accent.opacity(0.35), model.accent.opacity(0)], startPoint: .top, endPoint: .bottom))
                                 .interpolationMethod(.monotone)
                             LineMark(x: .value("Datum", p.date), y: .value("Gewicht", p.w))
@@ -149,7 +152,7 @@ private struct RFWeightCard: View {
                                 .annotation(position: .top, alignment: .trailing) { Text("Ziel").font(.caption2).foregroundStyle(.secondary) }
                         }
                     }
-                    .chartYScale(domain: .automatic(includesZero: false))
+                    .chartYScale(domain: floor...top)
                     .chartXAxis { AxisMarks(values: .automatic(desiredCount: 4)) { _ in AxisValueLabel(format: .dateTime.day().month(.abbreviated)) } }
                     .frame(height: 170)
                     .animation(RFMotion.spring, value: range)
