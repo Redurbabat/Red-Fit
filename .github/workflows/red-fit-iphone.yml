@@ -144,6 +144,31 @@ jobs:
             -only-testing:AppUITests/REDFitSwiftUIUITests \
             CODE_SIGNING_ALLOWED=NO test | tee ios/App/build/native-dock-smoke.log
 
+      - name: Explain native UI test failures
+        if: failure()
+        run: |
+          result=ios/App/build/native-dock.xcresult
+          [ -d "$result" ] || exit 0
+          xcrun xcresulttool get test-results tests --path "$result" --compact > ios/App/build/test-results.json
+          rm -rf ios/App/build/failure-attachments
+          xcrun xcresulttool export attachments --path "$result" --output-path ios/App/build/failure-attachments > /dev/null
+          python3 - <<'PY'
+          import json, pathlib
+          def walk(node, trail):
+              if isinstance(node, dict):
+                  name = node.get('name', '')
+                  if node.get('nodeType') == 'Failure Message':
+                      print('UI TEST FAILURE', ' / '.join(trail[-2:]), '=>', name)
+                  for child in node.get('children', []): walk(child, trail + [name])
+          for node in json.load(open('ios/App/build/test-results.json')).get('testNodes', []): walk(node, [])
+          root = pathlib.Path('ios/App/build/failure-attachments')
+          for test in json.loads((root / 'manifest.json').read_text()):
+              for item in test.get('attachments', []):
+                  if item.get('suggestedHumanReadableName', '').startswith('redfit-failure-tree'):
+                      print('--- screen of', test.get('testIdentifier'))
+                      print((root / item['exportedFileName']).read_text(errors='replace')[:30000])
+          PY
+
       - name: Export only the synthetic native dock crop
         if: always()
         run: |

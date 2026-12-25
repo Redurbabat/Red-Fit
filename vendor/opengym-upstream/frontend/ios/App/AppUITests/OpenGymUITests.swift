@@ -384,7 +384,13 @@ final class OpenGymUITests: XCTestCase {
 final class REDFitSwiftUIUITests: XCTestCase {
     let app = XCUIApplication()
     override func setUp() { continueAfterFailure = false; app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_CH", "-REDFitUITestSkipOnboardingPermissions"] }
-    override func record(_ issue: XCTIssue) { print("REDFIT_SWIFTUI_FAILURE " + app.debugDescription); super.record(issue) }
+    // The failing screen goes into the result bundle: CI runs xcodebuild -quiet, which drops prints.
+    // Synthetic Simulator data only.
+    override func record(_ issue: XCTIssue) {
+        let tree = XCTAttachment(string: app.debugDescription); tree.name = "redfit-failure-tree"; tree.lifetime = .keepAlways; add(tree)
+        shot("redfit-failure")
+        super.record(issue)
+    }
     private func shot(_ name: String) { let item = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); item.name = name; item.lifetime = .keepAlways; add(item) }
     private func waitForLabel(_ element: XCUIElement, _ label: String, timeout: TimeInterval = 10) -> Bool {
         XCTWaiter.wait(for: [expectation(for: NSPredicate(format: "label == %@", label), evaluatedWith: element)], timeout: timeout) == .completed
@@ -443,7 +449,8 @@ final class REDFitSwiftUIUITests: XCTestCase {
         app.buttons["Übung hinzufügen"].tap()
         let search = app.searchFields.firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 10)); search.tap(); search.typeText("bench press")
-        let result = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "redfit-exercise-")).firstMatch
+        // The unfiltered list is still on screen while the search runs: wait for a real match.
+        let result = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS[c] %@", "redfit-exercise-", "bench press")).firstMatch
         XCTAssertTrue(result.waitForExistence(timeout: 15)); result.tap()
         app.buttons["redfit-save-plan"].tap()
         XCTAssertTrue(app.buttons["Plan trainieren"].firstMatch.waitForExistence(timeout: 10)); app.buttons["Plan trainieren"].firstMatch.tap()
