@@ -314,7 +314,9 @@ private struct RFTrainingView: View {
                     Text("Deine Trainingspläne")
                     Spacer()
                     // The posters are tall: below them this button would be several screens away.
-                    if model.look != .classic { Button("Plan erstellen", systemImage: "plus") { create = true }.labelStyle(.iconOnly).font(.title3.weight(.semibold)).frame(width: 44, height: 44) }
+                    if model.look != .classic { Button { create = true } label: {
+                        Image(systemName: "plus").font(.title3.weight(.semibold)).frame(width: 44, height: 44).contentShape(.rect)
+                    }.buttonStyle(.plain).foregroundStyle(RFTheme.accent).accessibilityLabel("Plan erstellen") }
                 }
             }
             Section("Weitere Trainingswerkzeuge") {

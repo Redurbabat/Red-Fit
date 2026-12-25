@@ -97,10 +97,12 @@ struct RFHomeView: View {
                             .animation(RFMotion.spring, value: Int(widget.number("streak")))
                         FreezeFlakes(n: Int(widget.record("streakInfo").number("freezes")))
                     }
+                    // At the weekly goal the scene behind this is green, so green text would disappear.
+                    .foregroundStyle(scenes ? Color.primary : RFTheme.accent)
                 }
                 .accessibilityLabel("Serie: \(Int(widget.number("streak"))) Wochen")
                 .accessibilityIdentifier("redfit-streak")
-                Button("Verlauf", systemImage: "calendar") { showHistory = true }.accessibilityIdentifier("redfit-history")
+                Button("Verlauf", systemImage: "calendar") { showHistory = true }.tint(scenes ? Color.primary : RFTheme.accent).accessibilityIdentifier("redfit-history")
             }
         }
         .sheet(isPresented: $showHistory) {
