@@ -26,9 +26,13 @@ struct RFRecord: Identifiable {
     /// False while Home shows the cached copy of the last session and the core is still loading.
     @Published var live = false
     private var cacheTask: Task<Void, Never>?
+    private var cachePayload: [String: Any]?
+    private var backgroundObserver: AnyCancellable?
 
     init() {
         _ = Self.launchedAt
+        backgroundObserver = NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)
+            .sink { [weak self] _ in MainActor.assumeIsolated { self?.writeCache() } }
         if let cached = RFSnapshotCache.load() {
             var raw = cached
             // A copy is for looking at only: no original sheets, toasts or timers from last time.
@@ -53,6 +57,9 @@ struct RFRecord: Identifiable {
         guard let envelope = message as? [String: Any], envelope["v"] as? Int == 1 else { return }
         if envelope["type"] as? String == "error" { error = envelope["message"] as? String; return }
         guard let payload = envelope["payload"] as? [String: Any] else { return }
+        // While the core still loads it reports "not ready". Showing that over the cached copy would
+        // tear down the tabs and close whatever is open (a new plan being typed, for example).
+        if data.bool("ready"), payload["ready"] as? Bool != true { return }
         data = RFRecord(payload)
         if !live, data.bool("ready") {
             live = true
@@ -62,13 +69,22 @@ struct RFRecord: Identifiable {
         // Original confirmations retain their real actions, focus and undo semantics.
         if data.bool("hasOriginalSheet") { originalTitle = "Training"; originalVisible = true }
     }
-    /// The last snapshot, written at most every two seconds, off the main thread.
+    /// The last snapshot, written at most every two seconds, off the main thread. A steady stream of
+    /// changes does not postpone it, and going to the background writes it at once.
     private func saveCache(_ payload: [String: Any]) {
-        cacheTask?.cancel()
-        cacheTask = Task.detached(priority: .utility) {
+        cachePayload = payload
+        guard cacheTask == nil else { return }
+        cacheTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(2))
-            if !Task.isCancelled { RFSnapshotCache.save(payload) }
+            if !Task.isCancelled { self?.writeCache() }
         }
+    }
+    private func writeCache() {
+        cacheTask?.cancel()
+        cacheTask = nil
+        guard let payload = cachePayload else { return }
+        cachePayload = nil
+        Task.detached(priority: .utility) { RFSnapshotCache.save(payload) }
     }
 
     func request(_ action: String, _ payload: [String: Any] = [:]) async throws -> [String: Any] {

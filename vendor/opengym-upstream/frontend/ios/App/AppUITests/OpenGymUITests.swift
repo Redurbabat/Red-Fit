@@ -409,6 +409,8 @@ final class REDFitSwiftUIUITests: XCTestCase {
             shot("redfit-swiftui-" + title)
         }
         app.tabBars.buttons["Heute"].tap()
+        // Home starts from a cached copy: count from the core's own value.
+        XCTAssertTrue(app.staticTexts["Daten werden aktualisiert"].waitForNonExistence(timeout: 45), "core never became live")
         let water = app.buttons["redfit-add-water"]
         if !water.isHittable { app.swipeUp() }
         let total = app.staticTexts["redfit-water-total"]
@@ -419,7 +421,9 @@ final class REDFitSwiftUIUITests: XCTestCase {
         app.terminate(); start()
         if !total.isHittable { app.swipeUp() }
         XCTAssertTrue(total.waitForExistence(timeout: 10), "water total missing after cold restart")
-        XCTAssertEqual(total.value as? String, expected, "durable water entry lost after cold restart")
+        // The cached copy may be up to two seconds old; the core's durable value must follow.
+        let durable = XCTWaiter.wait(for: [expectation(for: NSPredicate(format: "value == %@", expected), evaluatedWith: total)], timeout: 45)
+        XCTAssertEqual(durable, .completed, "durable water entry lost after cold restart: \(String(describing: total.value))")
     }
     func testHomeDashboardShowsStreakGoalMealsAndWater() {
         start()
@@ -451,7 +455,8 @@ final class REDFitSwiftUIUITests: XCTestCase {
         XCTAssertTrue(search.waitForExistence(timeout: 10)); search.tap(); search.typeText("bench press")
         // The unfiltered list is still on screen while the search runs: wait for a real match.
         let result = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS[c] %@", "redfit-exercise-", "bench press")).firstMatch
-        XCTAssertTrue(result.waitForExistence(timeout: 15)); result.tap()
+        // The editor is opened over the cached copy on purpose: it must survive the core going live.
+        XCTAssertTrue(result.waitForExistence(timeout: 45), "search never answered"); result.tap()
         app.buttons["redfit-save-plan"].tap()
         XCTAssertTrue(app.buttons["Plan trainieren"].firstMatch.waitForExistence(timeout: 10)); app.buttons["Plan trainieren"].firstMatch.tap()
         let checkbox = app.buttons["redfit-set-0-0-both"]
