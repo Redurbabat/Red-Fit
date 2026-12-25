@@ -400,6 +400,14 @@ final class REDFitSwiftUIUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["RED Fit"].waitForExistence(timeout: 45), "native Home never became ready")
         XCTAssertEqual(app.tabBars.count, 1)
     }
+    /// Home is a stack of full-screen scenes: swipe one scene at a time until the element is on screen.
+    private func swipeHome(to element: XCUIElement) {
+        for _ in 0..<4 where !(element.exists && element.isHittable) {
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.7))
+            from.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.2)))
+            _ = element.waitForExistence(timeout: 1.5)
+        }
+    }
     func testNativeNavigationWaterAndColdRestart() {
         start()
         shot("redfit-swiftui-home")
@@ -412,14 +420,14 @@ final class REDFitSwiftUIUITests: XCTestCase {
         // Home starts from a cached copy: count from the core's own value.
         XCTAssertTrue(app.staticTexts["Daten werden aktualisiert"].waitForNonExistence(timeout: 45), "core never became live")
         let water = app.buttons["redfit-add-water"]
-        if !water.isHittable { app.swipeUp() }
+        swipeHome(to: water)
         let total = app.staticTexts["redfit-water-total"]
         XCTAssertTrue(total.waitForExistence(timeout: 10))
         let expected = String((Int(total.value as? String ?? "0") ?? 0) + 250)
         XCTAssertTrue(water.waitForExistence(timeout: 10)); water.tap()
         XCTAssertTrue(NSPredicate(format: "value == %@", expected).evaluate(with: total) || XCTWaiter.wait(for: [expectation(for: NSPredicate(format: "value == %@", expected), evaluatedWith: total)], timeout: 10) == .completed)
         app.terminate(); start()
-        if !total.isHittable { app.swipeUp() }
+        swipeHome(to: total)
         XCTAssertTrue(total.waitForExistence(timeout: 10), "water total missing after cold restart")
         // The cached copy may be up to two seconds old; the core's durable value must follow.
         let durable = XCTWaiter.wait(for: [expectation(for: NSPredicate(format: "value == %@", expected), evaluatedWith: total)], timeout: 45)
@@ -433,9 +441,9 @@ final class REDFitSwiftUIUITests: XCTestCase {
         XCTAssertTrue(app.buttons["redfit-history"].exists, "calendar/history control missing")
         XCTAssertTrue(app.buttons["redfit-progress-photo"].exists, "progress photo card missing")
         XCTAssertTrue(app.descendants(matching: .any)["redfit-weekly-goal"].exists, "weekly goal missing")
-        if !app.buttons["redfit-meals-card"].isHittable { app.swipeUp() }
-        XCTAssertTrue(app.buttons["redfit-meals-card"].waitForExistence(timeout: 10), "meals card missing")
         XCTAssertTrue(app.buttons["redfit-start-workout"].waitForExistence(timeout: 10), "start workout missing")
+        swipeHome(to: app.buttons["redfit-meals-card"])
+        XCTAssertTrue(app.buttons["redfit-meals-card"].waitForExistence(timeout: 10), "meals card missing")
         shot("redfit-swiftui-home-dashboard")
         app.buttons["redfit-history"].tap()
         XCTAssertTrue(app.navigationBars["Verlauf"].waitForExistence(timeout: 10))
@@ -458,7 +466,11 @@ final class REDFitSwiftUIUITests: XCTestCase {
         // The editor is opened over the cached copy on purpose: it must survive the core going live.
         XCTAssertTrue(result.waitForExistence(timeout: 45), "search never answered"); result.tap()
         app.buttons["redfit-save-plan"].tap()
-        XCTAssertTrue(app.buttons["Plan trainieren"].firstMatch.waitForExistence(timeout: 10)); app.buttons["Plan trainieren"].firstMatch.tap()
+        let train = app.buttons["QA Oberkörper trainieren"].firstMatch
+        _ = train.waitForExistence(timeout: 5)
+        for _ in 0..<6 where !(train.exists && train.isHittable) { app.swipeUp() }
+        XCTAssertTrue(train.exists, "new plan missing")
+        train.tap()
         let checkbox = app.buttons["redfit-set-0-0-both"]
         XCTAssertTrue(checkbox.waitForExistence(timeout: 20), "native workout did not receive original session entries")
         // A workout still running from an earlier run on this Simulator is resumed: start from an open set.

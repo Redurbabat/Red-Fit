@@ -179,10 +179,12 @@ private struct RFFoodEditor: View {
     }
 }
 
-private struct RFMealEditor: View {
+struct RFMealEditor: View {
     @ObservedObject var model: RFAppModel
     var date: Date
     let planned: Bool
+    /// The meal chosen on Home; nil starts with breakfast as before.
+    var meal: String?
     @Environment(\.dismiss) var dismiss
     @State private var foodId = ""
     @State private var grams = "100"
@@ -218,7 +220,7 @@ private struct RFMealEditor: View {
                         model.perform(planned ? "planMeal" : "meal", ["id": entryId, "foodId": foodId, "grams": grams, "yieldFactor": yield, "cooked": cooked, "mealType": mealType, "date": RFDay.key(selectedDate)]) { dismiss() }
                     }.disabled(foodId.isEmpty || model.pending > 0) }
                 }.sheet(isPresented: $newFood) { RFFoodEditor(model: model) }
-        }.onAppear { selectedDate = date }
+        }.onAppear { selectedDate = date; if let meal { mealType = meal } }
     }
 }
 

@@ -94,7 +94,6 @@ private struct RFGorillaScene: View {
     private var progress: Double { goal > 0 ? min(1, Double(done) / Double(goal)) : done > 0 ? 0.5 : 0 }
 
     var body: some View {
-        let daysLeft = max(1, RFDates.days(from: model.data.string("date"), to: widget.string("weekUntil")) ?? 7)
         GeometryReader { geo in
             let w = geo.size.width, h = geo.size.height
             KeyframeAnimator(initialValue: Blow(), trigger: hits) { blow in
@@ -131,7 +130,9 @@ private struct RFGorillaScene: View {
                             .accessibilityIdentifier("redfit-home-greeting")
                         VStack(alignment: .leading, spacing: 4) {
                             Text(headline).font(.system(.largeTitle, design: .rounded).weight(.heavy)).lineLimit(2).minimumScaleFactor(0.7)
-                            Text(daysLeft == 1 ? "Letzter Tag der Woche" : "Noch \(daysLeft) Tage in dieser Woche").font(.subheadline).foregroundStyle(.primary.opacity(0.78))
+                            TimelineView(.periodic(from: .now, by: 60)) { context in
+                                Text("Check-in in \(timeLeft(context.date))").font(.subheadline).monospacedDigit().foregroundStyle(.primary.opacity(0.78))
+                            }
                         }
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("redfit-weekly-goal")
@@ -152,6 +153,13 @@ private struct RFGorillaScene: View {
         .onChange(of: progress) { _, _ in rise() }
     }
 
+    /// Until the week closes, like the card's countdown.
+    private func timeLeft(_ now: Date) -> String {
+        let left = max(0, (RFDates.date(widget.string("weekUntil")) ?? now.addingTimeInterval(7 * 86400)).timeIntervalSince(now))
+        let days = Int(left / 86400), hours = Int(left.truncatingRemainder(dividingBy: 86400) / 3600), minutes = Int(left.truncatingRemainder(dividingBy: 3600) / 60)
+        if days == 0 { return "\(hours) Std. \(minutes) Min." }
+        return (days == 1 ? "1 Tag" : "\(days) Tagen") + (hours > 0 ? " und \(hours) Std." : "")
+    }
     private var headline: String {
         if goal > 0 { return done >= goal ? "Wochenziel geschafft" : "\(done) von \(goal) Trainings" }
         return done == 0 ? "Bereit für die Woche" : done == 1 ? "1 Training diese Woche" : "\(done) Trainings diese Woche"
@@ -271,8 +279,8 @@ private struct RFWaterScene: View {
         GeometryReader { geo in
             let h = geo.size.height
             // The buttons always stand in water, and at the goal the surface is still below the clock.
-            let span = h * 0.62, base = h * 0.24
-            let level = (base + span * min(1.08, shown / goal)) / h
+            let span = h * 0.565, base = h * 0.275
+            let level = (base + span * min(1.03, shown / goal)) / h
             ZStack(alignment: .top) {
                 info(.primary)
                 TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion || !visible || phase != .active)) { context in
@@ -282,7 +290,7 @@ private struct RFWaterScene: View {
                         surface.fill(RFTheme.water.opacity(0.35)).offset(y: -10)
                         surface.fill(LinearGradient(colors: [Color(red: 0.2, green: 0.52, blue: 1), Color(red: 0.03, green: 0.2, blue: 0.72)], startPoint: .top, endPoint: .bottom))
                         // The same words again in white, only where they are under water.
-                        info(.white).mask(surface).accessibilityHidden(true)
+                        info(.white).frame(maxHeight: .infinity, alignment: .top).mask(surface).accessibilityHidden(true)
                     }
                 }
                 .animation(reduceMotion ? nil : dragML == nil ? .spring(response: 0.7, dampingFraction: 0.7) : .interactiveSpring, value: shown)
@@ -351,7 +359,7 @@ private struct RFWaterScene: View {
                     .sensoryFeedback(.increase, trigger: ml)
                 if let last = water.lastAdded {
                     Button { water.undo(model) } label: { Image(systemName: "arrow.uturn.backward").font(.headline).frame(width: 58, height: 58) }
-                        .buttonStyle(RFPressStyle()).glassEffect(.regular.interactive(), in: .circle)
+                        .buttonStyle(RFPressStyle()).glassEffect(.regular.tint(RFTheme.water.opacity(0.75)).interactive(), in: .circle)
                         .accessibilityLabel("\(last.ml) ml rückgängig").accessibilityIdentifier("redfit-undo-water")
                         .transition(.scale.combined(with: .opacity))
                 }
@@ -361,7 +369,7 @@ private struct RFWaterScene: View {
                     }
                     Button("Wasserziel ändern", systemImage: "target") { showGoal = true }
                 } label: { Image(systemName: "ellipsis").font(.headline).frame(width: 58, height: 58).contentShape(.circle) }
-                    .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .circle)
+                    .buttonStyle(.plain).glassEffect(.regular.tint(RFTheme.water.opacity(0.75)).interactive(), in: .circle)
                     .accessibilityLabel("Andere Menge oder Ziel")
             }
             next.environment(\.colorScheme, .dark)
@@ -453,6 +461,7 @@ private struct RFPlateScene: View {
     let insets: EdgeInsets
     @State private var current: Int?
     @State private var showWeek = false
+    @State private var addMeal = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var scheme
 
@@ -460,7 +469,7 @@ private struct RFPlateScene: View {
         let plate = RFPlate.all[current ?? RFPlate.now]
         let entries = model.data.record("nutrition").records("entries").filter { $0.string("date") == model.data.string("date") }
         let items = entries.filter { $0.string("mealType") == plate.type }
-        let kcal = model.data.record("totals").number("kcal"), goal = model.data.record("goal").number("kcal")
+        let kcal = model.data.record("totals").number("kcal").rounded(), goal = model.data.record("goal").number("kcal")
         let roll = reduceMotion ? 0.0 : 150.0
         GeometryReader { geo in
             let size = min(geo.size.width * 0.86, geo.size.height * 0.42)
@@ -491,6 +500,8 @@ private struct RFPlateScene: View {
                                     if logged { Image(systemName: "checkmark.circle.fill").font(.largeTitle).symbolRenderingMode(.palette).foregroundStyle(.black, .white).padding(10) }
                                 }
                                 .accessibilityLabel(item.type + (logged ? ", erfasst" : ", noch nichts erfasst"))
+                                .accessibilityHint("Öffnet die Ernährung")
+                                .accessibilityIdentifier(index == current ? "redfit-meals-card" : "redfit-plate-\(index)")
                                 .id(index)
                         }
                     }
@@ -511,15 +522,14 @@ private struct RFPlateScene: View {
                         .contentTransition(.opacity).accessibilityAddTraits(.isHeader)
                     Text(items.isEmpty ? "Noch nichts erfasst" : items.map { $0.string("foodName") }.joined(separator: ", "))
                         .font(.body).foregroundStyle(.primary.opacity(0.78)).lineLimit(2)
-                    if !items.isEmpty { Text("\(Int(items.reduce(0) { $0 + $1.number("kcal") })) kcal").font(.headline).monospacedDigit() }
+                    if !items.isEmpty { Text("\(Int(items.reduce(0) { $0 + $1.number("kcal") }.rounded())) kcal").font(.headline).monospacedDigit() }
                 }
                 .padding(.horizontal, 20)
                 .animation(RFMotion.snappy, value: current)
-                Button { model.selected = "nutrition" } label: { Text(items.isEmpty ? "\(plate.type) erfassen" : "Ernährung öffnen").lineLimit(1) }
+                Button { addMeal = true } label: { Label("\(plate.type) erfassen", systemImage: "plus").lineLimit(1) }
                     .buttonStyle(RFMainButtonStyle(fill: tint(plate), text: scheme == .dark ? .black : .white))
                     .padding(.horizontal, 20).padding(.top, 18)
-                    .accessibilityHint("Öffnet die Ernährung")
-                    .accessibilityIdentifier("redfit-meals-card")
+                    .accessibilityIdentifier("redfit-home-add-meal")
             }
             .padding(.top, insets.top + 8).padding(.bottom, insets.bottom + 18)
         }
@@ -527,6 +537,7 @@ private struct RFPlateScene: View {
             LinearGradient(colors: [RFTheme.background, Color(hue: plate.hue / 360, saturation: scheme == .dark ? 0.85 : 0.22, brightness: scheme == .dark ? 0.3 : 0.94), RFTheme.background], startPoint: .top, endPoint: .bottom)
                 .animation(.easeInOut(duration: 0.6), value: current)
         }
+        .sheet(isPresented: $addMeal) { RFMealEditor(model: model, date: .now, planned: false, meal: plate.type) }
         .sheet(isPresented: $showWeek) {
             NavigationStack {
                 RFNutritionWeek(model: model).padding(20).navigationTitle("Deine Woche").navigationBarTitleDisplayMode(.inline)
@@ -630,9 +641,9 @@ struct RFNutritionHero: View {
     private var plate: RFPlate { RFPlate.all.last { p in meals.contains { $0.string("mealType") == p.type } } ?? RFPlate.all[RFPlate.now] }
 
     var body: some View {
-        let left = goal - kcal
+        let left = (goal - kcal).rounded()
         VStack(alignment: .leading, spacing: 2) {
-            Text(goal > 0 ? "\(Int(abs(left)))" : "\(Int(kcal))")
+            Text(goal > 0 ? "\(Int(abs(left)))" : "\(Int(kcal.rounded()))")
                 .font(.system(size: 66, weight: .black, design: .rounded)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
                 .contentTransition(.numericText()).animation(RFMotion.spring, value: Int(kcal))
             Text(goal <= 0 ? "kcal gegessen" : left >= 0 ? "kcal noch offen" : "kcal über dem Ziel").font(.headline)

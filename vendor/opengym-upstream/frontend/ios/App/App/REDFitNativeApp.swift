@@ -293,7 +293,7 @@ private struct RFTrainingView: View {
                 NavigationLink { RFExerciseLibrary(model: model) } label: { Label("Übungen entdecken", systemImage: "magnifyingglass") }
                 NavigationLink { RFHistoryView(model: model) } label: { Label("Trainingsverlauf", systemImage: "clock.arrow.circlepath") }
             }
-            Section("Deine Trainingspläne") {
+            Section {
                 if model.data.records("routines").isEmpty { ContentUnavailableView("Dein erster Plan", systemImage: "list.bullet.clipboard", description: Text("Stelle deine Übungen zusammen oder starte ein freies Training.")) }
                 ForEach(model.data.records("routines")) { routine in
                     if model.look != .classic {
@@ -308,7 +308,14 @@ private struct RFTrainingView: View {
                         }.padding(.vertical, 6)
                     }
                 }
-                Button("Plan erstellen", systemImage: "plus") { create = true }.frame(minHeight: 44)
+                if model.look == .classic { Button("Plan erstellen", systemImage: "plus") { create = true }.frame(minHeight: 44) }
+            } header: {
+                HStack {
+                    Text("Deine Trainingspläne")
+                    Spacer()
+                    // The posters are tall: below them this button would be several screens away.
+                    if model.look != .classic { Button("Plan erstellen", systemImage: "plus") { create = true }.labelStyle(.iconOnly).font(.title3.weight(.semibold)).frame(width: 44, height: 44) }
+                }
             }
             Section("Weitere Trainingswerkzeuge") {
                 Button("Wochenplan & Programme", systemImage: "calendar") { model.showOriginal("/plan", title: "Trainingsplanung") }

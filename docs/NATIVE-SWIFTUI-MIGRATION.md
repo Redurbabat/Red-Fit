@@ -35,3 +35,17 @@ Die SwiftUI-Startseite „Heute“ ist neu aufgebaut, mit dunklen Karten und Gla
 - Trainingsleiste mit den vorhandenen Übungsvorführungen
 
 Die fünf System-Tabs bleiben. Die Daten stammen aus dem bestehenden Widget-Snapshot, damit Startseite und Widgets übereinstimmen.
+
+## Gorilla-Szenen (25.12.2026, Branch `claude/gorilla-szenen`)
+
+| Bereich | Entscheidung | Umsetzung |
+| --- | --- | --- |
+| Startseite mit Karten | KEEP | bleibt als Aussehen «Bisher» und automatisch bei Bedienungshilfen-Schriftgrössen |
+| Startseite neu | REWORK | `REDFitScenes.swift`: vier bildschirmgrosse Szenen (Gorilla, Training, Wasser, Essen) mit denselben Daten und Aktionen |
+| Satzpause | REWORK | `RFRestGorilla`: Grün steigt mit der Pause durch den Gorilla; `RFRestRing` bleibt für «Bisher» |
+| Farben | REWORK | `REDFitLook.swift`: Gorilla-Grün (Standard), Tiefschwarz, Bisher; Auswahl unter Mehr > Darstellung |
+| Übungsmedien | KEEP | werden ganz und unverändert gezeigt |
+
+- `REDFitGorilla` ist der aus dem eigenen Markenbild freigestellte Gorilla, erzeugt mit `ios/ci/cut-gorilla.swift`.
+- «Design: Dunkel» wirkt jetzt auch auf einem hellen iPhone: Das Fenster bekommt den Stil direkt, weil `preferredColorScheme` im eingebetteten UIKit-Container nicht ankam.
+- Die Gewichtskurve beginnt nicht mehr bei 0.

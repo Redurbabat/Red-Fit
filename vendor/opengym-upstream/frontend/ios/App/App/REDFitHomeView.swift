@@ -82,10 +82,12 @@ struct RFHomeView: View {
         Group {
             if scenes { RFSceneHome(model: model, name: displayName, start: start, motion: motion) } else { cards }
         }
-        .navigationTitle(scenes ? "" : "RED Fit")
+        .navigationTitle("RED Fit")
         .toolbarBackgroundVisibility(scenes ? .hidden : .automatic, for: .navigationBar)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            // The title stays for VoiceOver and back buttons, but does not sit on the gorilla.
+            if scenes { ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) } }
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Button { model.selected = "training" } label: {
                     HStack(spacing: 4) {
