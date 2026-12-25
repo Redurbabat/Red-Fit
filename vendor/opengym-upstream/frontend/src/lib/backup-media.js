@@ -25,6 +25,7 @@ import { mediaStore } from './media-store.js'
 import { setVideosOf } from './set-videos.js'
 import { DEFAULT_LIMITS, MB } from './media-limits.js'
 import { t } from './i18n-core.js'
+import { splitNutrition } from '../nutrition/combined-backup.js'
 
 export const BACKUP_JSON = 'red-fit-backup.json'
 const MEDIA_ENTRY = /^media\/([0-9a-f]{64})\.(jpg|png|webp|gif|mp4|mov|webm)$/
@@ -107,18 +108,19 @@ export function backupImportError(e) {
 
 /**
  * Reads a picked backup, .json or .zip (told apart by its first bytes, not its name):
- * { state, files: [{ hash, entry }], zip }. `files` are the zip's media entries the state refers
+ * { state, nutrition, files: [{ hash, entry }], zip }. `nutrition` is the checked meals part or
+ * null (nutrition/combined-backup.js). `files` are the zip's media entries the state refers
  * to, not yet checked or stored — storeBackupMedia does that, once the import is confirmed.
  * Throws on anything that is not a RED Fit backup.
  */
 export async function readBackupFile(file) {
-  let state, files = []
+  let state, nutrition = null, files = []
   const zip = await looksLikeZip(file)
   if (zip) {
     const entries = await readZip(file)
     const json = entries.find(e => e.name === BACKUP_JSON) || entries.find(e => e.name === 'opengym-backup.json')
     if (!json) throw notBackup()
-    state = JSON.parse(await json.blob.text())
+    ;({ state, nutrition } = splitNutrition(JSON.parse(await json.blob.text())))
     if (!isBackup(state)) throw notBackup()
     const wanted = new Set(referencedFiles(state).map(f => f.hash))
     const seen = new Set()
@@ -129,10 +131,10 @@ export async function readBackupFile(file) {
       files.push({ hash: m[1], entry: e })
     }
   } else {
-    state = JSON.parse(await file.text())
+    ;({ state, nutrition } = splitNutrition(JSON.parse(await file.text())))
     if (!isBackup(state)) throw notBackup()
   }
-  return { state: sanitizeCustomMedia(state), files, zip }
+  return { state: sanitizeCustomMedia(state), nutrition, files, zip }
 }
 
 /**

@@ -449,7 +449,7 @@ function NutritionForScope({ scope }) {
 
     <section className="card nutrition-section" aria-labelledby="nutrition-backup">
       <h2 id="nutrition-backup">Ernährung sichern</h2>
-      <p className="nutrition-hint">Ernährung liegt in einer eigenen lokalen IndexedDB und wird NICHT vom originalen RED-Fit-Workout-Backup oder Server-Sync erfasst. Der Speicher ist pro RED-Fit-Server und Benutzerkonto getrennt. Vor Gerätewechsel oder App-Löschung immer eine JSON-Datei extern sichern.</p>
+      <p className="nutrition-hint">„Backup exportieren“ unter Einstellungen → Daten & Backup sichert Training und Ernährung zusammen. Hier kannst du die Ernährung auch einzeln sichern. Bewahre vor einem Gerätewechsel oder dem Löschen der App immer eine Datei ausserhalb der App auf.</p>
       {MOBILE && <p className="nutrition-hint">Nach jeder Änderung versucht RED Fit zusätzlich eine datierte Kopie im App-Dokumentenordner anzulegen. Der Ordner ist je nach iOS-Konfiguration nicht direkt in der Dateien-App sichtbar. Die lokale Sicherung schützt NICHT vor App-Löschung; vor Gerätewechsel oder Deinstallation immer JSON extern exportieren.</p>}
       <div className="nutrition-actions">
         <button type="button" disabled={busy} onClick={onExport}>JSON exportieren</button>

@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import 'fake-indexeddb/auto'
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -202,7 +203,7 @@ describe('leaving the server', () => {
     expect(sheet.textContent).toContain('keeps a copy of these changes on this device')
 
     await act(async () => { buttonByText(sheet, 'Export backup (JSON)').click() })
-    expect(mocks.shareExport).toHaveBeenCalledTimes(1)     // the phone exports through the share sheet
+    await vi.waitFor(() => expect(mocks.shareExport).toHaveBeenCalledTimes(1))     // the phone's share sheet, once the meals are read
     expect(mocks.shareExport.mock.calls[0][1]).toMatch(/^red-fit-backup-\d{4}-\d{2}-\d{2}\.json$/)
 
     mocks.disconnectServer.mockResolvedValueOnce({ owed: true, count: 2, stashed: true })

@@ -282,12 +282,14 @@ export async function executeNativeCommand(action, p) {
   } else if (action === 'previewImport') {
     const raw = safeJSON(p.text)
     const training = raw.format === 'redfit-ios' ? raw.training : raw.workouts ? raw : null
-    const meals = raw.format === 'redfit-ios' ? raw.nutrition : raw.format === 'redfit-nutrition' ? raw : null
-    const extra = raw.format === 'redfit-ios' ? validateExtras(raw.extras) : null
+    let meals = raw.format === 'redfit-ios' ? raw.nutrition : raw.format === 'redfit-nutrition' ? raw : null
+    let extra = raw.format === 'redfit-ios' ? validateExtras(raw.extras) : null
     if (!training && !meals) throw new Error('Keine unterstützte RED-Fit-Sicherung.')
     if (meals) validateBackup(meals)
     let checked = null
     if (training) checked = await readBackupFile(new File([JSON.stringify(training)], 'backup.json', { type: 'application/json' }))
+    // An ordinary Settings backup carries its meals along (nutrition/combined-backup.js).
+    if (checked?.nutrition) { meals = checked.nutrition.nutrition; extra = checked.nutrition.extras }
     preview = { token: uid(), checked, meals, extra }
     result = { token: preview.token, workouts: training?.workouts?.length || 0, routines: training?.routines?.length || 0, meals: meals?.entries?.length || 0,
       displayName: raw.format === 'redfit-ios' ? cleanDisplayName(raw.profile?.displayName) : '' }
