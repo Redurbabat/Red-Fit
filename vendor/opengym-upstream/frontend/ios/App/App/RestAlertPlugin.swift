@@ -55,7 +55,9 @@ public class RestAlertPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDe
         var cues: [Cue] = []
     }
     private var pending: Pending?
-    private var player: AVAudioPlayer?
+    /// The tone that owns the audio session right now; read and written on the main thread.
+    private var toneRun: UUID?
+    private let audioQueue = DispatchQueue(label: "redfit.rest-tone", qos: .userInitiated)
     /// Whether a spoken cue is talking, without making the synthesizer just to ask.
     private var speechMade = false
     private var isSpeakingCue: Bool { speechMade && speech.isSpeaking }
@@ -178,32 +180,41 @@ public class RestAlertPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDe
                 return
             }
             DispatchQueue.main.async {
-                do {
-                    let session = AVAudioSession.sharedInstance()
-                    // Plays over the user's music, which ducks for it and never stops, and respects
-                    // the ring/silent switch like any other sound the app makes unless the person
-                    // asked for it to ring on silent.
-                    if onSilent {
-                        try session.setCategory(.playback, mode: .default, options: [.mixWithOthers, .duckOthers])
-                    } else {
-                        try session.setCategory(.ambient, mode: .default, options: [.duckOthers])
+                let run = UUID()
+                self.toneRun = run
+                // The first tone after launch wakes the audio system, which takes a second or more.
+                // On the main thread that froze the screen exactly when the rest ended.
+                self.audioQueue.async {
+                    do {
+                        let session = AVAudioSession.sharedInstance()
+                        // Plays over the user's music, which ducks for it and never stops, and respects
+                        // the ring/silent switch like any other sound the app makes unless the person
+                        // asked for it to ring on silent.
+                        if onSilent {
+                            try session.setCategory(.playback, mode: .default, options: [.mixWithOthers, .duckOthers])
+                        } else {
+                            try session.setCategory(.ambient, mode: .default, options: [.duckOthers])
+                        }
+                        try session.setActive(true)
+                        let p = try AVAudioPlayer(contentsOf: url)
+                        p.play()
+                        DispatchQueue.main.asyncAfter(deadline: .now() + p.duration + 0.1) {
+                            p.stop()   // also keeps the player alive until its tone is over
+                            guard self.toneRun == run else { return }   // a newer tone owns the session now
+                            self.toneRun = nil
+                            // A spoken cue still talking keeps the music down; it lets go when it ends.
+                            if self.isSpeakingCue { return }
+                            // Music back up, and the session back to the mixing kind for the page's beeps.
+                            self.audioQueue.async {
+                                try? session.setActive(false, options: [.notifyOthersOnDeactivation])
+                                RestAlertPlugin.mixWithMusic()
+                            }
+                        }
+                        call.resolve()
+                    } catch {
+                        DispatchQueue.main.async { if self.toneRun == run { self.toneRun = nil } }
+                        call.reject("could not play the tone")
                     }
-                    try session.setActive(true)
-                    let p = try AVAudioPlayer(contentsOf: url)
-                    self.player = p
-                    p.play()
-                    DispatchQueue.main.asyncAfter(deadline: .now() + p.duration + 0.1) {
-                        guard self.player === p else { return }   // a newer tone owns the session now
-                        self.player = nil
-                        // A spoken cue still talking keeps the music down; it lets go when it ends.
-                        if self.isSpeakingCue { return }
-                        // Music back up, and the session back to the mixing kind for the page's beeps.
-                        try? session.setActive(false, options: [.notifyOthersOnDeactivation])
-                        RestAlertPlugin.mixWithMusic()
-                    }
-                    call.resolve()
-                } catch {
-                    call.reject("could not play the tone")
                 }
             }
         }
@@ -271,7 +282,7 @@ public class RestAlertPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDe
     /// Music back up once nothing is left to say and no tone is playing.
     private func speechEnded() {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-            guard !self.speech.isSpeaking, self.player == nil else { return }
+            guard !self.speech.isSpeaking, self.toneRun == nil else { return }
             try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
             RestAlertPlugin.mixWithMusic()
         }

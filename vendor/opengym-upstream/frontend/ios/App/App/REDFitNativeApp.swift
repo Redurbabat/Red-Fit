@@ -47,6 +47,10 @@ struct RFRecord: Identifiable {
     @Published var originalVisible = false
     @Published var originalTitle = "Werkzeuge"
     @Published var selected = "home"
+    /// The workout opened from the bar above the tabs.
+    @Published var workoutOpen = false
+    /// The core opens its own summary for a moment while it saves; the app shows the celebration instead.
+    private var finishing = false
     weak var bridge: MainViewController?
     weak var owner: RFNativeHostController?
     var active: RFRecord { data.record("active") }
@@ -69,7 +73,7 @@ struct RFRecord: Identifiable {
         }
         if live { saveCache(payload) }
         // Original confirmations retain their real actions, focus and undo semantics.
-        if data.bool("hasOriginalSheet") { originalTitle = "Training"; originalVisible = true }
+        if data.bool("hasOriginalSheet"), !finishing { originalTitle = "Training"; originalVisible = true }
     }
     /// The last snapshot, written at most every two seconds, off the main thread. A steady stream of
     /// changes does not postpone it, and going to the background writes it at once.
@@ -110,6 +114,14 @@ struct RFRecord: Identifiable {
     }
     func perform(_ action: String, _ payload: [String: Any] = [:], done: (() -> Void)? = nil) {
         Task { do { _ = try await request(action, payload); done?() } catch { Self.log.error("RFAction \(action) failed: \(error.localizedDescription)"); self.error = error.localizedDescription } }
+    }
+    func finishWorkout() {
+        finishing = true
+        Task {
+            defer { finishing = false }
+            do { _ = try await request("finish", ["workoutId": active.id]) }
+            catch { Self.log.error("RFAction finish failed: \(error.localizedDescription)"); self.error = error.localizedDescription }
+        }
     }
     func showOriginal(_ path: String, title: String) {
         Task {
@@ -193,6 +205,7 @@ private struct RFOriginalView: UIViewControllerRepresentable {
 
 struct RFRootView: View {
     @ObservedObject var model: RFAppModel
+    @State private var phase = ScenePhase.active
     var body: some View {
         Group {
             if model.ready {
@@ -223,6 +236,12 @@ struct RFRootView: View {
             }
         }
         .tint(model.accent)
+        // Inside a UIKit container SwiftUI never learns that the app is in front: scenePhase stayed
+        // "background", so the water surface and the exercise demos stood still.
+        .environment(\.scenePhase, phase)
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in phase = .active }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in phase = .inactive }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in phase = .background }
         // The root view is hosted inside a UIKit container, where preferredColorScheme never reaches
         // the window: "Dunkel" stayed light on a light iPhone.
         .onChange(of: model.data.string("theme"), initial: true) { _, theme in
@@ -247,19 +266,26 @@ struct RFRootView: View {
 
 private struct RFOptionalAccessory: ViewModifier {
     @ObservedObject var model: RFAppModel
+    @Namespace private var transition
     @ViewBuilder func body(content: Content) -> some View {
-        if #available(iOS 26.1, *) { content.tabViewBottomAccessory(isEnabled: model.hasActive) { RFWorkoutAccessory(model: model) } }
-        else { content.tabViewBottomAccessory { if model.hasActive { RFWorkoutAccessory(model: model) } } }
+        // The cover hangs on the tabs, not on the bar: finishing a workout removes the bar, and the
+        // screen closed with it before the celebration could appear.
+        Group {
+            if #available(iOS 26.1, *) { content.tabViewBottomAccessory(isEnabled: model.hasActive) { RFWorkoutAccessory(model: model, transition: transition) } }
+            else { content.tabViewBottomAccessory { if model.hasActive { RFWorkoutAccessory(model: model, transition: transition) } } }
+        }
+        .fullScreenCover(isPresented: $model.workoutOpen) {
+            NavigationStack { RFWorkoutView(model: model) }.navigationTransition(.zoom(sourceID: "workout", in: transition))
+        }
     }
 }
 
 private struct RFWorkoutAccessory: View {
     @ObservedObject var model: RFAppModel
     @Environment(\.tabViewBottomAccessoryPlacement) var placement
-    @State private var open = false
-    @Namespace private var transition
+    let transition: Namespace.ID
     var body: some View {
-        Button { open = true; model.perform("route", ["path": "/workout"]) } label: {
+        Button { model.workoutOpen = true; model.perform("route", ["path": "/workout"]) } label: {
             HStack(spacing: 12) {
                 Image(systemName: "dumbbell.fill").foregroundStyle(model.accent)
                 VStack(alignment: .leading) { Text(model.active.string("name", "Training")).font(.subheadline.weight(.semibold)).lineLimit(1); if placement != .inline { Text("\(Int(model.active.number("done")))/\(Int(model.active.number("total"))) Sätze · Fortsetzen").font(.caption).foregroundStyle(.secondary) } }
@@ -268,7 +294,6 @@ private struct RFWorkoutAccessory: View {
             }.padding(.horizontal).padding(.vertical, 9).contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityIdentifier("redfit-active-workout")
             .matchedTransitionSource(id: "workout", in: transition)
-            .fullScreenCover(isPresented: $open) { NavigationStack { RFWorkoutView(model: model) }.navigationTransition(.zoom(sourceID: "workout", in: transition)) }
     }
 }
 
@@ -362,6 +387,7 @@ struct RFWorkoutView: View {
     @State private var picker = false
     @State private var finish = false
     @State private var summary: RFRecord?
+    @State private var closing = ""
     var body: some View {
         List { Group {
             if model.hasActive {
@@ -393,12 +419,16 @@ struct RFWorkoutView: View {
         }.listRowBackground(RFTheme.card) }.rfScreen().navigationTitle(model.active.string("name", "Training")).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Minimieren", systemImage: "chevron.down") { dismiss() } } }
             .confirmationDialog("Training abschließen und alle erfassten Sätze speichern?", isPresented: $finish, titleVisibility: .visible) {
-                Button("Abschließen und speichern") { model.perform("finish", ["workoutId": model.active.id]) { summary = model.data.records("workouts").first } }
+                Button("Abschließen und speichern") { closing = model.active.id; model.finishWorkout() }
                 Button("Weiter trainieren", role: .cancel) { }
             }
-            .sheet(item: $summary) { record in
+            // Celebrate the moment the workout is saved, not when the core has finished everything after it.
+            .onChange(of: model.active.id) { old, id in
+                if id.isEmpty, !closing.isEmpty, old == closing { closing = ""; summary = model.data.records("workouts").first }
+            }
+            .sheet(item: $summary, onDismiss: { dismiss() }) { record in
                 RFFinishCelebration(workout: record, unit: model.data.string("unit"),
-                                    streak: Int(model.data.record("home").record("widget").number("streak")))
+                                    streak: Int(model.data.record("home").record("widget").number("streak"))) { dismiss() }
             }
             .sheet(isPresented: $picker) { NavigationStack { RFExerciseLibrary(model: model, pick: { ex in model.perform("addExercise", ["id": ex.id, "workoutId": model.active.id]) { picker = false } }) } }
     }

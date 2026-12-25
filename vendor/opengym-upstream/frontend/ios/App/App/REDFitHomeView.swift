@@ -80,7 +80,7 @@ struct RFHomeView: View {
 
     var body: some View {
         Group {
-            if scenes { RFSceneHome(model: model, name: displayName, start: start, motion: motion) } else { cards }
+            if scenes { RFSceneHome(model: model, name: displayName, start: start, motion: motion, covered: openWorkout || model.workoutOpen) } else { cards }
         }
         .navigationTitle("RED Fit")
         .toolbarBackgroundVisibility(scenes ? .hidden : .automatic, for: .navigationBar)
@@ -913,11 +913,15 @@ struct RFExerciseCard: View {
         .accessibilityLabel(entry.string("name") + (entry.string("line").isEmpty ? "" : ", " + entry.string("line")))
         .accessibilityIdentifier("redfit-home-exercise-" + entry.id)
         .task(id: entry.id) {
+            let id = entry.id, size = poster == nil ? 360 : 900
+            // The core needs a few seconds after launch; the picture of a known exercise does not wait for it.
+            if still == nil { still = await Task.detached(priority: .userInitiated) { RFExerciseStill.known(id, edge: size) }.value }
             guard record == nil, let result = try? await model.request("exercise", ["id": entry.id]),
                   let raw = result["exercise"] as? [String: Any] else { return }
-            let r = RFRecord(raw), edge = poster == nil ? 360 : 900
+            let r = RFRecord(raw)
             record = r
-            still = await Task.detached(priority: .utility) { RFExerciseStill.load(r, edge: edge) }.value
+            still = await Task.detached(priority: .utility) { RFExerciseStill.load(r, edge: size) }.value
+            RFExerciseStill.remember(r, id: id)
         }
     }
 
@@ -927,7 +931,7 @@ struct RFExerciseCard: View {
             ZStack {
                 Color.white
                 if let still { Image(uiImage: still).resizable().scaledToFit() }
-                if animate, let record { RFExerciseMedia(exercise: record, controls: false).allowsHitTesting(false).transition(.opacity) }
+                if animate, let record { RFExerciseMedia(exercise: record, controls: false, overStill: true).allowsHitTesting(false).transition(.opacity) }
             }
             .frame(width: width, height: width)
             .animation(.easeInOut(duration: 0.35), value: animate)
@@ -981,6 +985,20 @@ struct RFExerciseCard: View {
 
 /// The first frame of an exercise's existing local picture, small, for cards that are not playing.
 enum RFExerciseStill {
+    private static let key = "redfit-still-paths"
+    /// Only the path inside the app is kept, never a copy of the picture.
+    static func remember(_ exercise: RFRecord, id: String) {
+        let path = exercise.string("image")
+        var paths = UserDefaults.standard.dictionary(forKey: key) as? [String: String] ?? [:]
+        guard paths[id] != path, RFLocalMedia.url(path) != nil else { return }
+        if paths.count > 200 { paths.removeAll() }
+        paths[id] = path
+        UserDefaults.standard.set(paths, forKey: key)
+    }
+    static func known(_ id: String, edge: Int) -> UIImage? {
+        guard let path = (UserDefaults.standard.dictionary(forKey: key) as? [String: String])?[id] else { return nil }
+        return load(RFRecord(["image": path]), edge: edge)
+    }
     static func load(_ exercise: RFRecord, edge: Int = 360) -> UIImage? {
         let clips = exercise.raw["clips"] as? [String] ?? []
         for source in [exercise.string("image")] + clips {

@@ -158,7 +158,8 @@ struct RFFinishCelebration: View {
     let workout: RFRecord
     let unit: String
     let streak: Int
-    @Environment(\.dismiss) private var dismiss
+    /// Closes the celebration and the workout under it in one movement.
+    let done: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shown = false
 
@@ -190,8 +191,9 @@ struct RFFinishCelebration: View {
                 }
                 .padding(24)
             }
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }
-            .onAppear { withAnimation(.spring(response: 1.2, dampingFraction: 0.9).delay(0.2)) { shown = true } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { done() } } }
+            // Count up once the sheet stands; earlier the numbers would fly in from outside their fields.
+            .task { try? await Task.sleep(for: .milliseconds(350)); shown = true }
             .sensoryFeedback(.success, trigger: shown)
         }
     }
@@ -202,6 +204,8 @@ struct RFFinishCelebration: View {
                 .font(.system(.title2, design: .rounded).weight(.bold)).monospacedDigit()
                 .contentTransition(.numericText())
                 .lineLimit(1).minimumScaleFactor(0.6)
+                // Only the numbers count up; the layout around them is in place from the first frame.
+                .animation(reduceMotion ? nil : .spring(response: 1.2, dampingFraction: 0.9).delay(0.2), value: value)
             Text(label).font(.caption).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity).padding(.vertical, 14)
