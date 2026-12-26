@@ -12,6 +12,22 @@ with the AGPL, provided the corresponding source code remains available under th
 the project repository. This permission applies to the distribution channel only and does
 not otherwise limit the license.
 
+## 3D muscle figure (human-muscle-rig)
+
+The 3D figure in RED Fit's iPhone app (`frontend/ios/App/App/muscle-figure/`) is taken from
+[**human-muscle-rig**](https://github.com/robin38n/human-muscle-rig) v1.1.1.
+
+- Model, poses and clips: "human-muscle-rig © 2026 Robin Neubauer, licensed under CC BY 4.0
+  (https://creativecommons.org/licenses/by/4.0/). Adapted from BodyParts3D, © The Database Center for
+  Life Science licensed under CC Attribution 4.0 International
+  (https://dbarchive.biosciencedbc.jp/en/bodyparts3d/)."
+- Viewer: MIT License, © robin38n (Robin Neubauer). It contains three.js and Svelte (MIT) and
+  meshoptimizer (MIT); the font is IBM Plex Sans (SIL Open Font License 1.1). Their licence texts lie
+  beside the page (`muscle-figure/assets/`, `muscle-figure/model/`).
+- **Modified for RED Fit:** colours, German names, turning about all three axes, weights in the hands
+  and twelve additional movements. The changes are in `frontend/muscle-figure/`. The author does not
+  endorse them.
+
 ## Body diagram geometry
 
 The muscle outlines the body maps are drawn from (`frontend/src/lib/body-paths.js`) are derived

@@ -20,6 +20,7 @@ import { clipSources } from '../lib/anim-quality.js'
 import { installedBases, getState as packState, readPrefs } from '../lib/anim-packs.js'
 import { buildWidgetSnapshot } from '../lib/widgets.js'
 import { dayPhotosOf, fileProgressPhoto, serverTakesDayPhotos } from '../lib/day-photos.js'
+import { forgottenMuscles } from '../lib/forgotten-muscles.js'
 import { workoutMediaOf } from '../lib/media-refs.js'
 import { mediaStore } from '../lib/media-store.js'
 
@@ -182,6 +183,8 @@ export async function executeNativeCommand(action, p) {
     const ex = EXIDX[p.id]
     if (!ex) throw new Error('Übung nicht gefunden.')
     return { exercise: exerciseRecord(ex) }
+  } else if (action === 'forgotten') {
+    return { items: forgottenMuscles(state().S, localDateKey()).map(x => ({ ...x, name: t(MUSCLE_NAME[x.muscle]), exercise: exerciseRecord(EXIDX[x.id]) })) }
   } else if (action === 'route') { navigation(p.path) }
   else if (action === 'photoThumb') { return await photoThumb(String(p.hash || '')) }
   else if (action === 'addPhoto') { return await addProgressPhoto(p) }

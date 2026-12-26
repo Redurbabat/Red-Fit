@@ -1,0 +1,898 @@
+diff --git a/viewer/src/Stage.svelte b/viewer/src/Stage.svelte
+index 9fc6397..6965743 100644
+--- a/viewer/src/Stage.svelte
++++ b/viewer/src/Stage.svelte
+@@ -15,6 +15,7 @@
+   import Overlay from "./ui/Overlay.svelte";
+   import { phone } from "./ui/phone.svelte";
+   import { about, railShown, rememberRail } from "./ui/shared.svelte";
++  import AxisGizmo from "./ui/AxisGizmo.svelte";
+   import Toolbar from "./ui/Toolbar.svelte";
+   import Transport from "./ui/Transport.svelte";
+ 
+@@ -156,6 +157,7 @@
+         bind:width={rail}
+       />
+     {/if}
++    <AxisGizmo {viewer} />
+     <div class="stage-foot">
+       <KeysHint {viewer} />
+       <Legend {viewer} />
+diff --git a/viewer/src/engine/backdrop.ts b/viewer/src/engine/backdrop.ts
+index cc2559a..0843129 100644
+--- a/viewer/src/engine/backdrop.ts
++++ b/viewer/src/engine/backdrop.ts
+@@ -24,13 +24,13 @@ export const REFERENCE: Look = { theme: "light", floor: "off", background: "plai
+ export const BACKDROP_LAYER = 1;
+ 
+ /** The plain background: --stage in app.css. */
+-export const STAGE: Record<Theme, number> = { light: 0xe9ebee, dark: 0x121416 };
++export const STAGE: Record<Theme, number> = { light: 0xe9ebee, dark: 0x000000 };
+ 
+ // The sky runs from `haze` at the horizon up to the stage colour, the ground from `far` at the horizon
+ // down to `near`. The floor has lines in `grid`: every 10 cm at the opacity `fine`, every metre at `coarse`.
+ const TONES: Record<Theme, Record<"haze" | "far" | "near" | "grid" | "fine" | "coarse", number>> = {
+   light: { haze: 0xf6f7f8, far: 0xe6e8ec, near: 0xd9dce1, grid: 0x1c2126, fine: 0.2, coarse: 0.42 },
+-  dark: { haze: 0x24282d, far: 0x1a1d20, near: 0x0c0d0f, grid: 0xe6e8eb, fine: 0.16, coarse: 0.36 },
++  dark: { haze: 0x0f2414, far: 0x0a180d, near: 0x030603, grid: 0x7dff96, fine: 0.16, coarse: 0.36 },
+ };
+ const REACH = 6; // metres from the origin at which the floor has faded out
+ 
+diff --git a/viewer/src/engine/gear.ts b/viewer/src/engine/gear.ts
+new file mode 100644
+index 0000000..81ba567
+--- /dev/null
++++ b/viewer/src/engine/gear.ts
+@@ -0,0 +1,66 @@
++// RED Fit: weights that follow the hands. A clip names what it is done with (redfit.ts); the weight is drawn where the
++// gripping palms are in every frame, so a new exercise needs joint angles only, no model of its own.
++import * as THREE from "three";
++import { GUIDE_LAYER } from "./mass";
++import type { Meta, PropSpec } from "./meta";
++import { type Materials, propsOf } from "./props";
++
++export type Gear = "dumbbells" | "barbell";
++type Bones = (joint: string) => THREE.Matrix4;
++
++const disc = (id: string, x: number, radius: number, length: number, finish: string): PropSpec =>
++  ({ id, kind: "cylinder", at: [x, 0, 0], axis: "x", radius, length, finish, edge: 0.006 }) as PropSpec;
++
++const DUMBBELL = [
++  disc("grip", 0, 0.014, 0.16, "steel"),
++  ...[-1, 1].flatMap((s) => [disc(`a${s}`, s * 0.082, 0.052, 0.034, "rubber"), disc(`b${s}`, s * 0.114, 0.042, 0.028, "rubber")]),
++];
++const BARBELL = [
++  disc("bar", 0, 0.014, 1.7, "steel"),
++  ...[-1, 1].flatMap((s) => [
++    disc(`a${s}`, s * 0.62, 0.19, 0.045, "rubber"),
++    disc(`b${s}`, s * 0.67, 0.15, 0.036, "rubber"),
++    disc(`c${s}`, s * 0.71, 0.03, 0.03, "steel"),
++  ]),
++];
++
++const X = new THREE.Vector3(1, 0, 0);
++
++/** The weights of one figure: made once, shown while a clip uses them. */
++export class Weights {
++  readonly group = new THREE.Group();
++  #bar: THREE.Group;
++  #bells: THREE.Group[];
++
++  constructor(materials: Materials) {
++    this.#bar = propsOf("barbell", BARBELL, materials);
++    this.#bells = ["r", "l"].map((side) => propsOf(`dumbbell_${side}`, DUMBBELL, materials));
++    this.group.add(this.#bar, ...this.#bells);
++    // drawn with the picture only: a tap on a weight picks the muscle behind it
++    this.group.traverse((o) => o.layers.set(GUIDE_LAYER));
++  }
++
++  place(gear: Gear | null, anchors: Meta["anchors"], bones: Bones) {
++    this.#bar.visible = gear === "barbell";
++    for (const bell of this.#bells) bell.visible = gear === "dumbbells";
++    if (!gear) return;
++    const palms = ["r", "l"].map((side) => {
++      const { joint, offset, along } = anchors[`palm_${side}`] as { joint: string; offset: number[]; along: number[] };
++      const hand = bones(joint);
++      return {
++        at: new THREE.Vector3().fromArray(offset).applyMatrix4(hand),
++        along: new THREE.Vector3().fromArray(along).transformDirection(hand),
++      };
++    });
++    if (gear === "dumbbells") {
++      palms.forEach(({ at, along }, i) => {
++        this.#bells[i].position.copy(at);
++        this.#bells[i].quaternion.setFromUnitVectors(X, along);
++      });
++      return;
++    }
++    const [right, left] = palms;
++    this.#bar.position.copy(right.at).add(left.at).multiplyScalar(0.5);
++    this.#bar.quaternion.setFromUnitVectors(X, left.at.clone().sub(right.at).normalize());
++  }
++}
+diff --git a/viewer/src/engine/palette.ts b/viewer/src/engine/palette.ts
+index 32fa068..bc19a30 100644
+--- a/viewer/src/engine/palette.ts
++++ b/viewer/src/engine/palette.ts
+@@ -2,8 +2,8 @@ import * as THREE from "three";
+ import type { Meta, Palette, Rgb } from "./meta";
+ import { ROLES, type Roles, intensities, roleColor } from "./roles";
+ 
+-/** Highlight colour; the UI accent (--accent in app.css) is the same red. */
+-export const HIGHLIGHT: Rgb = [214, 48, 38];
++/** Highlight colour; the UI accent (--accent in app.css) is the same green (RED Fit). */
++export const HIGHLIGHT: Rgb = [43, 226, 75];
+ 
+ const SOFT_LAYERS = ["muscles", "connective", "shell"];
+ 
+diff --git a/viewer/src/engine/roles.ts b/viewer/src/engine/roles.ts
+index 4060209..5c0c093 100644
+--- a/viewer/src/engine/roles.ts
++++ b/viewer/src/engine/roles.ts
+@@ -8,9 +8,9 @@ export type Role = (typeof ROLES)[number];
+ 
+ /** Suggested colours at full intensity: one warm hue from strong to light for the activation, blue for the stretch. */
+ export const ROLE_COLORS: Record<Role, Rgb> = {
+-  drives: [240, 100, 0],
+-  assists: [250, 180, 80],
+-  holds: [250, 245, 40],
++  drives: [24, 214, 62],
++  assists: [126, 226, 140],
++  holds: [196, 236, 172],
+   stretched: [44, 114, 194],
+ };
+ 
+@@ -19,9 +19,9 @@ export const ROLE_COLORS: Record<Role, Rgb> = {
+  * its role, and at the same intensity a stronger role is darker (ADR 11).
+  */
+ export const ROLE_LIGHT: Record<Role, Rgb> = {
+-  drives: [255, 252, 135],
+-  assists: [255, 252, 135],
+-  holds: [255, 252, 135],
++  drives: [226, 246, 226],
++  assists: [226, 246, 226],
++  holds: [226, 246, 226],
+   stretched: [125, 180, 250],
+ };
+ 
+diff --git a/viewer/src/engine/view.ts b/viewer/src/engine/view.ts
+index 15f9566..1ada069 100644
+--- a/viewer/src/engine/view.ts
++++ b/viewer/src/engine/view.ts
+@@ -61,6 +61,9 @@ export interface View {
+   setCamera(state: CameraState): void;
+   /** Theme, floor and background of the picture. */
+   setLook(look: Look): void;
++  /** The picture turned about the line of sight, in radians, counterclockwise. */
++  roll(): number;
++  setRoll(to: number): void;
+   /** What the metal of the equipment reflects, made when first asked for. */
+   room(): THREE.Texture;
+   /** Called when the GPU was taken away and is back: the `room` is another one then. */
+@@ -112,6 +115,26 @@ export function createView(canvas: HTMLCanvasElement, scene: THREE.Scene, densit
+   key.target.position.set(0, 0, -1);
+   scene.add(key);
+ 
++  // RED Fit: the picture turned about the line of sight, by the projection, so that picking and dragging follow it.
++  let roll = 0;
++  for (const camera of [persp, ortho]) {
++    const plain = camera.updateProjectionMatrix.bind(camera);
++    camera.updateProjectionMatrix = () => {
++      plain();
++      if (!roll) return;
++      const a = camera instanceof THREE.PerspectiveCamera ? camera.aspect : (camera.right - camera.left) / (camera.top - camera.bottom);
++      const [c, s] = [Math.cos(roll), Math.sin(roll)];
++      camera.projectionMatrix.premultiply(new THREE.Matrix4().set(c, -s / a, 0, 0, s * a, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1));
++      camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
++    };
++  }
++  function setRoll(to: number) {
++    roll = Math.atan2(Math.sin(to), Math.cos(to));
++    persp.updateProjectionMatrix();
++    ortho.updateProjectionMatrix();
++    state.dirty = true;
++  }
++
+   const state: View["state"] = { camera: persp, dirty: true };
+   const screen = createScreen(canvas, renderer, scene, () => state.camera);
+   const { panes, ray } = screen;
+@@ -121,6 +144,17 @@ export function createView(canvas: HTMLCanvasElement, scene: THREE.Scene, densit
+   controls.maxDistance = FARTHEST;
+   // the stage's own wheel handling (engine/stage.ts) turns, pans and zooms; the controls keep dragging
+   canvas.removeEventListener("wheel", (controls as unknown as { _onMouseWheel: EventListener })._onMouseWheel);
++  // the finger's way on the turned picture, as the camera's own left and up
++  const drags = controls as unknown as Record<"_rotateLeft" | "_rotateUp" | "_pan", (...by: number[]) => void>;
++  const [left, up, shift] = [drags._rotateLeft, drags._rotateUp, drags._pan].map((f) => f.bind(controls));
++  let across = 0;
++  drags._rotateLeft = (by) => void (across = by);
++  drags._rotateUp = (by) => {
++    const [c, s] = [Math.cos(roll), Math.sin(roll)];
++    left(across * c - by * s);
++    up(across * s + by * c);
++  };
++  drags._pan = (x, y) => shift(x * Math.cos(roll) - y * Math.sin(roll), x * Math.sin(roll) + y * Math.cos(roll));
+   controls.addEventListener("change", () => (state.dirty = true));
+ 
+   persp.position.copy(HOME.position);
+@@ -444,6 +478,8 @@ export function createView(canvas: HTMLCanvasElement, scene: THREE.Scene, densit
+     split,
+     panes,
+     setBounds: (b) => (bounds = b),
++    roll: () => roll,
++    setRoll,
+     room: () => (room ??= createRoom(renderer)),
+     setRestored: (r) => (restored = r),
+     fitBack,
+diff --git a/viewer/src/i18n.ts b/viewer/src/i18n.ts
+index fdfbecb..4eb1710 100644
+--- a/viewer/src/i18n.ts
++++ b/viewer/src/i18n.ts
+@@ -72,7 +72,7 @@ const UI = {
+   otherSide: ["Other side", "Andere Seite"],
+   otherSideNote: [
+     "Shows the pose or clip mirrored: right and left change places.",
+-    "Zeigt die Haltung oder den Clip gespiegelt: Rechts und links tauschen die Plätze.",
++    "Zeigt die Haltung oder Bewegung gespiegelt: Rechts und links tauschen die Plätze.",
+   ],
+   onOtherSide: ["{name}, other side", "{name}, andere Seite"],
+   stretched: ["Stretched", "Gedehnt"],
+@@ -83,7 +83,7 @@ const UI = {
+   inUse: ["In use", "Im Einsatz"],
+   inUseNote: [
+     "Shows the muscles the pose or clip uses, by role: the darker, the harder they work. Example data from the literature.",
+-    "Zeigt die Muskeln, die die Haltung oder der Clip beansprucht, nach Rolle: je dunkler, desto stärker. Beispieldaten aus der Literatur.",
++    "Zeigt die Muskeln, die die Haltung oder Bewegung beansprucht, nach Rolle: je dunkler, desto stärker. Beispieldaten aus der Literatur.",
+   ],
+   legend: ["Legend", "Legende"],
+   drives: ["Drives", "Bewegt"],
+@@ -94,7 +94,7 @@ const UI = {
+   lightDarkBoth: ["Light: little, dark: hard or far.", "Hell: wenig, dunkel: stark oder weit."],
+   noUse: [
+     "No data on the muscles this pose or clip uses.",
+-    "Keine Angaben, welche Muskeln diese Haltung oder dieser Clip beansprucht.",
++    "Keine Angaben, welche Muskeln diese Haltung oder Bewegung beansprucht.",
+   ],
+   noUseShort: ["no data", "keine Angaben"],
+   resetView: ["Reset view", "Ansicht zurücksetzen"],
+@@ -196,7 +196,7 @@ const UI = {
+   anatomy: ["Anatomy", "Anatomie"],
+   poses: ["Stills", "Standbilder"],
+   joints: ["Joints", "Gelenke"],
+-  moves: ["Clips", "Clips"],
++  moves: ["Moves", "Bewegungen"],
+   debug: ["Debug", "Debug"],
+   view: ["View", "Ansicht"],
+   lowerSheet: ["Make the list lower", "Liste verkleinern"],
+@@ -228,31 +228,31 @@ const UI = {
+   openFile: ["Open file", "Datei öffnen"],
+   openFileHint: [
+     "Opens a motion file (JSON): its poses and clips are listed under its name, above the library and the examples",
+-    "Öffnet eine Bewegungsdatei (JSON): Ihre Posen und Clips stehen unter ihrem Namen, über der Bibliothek und den Beispielen",
++    "Öffnet eine Bewegungsdatei (JSON): Ihre Posen und Bewegungen stehen unter ihrem Namen, über der Bibliothek und den Beispielen",
+   ],
+   saveFile: ["Save file", "Datei speichern"],
+   saveFileHint: [
+     "Saves the clip being made, else the own pose, into the open file or a new one, as a motion file (JSON)",
+-    "Speichert den Clip in Arbeit, sonst die eigene Pose, in die geöffnete Datei oder eine neue, als Bewegungsdatei (JSON)",
++    "Speichert die Bewegung in Arbeit, sonst die eigene Pose, in die geöffnete Datei oder eine neue, als Bewegungsdatei (JSON)",
+   ],
+   closeFile: ["Close file", "Datei schließen"],
+-  examples: ["Examples", "Beispiele"],
++  examples: ["Basics", "Grundübungen"],
+   library: ["Library", "Bibliothek"],
+   cannotShow: ["Cannot be shown: {reason}", "Lässt sich nicht zeigen: {reason}"],
+   cannotPlace: ["{name} cannot be shown: {reason}", "{name} lässt sich nicht zeigen: {reason}"],
+-  newMove: ["New clip", "Neuer Clip"],
++  newMove: ["New clip", "Neue Bewegung"],
+   newMoveHint: [
+     "Starts a clip of your own: poses as keys at their times",
+-    "Beginnt einen eigenen Clip: Posen als Schlüsselposen zu ihren Zeiten",
++    "Beginnt eine eigene Bewegung: Posen als Schlüsselposen zu ihren Zeiten",
+   ],
+   editMove: ["Edit clip", "Bearbeiten"],
+   editMoveHint: [
+     "Goes on with the clip shown and its keys; saving puts it into the file",
+-    "Arbeitet am gezeigten Clip und seinen Schlüsselposen weiter; Speichern legt ihn in die Datei",
++    "Arbeitet an der gezeigten Bewegung und ihren Schlüsselposen weiter; Speichern legt sie in die Datei",
+   ],
+-  moveName: ["Name of the clip", "Name des Clips"],
++  moveName: ["Name of the clip", "Name der Bewegung"],
+   moveNameNote: ["Lowercase letters, digits and _", "Kleinbuchstaben, Ziffern und _"],
+-  endMove: ["Stop making this clip", "Diesen Clip nicht weiter bearbeiten"],
++  endMove: ["Stop making this clip", "Diese Bewegung nicht weiter bearbeiten"],
+   endMoveNote: ["What is not saved is lost", "Ungespeichertes geht verloren"],
+   keys: ["Keys", "Schlüsselposen"],
+   noKeys: ["No keys yet.", "Noch keine Schlüsselposen."],
+@@ -260,7 +260,7 @@ const UI = {
+   passes: ["Passes", "Ohne Halt"],
+   passesHint: [
+     "The clip flows through this key without stopping; not at the first or last key",
+-    "Der Clip fließt ohne Halt durch diese Pose; nicht bei der ersten oder letzten",
++    "Die Bewegung fließt ohne Halt durch diese Pose; nicht bei der ersten oder letzten",
+   ],
+   earlier: ["Earlier", "Früher"],
+   earlierNote: ["Swap with the key before; the times stay", "Mit der Pose davor tauschen; die Zeiten bleiben"],
+@@ -293,7 +293,7 @@ const UI = {
+   letGoNothing: ["Nothing is held at this key.", "Diese Schlüsselpose hält nichts."],
+   letGoUnknown: [
+     "What this key holds shows once the clip can be played.",
+-    "Was diese Schlüsselpose hält, zeigt sich, sobald sich der Clip abspielen lässt.",
++    "Was diese Schlüsselpose hält, zeigt sich, sobald sich die Bewegung abspielen lässt.",
+   ],
+   letGoLast: [
+     "The last key cannot let go: a later key has to follow.",
+@@ -301,13 +301,13 @@ const UI = {
+   ],
+   letGoCannot: [
+     "With {anchor} let go, the clip cannot be played: {reason}",
+-    "Wird {anchor} losgelassen, lässt sich der Clip nicht abspielen: {reason}",
++    "Wird {anchor} losgelassen, lässt sich die Bewegung nicht abspielen: {reason}",
+   ],
+   letGoNotHeld: ["{anchor} is not held at this key.", "{anchor} wird bei dieser Schlüsselpose nicht gehalten."],
+   loops: ["Loops", "Wiederholt sich"],
+   equipment: ["Equipment", "Geräte"],
+   noEquipment: ["None", "Keine"],
+-  needKeys: ["Two keys or more make a clip that plays.", "Ab zwei Schlüsselposen lässt sich der Clip abspielen."],
++  needKeys: ["Two keys or more make a clip that plays.", "Ab zwei Schlüsselposen lässt sich die Bewegung abspielen."],
+   cannotPlay: ["Cannot be played: {reason}", "Lässt sich nicht abspielen: {reason}"],
+   makeHint: [
+     "Pose the figure in Joints, then add it here as a key. A key shows its pose: change it in Joints and put it back.",
+@@ -412,7 +412,7 @@ const UI = {
+   // moves
+   movesHint: [
+     "The player stays in view in every tab, so muscles can be highlighted while a clip runs.",
+-    "Der Player bleibt in jedem Tab sichtbar. So lassen sich Muskeln hervorheben, während ein Clip läuft.",
++    "Der Player bleibt in jedem Tab sichtbar. So lassen sich Muskeln hervorheben, während eine Bewegung läuft.",
+   ],
+ 
+   // debug
+@@ -428,8 +428,8 @@ const UI = {
+   stateCanvas: ["Canvas", "Bildfläche"],
+   stateAngles: ["Edited angles", "Geänderte Winkel"],
+   stateFile: ["Motion file", "Bewegungsdatei"],
+-  fileCounts: ["{poses} poses, {clips} clips", "{poses} Posen, {clips} Clips"],
+-  stateMaking: ["Clip being made", "Clip in Arbeit"],
++  fileCounts: ["{poses} poses, {clips} clips", "{poses} Posen, {clips} Bewegungen"],
++  stateMaking: ["Clip being made", "Bewegung in Arbeit"],
+   makingCounts: ["{keys} keys, key {key} chosen", "{keys} Schlüsselposen, Nr. {key} gewählt"],
+   allShown: ["all shown", "alle sichtbar"],
+   hiddenLayers: ["hidden: {list}", "ausgeblendet: {list}"],
+@@ -468,10 +468,10 @@ const UI = {
+   placing: ["Loading…", "Lädt …"],
+   poseCount: ["{n} poses", "{n} Posen"],
+   poseCountOne: ["1 pose", "1 Pose"],
+-  moveCount: ["{n} clips", "{n} Clips"],
+-  moveCountOne: ["1 clip", "1 Clip"],
++  moveCount: ["{n} clips", "{n} Bewegungen"],
++  moveCountOne: ["1 clip", "1 Bewegung"],
+   filterPoses: ["Filter poses", "Posen filtern"],
+-  filterMoves: ["Filter clips", "Clips filtern"],
++  filterMoves: ["Filter clips", "Bewegungen filtern"],
+   clearFilter: ["Clear filter", "Filter leeren"],
+   keysHelp: ["Keyboard shortcuts", "Tastenkürzel"],
+   closeDialog: ["Close", "Schließen"],
+@@ -525,7 +525,7 @@ const UI = {
+   keysHintMore: ["All keys", "Alle Tasten"],
+   touchHint: [
+     "Drag to turn the figure, pinch to zoom, tap a muscle to see its name.",
+-    "Ziehen dreht die Figur, zwei Finger zoomen, Tippen auf einen Muskel zeigt seinen Namen.",
++    "Ziehen dreht die Figur, zwei Finger zoomen und rollen sie, Tippen auf einen Muskel zeigt seinen Namen.",
+   ],
+   closeHint: ["Close the hint", "Hinweis schließen"],
+   creditShort: ["CC BY 4.0 · adapted from BodyParts3D, © DBCLS", "CC BY 4.0 · nach BodyParts3D, © DBCLS"],
+@@ -542,7 +542,7 @@ const UI = {
+     "Gehalten bewegen eine Taste oder ein Knopf im Menü Ansicht weiter.",
+   ],
+   sayPose: ["Pose: {name}", "Pose: {name}"],
+-  sayClip: ["Clip: {name}", "Clip: {name}"],
++  sayClip: ["Clip: {name}", "Bewegung: {name}"],
+   sayPlaying: ["Playing", "Läuft"],
+   sayPaused: ["Paused", "Angehalten"],
+   sayOtherSide: ["Other side on", "Andere Seite an"],
+@@ -633,6 +633,19 @@ const STARTS: Texts = {
+ };
+ 
+ const CLIPS: Texts = {
++  // RED Fit's own (library/redfit.json)
++  bizepscurl: ["Biceps curl", "Bizepscurl"],
++  schulterdruecken: ["Shoulder press", "Schulterdrücken"],
++  seitheben: ["Lateral raise", "Seitheben"],
++  frontheben: ["Front raise", "Frontheben"],
++  trizepsdruecken: ["Overhead triceps extension", "Trizepsdrücken über Kopf"],
++  ausfallschritt: ["Lunge", "Ausfallschritt"],
++  kreuzheben: ["Romanian deadlift", "Rumänisches Kreuzheben"],
++  rudern: ["Bent-over row", "Vorgebeugtes Rudern"],
++  bankdruecken: ["Bench press", "Bankdrücken"],
++  hueftheben: ["Glute bridge", "Hüftheben"],
++  wadenheben: ["Calf raise", "Wadenheben"],
++  beinheben: ["Lying leg raise", "Beinheben im Liegen"],
+   crunch: ["Crunch", "Crunch"],
+   side_bend: ["Side bend", "Seitneigung"],
+   jumping_jack: ["Jumping jack", "Hampelmann"],
+diff --git a/viewer/src/main.ts b/viewer/src/main.ts
+index 709fbd6..bf28604 100644
+--- a/viewer/src/main.ts
++++ b/viewer/src/main.ts
+@@ -7,6 +7,7 @@ import { Viewer } from "./state.svelte";
+ import Hint from "./ui/Hint.svelte";
+ import { watchPhone } from "./ui/phone.svelte";
+ import Skip from "./ui/Skip.svelte";
++import { framesOf, startFromApp } from "./redfit";
+ import "./app.css";
+ 
+ const MODEL = "./model/"; // filled by tools/viewer-assets.mjs
+@@ -29,11 +30,12 @@ async function init() {
+   viewer.start();
+   const view = viewHandedOver();
+   if (view) void viewer.takeView(view);
++  await startFromApp(viewer);
+   loaded();
+   mount(Skip, { target: document.querySelector<HTMLElement>("#skip")!, props: { viewer } });
+   mount(Stage, { target: stage, props: { viewer } });
+   mount(App, { target, props: { viewer } });
+-  Object.assign(window.hmr, createApi(viewer));
++  Object.assign(window.hmr, createApi(viewer), { frames: (key: string) => framesOf(viewer, key) });
+ }
+ 
+ window.hmr = { ready: init() };
+diff --git a/viewer/src/redfit.ts b/viewer/src/redfit.ts
+new file mode 100644
+index 0000000..1ec72e8
+--- /dev/null
++++ b/viewer/src/redfit.ts
+@@ -0,0 +1,99 @@
++// RED Fit's additions to the viewer: which muscles work in the clips the metadata says nothing about, what is held in
++// the hands, how the page starts from the app, and what the lists are called.
++import type { Gear } from "./engine/gear";
++import type { Played } from "./engine/keys";
++import type { Meta, Use } from "./engine/meta";
++import type { Viewer } from "./state.svelte";
++
++const nameOf = (key: string) => key.slice(key.lastIndexOf("/") + 1);
++
++const GEAR: Record<string, Gear> = {
++  bizepscurl: "dumbbells",
++  schulterdruecken: "dumbbells",
++  seitheben: "dumbbells",
++  frontheben: "dumbbells",
++  trizepsdruecken: "dumbbells",
++  ausfallschritt: "dumbbells",
++  kreuzheben: "barbell",
++  rudern: "barbell",
++  bankdruecken: "barbell",
++};
++export const gearOf = (clip: string | null): Gear | null => (clip && GEAR[nameOf(clip)]) || null;
++
++// muscle groups by clip: what moves the load, then what helps
++const WORK: Record<string, [string[], string[]]> = {
++  pull_up: [["lats", "biceps"], ["upper_back", "traps", "forearm_flexors"]],
++  muscle_up: [["lats", "triceps", "chest"], ["biceps", "shoulders", "abs", "forearm_flexors"]],
++  hanging_leg_raise: [["abs", "hip_flexors"], ["obliques", "forearm_flexors"]],
++  skin_the_cat: [["lats", "abs"], ["shoulders", "chest", "forearm_flexors"]],
++  front_lever_pull_up: [["lats", "upper_back"], ["abs", "biceps", "glutes"]],
++  inverted_row: [["upper_back", "lats"], ["biceps", "traps", "glutes"]],
++  dip: [["triceps", "chest"], ["shoulders", "serratus"]],
++  flag_lowering: [["obliques", "lats"], ["shoulders", "abs", "triceps"]],
++  kick_up: [["shoulders", "hamstrings"], ["triceps", "glutes", "abs"]],
++  wall_walk: [["shoulders", "serratus"], ["triceps", "abs"]],
++  wall_handstand_push_up: [["shoulders", "triceps"], ["traps", "serratus"]],
++  box_pike_push_up: [["shoulders", "triceps"], ["chest", "serratus"]],
++  bizepscurl: [["biceps"], ["forearm_flexors"]],
++  schulterdruecken: [["shoulders", "triceps"], ["traps", "serratus"]],
++  seitheben: [["shoulders"], ["traps"]],
++  frontheben: [["shoulders"], ["chest", "serratus"]],
++  trizepsdruecken: [["triceps"], ["forearm_extensors"]],
++  ausfallschritt: [["quads", "glutes"], ["hamstrings", "adductors", "calves"]],
++  kreuzheben: [["hamstrings", "glutes", "lower_back"], ["forearm_flexors", "traps", "upper_back"]],
++  rudern: [["lats", "upper_back"], ["biceps", "lower_back", "traps"]],
++  bankdruecken: [["chest", "triceps"], ["shoulders", "serratus"]],
++  hueftheben: [["glutes"], ["hamstrings", "lower_back"]],
++  wadenheben: [["calves"], ["deep_calf"]],
++  beinheben: [["abs", "hip_flexors"], ["obliques", "quads"]],
++};
++
++/** The muscles at work in a clip of the library, in the form of the metadata's `use`; stretches have none. */
++export function workOf(meta: Meta, clip: string): Use | null {
++  const work = WORK[nameOf(clip)];
++  if (!work) return null;
++  const cells = (groups: string[], t: number, not: Record<string, number> = {}) =>
++    Object.fromEntries(
++      meta.groups
++        .filter((g) => groups.includes(g.id))
++        .flatMap((g) => g.structures.map((id) => [id, t] as const))
++        .filter(([id]) => !(id in not)),
++    );
++  const drives = cells(work[0], 0.9);
++  return { drives, assists: cells(work[1], 0.55, drives) } as Use;
++}
++
++const SHELVES: Record<string, string> = {
++  bars: "An der Stange",
++  handstand: "Handstand",
++  stretches: "Dehnen",
++  redfit: "Hanteln & Beine",
++};
++export const shelfName = (name: string) => SHELVES[name.replace(/\.json$/, "")] ?? name;
++
++/** `?clip=<name>` plays a move at once, `&still=1` shows it paused (Reduce Motion). */
++export async function startFromApp(viewer: Viewer, search = location.search) {
++  const asked = new URLSearchParams(search);
++  const name = asked.get("clip");
++  const key = name && Object.keys(viewer.figure.clips).find((k) => nameOf(k) === name);
++  if (!key) return;
++  viewer.setUseShown(true);
++  viewer.setTab("moves");
++  await viewer.selectClip(key);
++  if (asked.get("still")) viewer.playing = false;
++}
++
++/** A placed clip in the form of the library's baked files (`<file>/<clip>.json.deflate`); build.sh stores it there. */
++export function framesOf(viewer: Viewer, key: string) {
++  const { rig, clips } = viewer.figure;
++  const { rotations, rootTranslation } = (clips[key] as unknown as { frames: Played }).frames;
++  const short = (v: number) => Math.round(v * 1e5) / 1e5;
++  return {
++    rotations: Object.fromEntries(
++      rig.joints
++        .map(({ name }, j) => [name, rotations.map((frame) => frame[j].toArray().map(short))] as const)
++        .filter(([, turns]) => turns.some(([x, y, z]) => x || y || z)),
++    ),
++    rootTranslation: rootTranslation.map((at) => at.map(short)),
++  };
++}
+diff --git a/viewer/src/state.svelte.ts b/viewer/src/state.svelte.ts
+index 4570c78..e73534b 100644
+--- a/viewer/src/state.svelte.ts
++++ b/viewer/src/state.svelte.ts
+@@ -72,7 +72,7 @@ export class Viewer {
+   roles = $state.raw<Partial<Record<Role, Record<string, number>>>>({});
+   layers = $state<Record<string, boolean>>({});
+   /** The language chosen last time, else the browser's. */
+-  lang = $state<Lang>(saved(LANG_KEY, ["en", "de"], navigator.language.toLowerCase().startsWith("de") ? "de" : "en"));
++  lang = $state<Lang>(saved(LANG_KEY, ["en", "de"], "de"));
+   theme = $state<look.ThemeChoice>(look.startTheme());
+   scene = $state<look.SceneOptions>(look.startScene());
+   uiVisible = $state(true);
+@@ -168,6 +168,7 @@ export class Viewer {
+       record: (kind) => this.#history.record(kind),
+       editing: () => this.editing,
+     });
++    this.figure.model.scene.parent?.add(this.figure.weights);
+     this.#view.setBounds(() => this.figure.bounds());
+     this.#view.setRestored(() => this.#applyLook());
+     this.handles = handles(this.figure.rig);
+@@ -328,6 +329,7 @@ export class Viewer {
+     for (const group of [...Object.values(beside.models).map((m) => m!.scene), ...beside.setups.values()]) {
+       stage?.add(group);
+     }
++    stage?.add(beside.weights);
+     beside.show(this.figure.variant, false);
+     for (const m of Object.values(beside.models)) model.setMode(m!, this.mode, this.opacity);
+     this.#dress(beside);
+@@ -435,8 +437,28 @@ export class Viewer {
+     this.#view.resize();
+   }
+ 
++  /** RED Fit: how the figure is turned, in degrees: x tilted, y turned, z rolled. */
++  turn() {
++    const { azimuth, elevation } = this.#view.shotView();
++    return {
++      x: elevation,
++      y: azimuth,
++      z: THREE.MathUtils.radToDeg(this.#view.roll()),
++      quaternion: this.#view.state.camera.quaternion.toArray(),
++    };
++  }
++
++  setTurn(to: Partial<Record<"x" | "y" | "z", number>>) {
++    const now = this.turn();
++    if (to.z !== undefined) this.#view.setRoll(THREE.MathUtils.degToRad(to.z));
++    const rad = THREE.MathUtils.degToRad;
++    if (to.x !== undefined || to.y !== undefined)
++      this.#view.orbit(rad(now.y - (to.y ?? now.y)), rad((to.x ?? now.x) - now.x));
++  }
++
+   /** Look at the figure as it is posed now, from the starting direction, or from across on the other side. */
+   resetView() {
++    this.#view.setRoll(0);
+     this.#view.reset(model.figureBox(this.figure.model), this.otherSide);
+     this.#framed = this.#view.camera();
+   }
+@@ -489,6 +511,7 @@ export class Viewer {
+         view.zoom(action.factor, action.at, this.figure.bounds());
+         break;
+       case "preset":
++        view.setRoll(0);
+         view.look(PRESETS[action.preset], figure());
+         this.#framed = view.camera();
+         break;
+@@ -883,6 +906,34 @@ export class Viewer {
+   // A click is a press let go where it began, a finger's a little less exactly; one that moves away turns the camera, and
+   // a second finger zooms it.
+   #listen() {
++    // RED Fit: two fingers turned about each other roll the figure, past a few degrees so that a pinch stays a pinch
++    const fingers = new Map<number, [number, number]>();
++    let twist: { last: number; sum: number } | null = null;
++    const angle = () => {
++      const [[ax, ay], [bx, by]] = [...fingers.values()];
++      return Math.atan2(by - ay, bx - ax);
++    };
++    const lift = (e: PointerEvent) => {
++      fingers.delete(e.pointerId);
++      twist = null;
++    };
++    this.canvas.addEventListener("pointerdown", (e) => {
++      if (e.pointerType !== "touch") return;
++      fingers.set(e.pointerId, [e.clientX, e.clientY]);
++      twist = fingers.size === 2 ? { last: angle(), sum: 0 } : null;
++    });
++    this.canvas.addEventListener("pointermove", (e) => {
++      if (!fingers.has(e.pointerId)) return;
++      fingers.set(e.pointerId, [e.clientX, e.clientY]);
++      if (!twist) return;
++      const now = angle();
++      const by = Math.atan2(Math.sin(now - twist.last), Math.cos(now - twist.last));
++      twist.last = now;
++      twist.sum += by;
++      if (Math.abs(twist.sum) > 0.12) this.#view.setRoll(this.#view.roll() - by);
++    });
++    this.canvas.addEventListener("pointerup", lift);
++    this.canvas.addEventListener("pointercancel", lift);
+     let press: { x: number; y: number } | null = null;
+     this.canvas.addEventListener("pointerdown", (e) => {
+       press = e.button === 0 && e.isPrimary ? { x: e.clientX, y: e.clientY } : null;
+diff --git a/viewer/src/state/figure.svelte.ts b/viewer/src/state/figure.svelte.ts
+index 3182d32..00e0a05 100644
+--- a/viewer/src/state/figure.svelte.ts
++++ b/viewer/src/state/figure.svelte.ts
+@@ -1,3 +1,5 @@
++import { Weights } from "../engine/gear";
++import { gearOf, workOf } from "../redfit";
+ import * as THREE from "three";
+ import type { Body, BodyId } from "../bodies";
+ import { type DebugState, type UseSource, nameOf, poseSpec, tidyAngles } from "../debug";
+@@ -147,6 +149,7 @@ export class Figure {
+   #hooks: FigureHooks;
+   #choices: Choices;
+ 
++  #weights: Weights; // RED Fit: what the hands hold (engine/gear.ts)
+   constructor(parts: FigureParts, hooks: FigureHooks) {
+     this.#hooks = hooks;
+     this.#choices = hooks.choices;
+@@ -159,6 +162,7 @@ export class Figure {
+     this.setups = parts.setups;
+     this.loadedSetups = new Map(parts.setups);
+     this.materials = parts.materials ?? new Materials();
++    this.#weights = new Weights(this.materials);
+     this.only(null);
+     this.palette = parts.palette;
+     this.veilPalette = parts.veilPalette;
+@@ -196,6 +200,11 @@ export class Figure {
+     return this.#hooks.making?.() ?? NONE;
+   }
+ 
++  /** RED Fit: the weights, to put on the stage. */
++  get weights() {
++    return this.#weights.group;
++  }
++
+   /** The GLB of the model drawn. */
+   get file(): string {
+     return this.files[this.variant]!;
+@@ -240,6 +249,10 @@ export class Figure {
+     const from = this.useFrom;
+     if (!from) return null;
+     const { use } = (from.kind === "clip" ? this.clips[from.name] : this.poses[from.name]) ?? {};
++    if (!use && from.kind === "clip") {
++      const work = workOf(this.meta, from.name);
++      return work && this.#choices.otherSide ? this.#mirror.use(work) : work;
++    }
+     return use ? (this.#choices.otherSide ? this.#mirror.use(use) : use) : null;
+   }
+ 
+@@ -509,6 +522,8 @@ export class Figure {
+   // The rings of the setup on stage where the hands that hold them put them, else hanging (engine/rings.ts): the hold
+   // of the clip at its time, of the pose, or of the own pose.
+   placeEquipment() {
++    const at = this.model.boneByName;
++    this.#weights.place(this.own.angles ? null : gearOf(this.clip), this.meta.anchors, (joint) => at.get(joint)!.matrixWorld);
+     const group = this.setup ? this.setups.get(this.setup) : null;
+     const props = group ? this.props() : [];
+     if (!group || !props.some((p) => p.kind === "ring" || p.kind === "band")) return;
+diff --git a/viewer/src/styles/base.css b/viewer/src/styles/base.css
+index 9339dfb..16560c1 100644
+--- a/viewer/src/styles/base.css
++++ b/viewer/src/styles/base.css
+@@ -45,16 +45,16 @@
+   --ink-press: #000;
+   --on-ink: #fff; /* text and marks on ink */
+   --on-ink-2: #c5cad2;
+-  --accent: #d63026; /* the highlight colour of the palette (engine/palette.ts) */
+-  --accent-soft: #fcefed;
+-  --accent-soft-hover: #f9e2df;
++  --accent: #0a7a1c; /* the highlight colour of the palette (engine/palette.ts) */
++  --accent-soft: #e6f6e8;
++  --accent-soft-hover: #d3efd7;
+   --on-accent: #fff;
+   --stretched: #2c72c2; /* the stretched colour on the figure (engine/roles.ts) */
+   /* the role colours on the figure at full intensity and at none (engine/roles.ts), for the legend */
+-  --drives: #f06400;
+-  --assists: #fab450;
+-  --holds: #faf528;
+-  --use-light: #fffc87;
++  --drives: #18d63e;
++  --assists: #7ee28c;
++  --holds: #c4ecac;
++  --use-light: #e2f6e2;
+   --stretched-light: #7db4fa;
+   --ramp-line: rgb(28 33 38 / 0.5); /* round a colour of the figure, which can be as light as the surface */
+   --panel: 360px;
+@@ -84,12 +84,14 @@
+ /* The same roles in the dark: the stage is the darkest, surfaces lift off it, ink turns light. */
+ :root[data-theme="dark"] {
+   color-scheme: dark;
+-  --stage: #121416;
+-  --surface: #1b1e21;
+-  --fill: #24272c;
+-  --fill-hover: #2e3238;
+-  --line: #353a41;
+-  --line-strong: #59616b;
++  --accent: #2be24b;
++  --on-accent: #00140a;
++  --stage: #000000;
++  --surface: #0b1d0e;
++  --fill: #14301a;
++  --fill-hover: #1b3f23;
++  --line: #1f3d26;
++  --line-strong: #3f6b49;
+   --line-control: #737b86;
+   --ink: #e6e8eb;
+   --ink-hover: #cdd1d6;
+@@ -98,8 +100,8 @@
+   --ink-press: #fff;
+   --on-ink: #121416;
+   --on-ink-2: #4a525c;
+-  --accent-soft: #321a19;
+-  --accent-soft-hover: #3d1f1d;
++  --accent-soft: #0f3517;
++  --accent-soft-hover: #15461f;
+   --lift: 0 0 0 1px rgb(255 255 255 / 0.07), 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 12px rgb(0 0 0 / 0.3);
+   --shade: rgb(0 0 0 / 0.5);
+   --scrim: rgb(0 0 0 / 0.5);
+diff --git a/viewer/src/ui/AxisGizmo.svelte b/viewer/src/ui/AxisGizmo.svelte
+new file mode 100644
+index 0000000..e156622
+--- /dev/null
++++ b/viewer/src/ui/AxisGizmo.svelte
+@@ -0,0 +1,110 @@
++<script lang="ts">
++  import * as THREE from "three";
++  import type { Viewer } from "../state.svelte";
++
++  // RED Fit: the three axes as the camera sees them; a tap opens a slider for each, for turning without dragging.
++  let { viewer }: { viewer: Viewer } = $props();
++  let open = $state(false);
++  const COLORS = { X: "#ff8f5e", Y: "#2be24b", Z: "#5aa8ff" };
++  const turn = $derived.by(() => {
++    void viewer.drawn;
++    return viewer.turn();
++  });
++  const axes = $derived.by(() => {
++    const seen = new THREE.Quaternion().fromArray(turn.quaternion).invert();
++    return (["X", "Y", "Z"] as const)
++      .map((id, i) => {
++        const v = new THREE.Vector3().setComponent(i, 1).applyQuaternion(seen);
++        v.applyAxisAngle(new THREE.Vector3(0, 0, 1), THREE.MathUtils.degToRad(turn.z));
++        return { id, x: 32 + v.x * 21, y: 32 - v.y * 21, depth: v.z };
++      })
++      .sort((a, b) => a.depth - b.depth);
++  });
++  const ROWS = [
++    { id: "X", text: "Kippen", min: -89, max: 89 },
++    { id: "Y", text: "Drehen", min: -180, max: 180 },
++    { id: "Z", text: "Rollen", min: -180, max: 180 },
++  ] as const;
++</script>
++
++<div class="axes" class:open>
++  <button class="axes-button float" aria-expanded={open} aria-label="Achsen X, Y und Z" onclick={() => (open = !open)}>
++    <svg viewBox="0 0 64 64" width="52" height="52" aria-hidden="true">
++      {#each axes as a (a.id)}
++        <line x1="32" y1="32" x2={a.x} y2={a.y} stroke={COLORS[a.id]} stroke-width="3" stroke-linecap="round" />
++        <circle cx={a.x} cy={a.y} r="8.5" fill={COLORS[a.id]} />
++        <text x={a.x} y={a.y + 4} text-anchor="middle" font-size="11" font-weight="600" fill="#04120a">{a.id}</text>
++      {/each}
++    </svg>
++  </button>
++  {#if open}
++    <div class="axes-rows float">
++      {#each ROWS as row (row.id)}
++        {@const value = Math.round(turn[row.id.toLowerCase() as "x" | "y" | "z"])}
++        <label style="--c: {COLORS[row.id]}">
++          <span><b>{row.id}</b> {row.text}</span>
++          <input
++            type="range"
++            min={row.min}
++            max={row.max}
++            {value}
++            aria-label="{row.id} {row.text}"
++            aria-valuetext="{value} Grad"
++            oninput={(e) => viewer.setTurn({ [row.id.toLowerCase()]: +e.currentTarget.value })}
++          />
++          <span class="num">{value}°</span>
++        </label>
++      {/each}
++    </div>
++  {/if}
++</div>
++
++<style>
++  .axes {
++    position: absolute;
++    top: calc(132px + env(safe-area-inset-top));
++    right: 12px;
++    display: flex;
++    flex-direction: row-reverse;
++    align-items: flex-start;
++    gap: 8px;
++    max-width: calc(100% - 24px);
++    pointer-events: none;
++  }
++  .axes > * {
++    pointer-events: auto;
++  }
++  .axes-button {
++    width: 56px;
++    height: 56px;
++    display: grid;
++    place-items: center;
++    border-radius: 16px;
++    flex: none;
++  }
++  .axes-rows {
++    display: grid;
++    padding: 6px 12px;
++    border-radius: 16px;
++  }
++  label {
++    display: grid;
++    grid-template-columns: 78px minmax(90px, 150px) 44px;
++    align-items: center;
++    gap: 8px;
++    min-height: 44px;
++    font-size: var(--text-2);
++  }
++  b {
++    color: var(--c);
++    font-weight: 600;
++  }
++  input {
++    width: 100%;
++    height: 44px;
++    accent-color: var(--c);
++  }
++  .num {
++    text-align: right;
++  }
++</style>
+diff --git a/viewer/src/ui/MotionList.svelte b/viewer/src/ui/MotionList.svelte
+index 041236a..e4439eb 100644
+--- a/viewer/src/ui/MotionList.svelte
++++ b/viewer/src/ui/MotionList.svelte
+@@ -27,6 +27,7 @@
+   import X from "@lucide/svelte/icons/x";
+   import type { Snippet } from "svelte";
+   import { t } from "../i18n";
++  import { shelfName } from "../redfit";
+   import type { Viewer } from "../state.svelte";
+   import type { Origin } from "../state/files";
+   import { shelved } from "./lists";
+@@ -162,7 +163,7 @@
+           {@const n = keysOf(shelf).length}
+           <Shelf
+             id="{words.word} {shelf.id}"
+-            name={shelf.name}
++            name={shelfName(shelf.name)}
+             count={n}
+             label={n === 1 ? t(lang, words.one) : t(lang, words.many, { n })}
+             problem={shelf.problem}

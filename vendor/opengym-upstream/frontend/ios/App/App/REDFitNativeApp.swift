@@ -304,6 +304,8 @@ private struct RFTrainingView: View {
     @State private var edit: RFRecord?
     @State private var create = false
     @State private var workout = false
+    @State private var forgotten = false
+    @State private var openAfterSheet = false
     /// Which start button the workout zooms out of.
     @State private var source = "free"
     @Namespace private var zoom
@@ -315,7 +317,13 @@ private struct RFTrainingView: View {
                     model.perform("start", ["routineIds": []]) { workout = true }
                 }.frame(minHeight: 44)
                 .matchedTransitionSource(id: "free", in: zoom)
+                if !model.hasActive {
+                    Button("Vergessene Muskeln trainieren", systemImage: "sparkles") { forgotten = true }
+                        .frame(minHeight: 44).accessibilityIdentifier("redfit-forgotten-muscles")
+                }
                 NavigationLink { RFExerciseLibrary(model: model) } label: { Label("Übungen entdecken", systemImage: "magnifyingglass") }
+                RFMuscleFigureButton(title: "3D-Figur & Bewegungen")
+                    .accessibilityIdentifier("redfit-open-figure")
                 NavigationLink { RFHistoryView(model: model) } label: { Label("Trainingsverlauf", systemImage: "clock.arrow.circlepath") }
             }
             Section {
@@ -350,6 +358,10 @@ private struct RFTrainingView: View {
         }.listRowBackground(RFTheme.card) }.rfScreen().navigationTitle("Training").accessibilityIdentifier("redfit-native-training")
             .sheet(item: $edit) { RFRoutineEditor(model: model, routine: $0) }
             .sheet(isPresented: $create) { RFRoutineEditor(model: model, routine: RFRecord()) }
+            // The workout opens once the sheet is gone; both at once would drop one of them.
+            .sheet(isPresented: $forgotten, onDismiss: { if openAfterSheet { openAfterSheet = false; source = "free"; workout = true } }) {
+                RFForgottenMuscles(model: model) { openAfterSheet = true; forgotten = false }
+            }
             .fullScreenCover(isPresented: $workout) { NavigationStack { RFWorkoutView(model: model) }.navigationTransition(.zoom(sourceID: source, in: zoom)) }
     }
 }
@@ -522,7 +534,7 @@ private struct RFExerciseLibrary: View {
             }
             if !loading && items.isEmpty && loadError == nil { ContentUnavailableView.search(text: query) }
             if count > items.count { Text("\(count) Treffer · Suche verfeinern").font(.caption).foregroundStyle(.secondary) }
-        }.listRowBackground(RFTheme.card) }.rfScreen().navigationTitle("Übungen").searchable(text: $query, prompt: "Name oder Gerät")
+        }.listRowBackground(RFTheme.card) }.rfScreen().navigationTitle("Übungen").searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name oder Gerät")
             .task(id: query + (muscle ?? "")) {
                 loading = true
                 do {
@@ -550,7 +562,12 @@ struct RFExerciseDetail: View {
             Section("Muskelgruppen") {
                 ForEach(model.data.records("muscles").filter { exercise.record("muscles").number($0.id) > 0 }) { muscle in NavigationLink(muscle.string("name")) { RFExerciseLibrary(model: model, muscle: muscle.id) } }
             }
-            if let type = RFMovement.forExercise(exercise.string("name")) {
+            if let clip = RFMuscleFigure.clip(for: exercise.string("name")) {
+                Section {
+                    RFMuscleFigureButton(title: "Bewegung in 3D ansehen", clip: clip)
+                        .accessibilityIdentifier("redfit-exercise-3d")
+                } footer: { Text("Drehen, zoomen, Muskeln antippen und mit Röntgen darunter schauen.") }
+            } else if let type = RFMovement.forExercise(exercise.string("name")) {
                 Section("3D-Bewegungsmuster") { RFRealityCoach(movement: type, selectedMuscle: .constant(nil)).frame(height: 320); Text("Schematische Bewegung. Die Übungsvorführung oben bleibt die Referenz.").font(.caption).foregroundStyle(.secondary) }
             }
             if model.hasActive { Button("Zum aktuellen Training hinzufügen", systemImage: "plus") { model.perform("addExercise", ["id": exercise.id, "workoutId": model.active.id]) } }

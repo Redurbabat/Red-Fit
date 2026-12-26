@@ -488,4 +488,69 @@ final class REDFitSwiftUIUITests: XCTestCase {
         app.buttons["redfit-active-workout"].tap()
         XCTAssertTrue(checkbox.waitForExistence(timeout: 15)); XCTAssertTrue(waitForLabel(checkbox, "Satz zurücknehmen"), "done set lost after restart")
     }
+    /// Opens the figure's own tabs and controls, then the clip behind an exercise.
+    func testMuscleFigureShowsTheMovementOfAnExercise() {
+        start()
+        app.tabBars.buttons["Training"].tap()
+        let open = app.buttons["redfit-open-figure"]
+        XCTAssertTrue(open.waitForExistence(timeout: 10)); open.tap()
+        let moves = app.webViews.buttons["Bewegungen"].firstMatch
+        let tab = moves.waitForExistence(timeout: 40) ? moves : app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Bewegungen")).firstMatch
+        XCTAssertTrue(tab.waitForExistence(timeout: 5), "figure never became ready")
+        app.webViews.buttons["Achsen X, Y und Z"].tap()
+        XCTAssertTrue(app.webViews.sliders.firstMatch.waitForExistence(timeout: 5), "axis sliders missing")
+        app.webViews.sliders.element(boundBy: 0).coordinate(withNormalizedOffset: CGVector(dx: 0.62, dy: 0.5)).tap()
+        app.webViews.sliders.element(boundBy: 2).coordinate(withNormalizedOffset: CGVector(dx: 0.62, dy: 0.5)).tap()
+        shot("redfit-figure-axes")
+        app.buttons["redfit-figure-close"].tap()
+        XCTAssertTrue(app.navigationBars["Training"].waitForExistence(timeout: 10))
+        app.buttons["Übungen entdecken"].tap()
+        // The hip bridge took minutes to place before its frames were stored with the app.
+        for (name, short) in [("Bankdrücken mit Langhantel", "bench"), ("Flache Glute Bridge am Boden", "bridge")] {
+            let search = app.searchFields.firstMatch
+            XCTAssertTrue(search.waitForExistence(timeout: 10)); search.tap(); search.typeText(name)
+            let result = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label BEGINSWITH[c] %@", "redfit-exercise-", name)).firstMatch
+            XCTAssertTrue(result.waitForExistence(timeout: 45), "\(name) not found"); result.tap()
+            let show = app.buttons["redfit-exercise-3d"]
+            for _ in 0..<5 where !(show.exists && show.isHittable) { app.swipeUp() }
+            XCTAssertTrue(show.exists, "3D movement missing for \(name)"); show.tap()
+            XCTAssertTrue(app.webViews.staticTexts["Bewegt"].waitForExistence(timeout: 25), "\(name) never played")
+            shot("redfit-figure-" + short)
+            app.buttons["redfit-figure-close"].tap()
+            app.navigationBars.buttons["Übungen"].tap()
+            app.buttons.matching(NSPredicate(format: "label IN %@", ["Text löschen", "Clear text"])).firstMatch.tap()
+        }
+    }
+    func testForgottenMusclesStartAWorkout() {
+        start()
+        app.tabBars.buttons["Training"].tap()
+        XCTAssertTrue(app.navigationBars["Training"].waitForExistence(timeout: 10))
+        let forgotten = app.buttons["redfit-forgotten-muscles"]
+        // Another test may have left a workout running on this Simulator: finish it first.
+        if app.buttons["redfit-active-workout"].waitForExistence(timeout: 5) { finishWorkout() }
+        XCTAssertTrue(forgotten.waitForExistence(timeout: 20), "forgotten muscles missing"); forgotten.tap()
+        let go = app.buttons["redfit-forgotten-start"]
+        XCTAssertTrue(go.waitForExistence(timeout: 45), "no forgotten muscles listed")
+        shot("redfit-forgotten-muscles")
+        go.tap()
+        XCTAssertTrue(app.buttons["redfit-set-0-0-both"].waitForExistence(timeout: 20), "workout did not open with its exercises")
+        shot("redfit-forgotten-workout")
+        app.buttons["redfit-set-0-0-both"].tap()
+        shot("redfit-rest-breathing")
+        app.buttons["Minimieren"].tap()
+        app.tabBars.buttons["Körper"].tap()
+        let badges = app.descendants(matching: .any)["redfit-streak-badges"].firstMatch
+        for _ in 0..<8 where !(badges.exists && badges.isHittable) { app.swipeUp() }
+        XCTAssertTrue(badges.exists, "streak badges missing")
+        shot("redfit-streak-badges")
+    }
+    private func finishWorkout() {
+        app.buttons["redfit-active-workout"].tap()
+        let finish = app.buttons["redfit-finish-workout"]
+        for _ in 0..<8 where !(finish.exists && finish.isHittable) { app.swipeUp() }
+        finish.tap()
+        app.buttons["Abschließen und speichern"].firstMatch.tap()
+        let done = app.buttons["Fertig"]
+        XCTAssertTrue(done.waitForExistence(timeout: 20), "finished workout was not celebrated"); done.tap()
+    }
 }

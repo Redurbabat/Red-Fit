@@ -696,6 +696,10 @@ struct RFRestGorilla: View {
                 let charge = finished ? 1 : 1 - left / total
                 let second = Int(left.rounded(.up)), closing = !finished && second <= 3 && !timer.bool("paused")
                 let wobble = reduceMotion ? 0 : timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 6000)
+                // Four seconds in, six out: a slow breath to follow, once the pause is long enough for one.
+                let turn = max(0, total - left).truncatingRemainder(dividingBy: 10), inhale = turn < 4
+                let breathes = !finished && !timer.bool("paused") && left > 5
+                let air = !breathes || reduceMotion ? 0 : 0.5 - 0.5 * cos(.pi * (inhale ? turn / 4 : 1 + (turn - 4) / 6))
                 VStack(spacing: 0) {
                     ZStack(alignment: .bottom) {
                         Color.clear.frame(height: 330)
@@ -708,6 +712,7 @@ struct RFRestGorilla: View {
                                         .mask(RFSurface(level: charge, bend: finished ? 0 : 0.012, phase: wobble))
                                 }
                                 .frame(width: 390, height: 390)
+                                .scaleEffect(x: 1 + 0.05 * air, y: 1 + 0.025 * air, anchor: .bottom)
                                 // Charged: he pushes forward once.
                                 .keyframeAnimator(initialValue: 1.0, trigger: finished && !reduceMotion) { c, scale in c.scaleEffect(scale, anchor: .top) } keyframes: { _ in
                                     KeyframeTrack { CubicKeyframe(finished ? 1.1 : 1, duration: 0.16); SpringKeyframe(1, duration: 0.8, spring: .init(response: 0.45, dampingRatio: 0.5)) }
@@ -728,7 +733,8 @@ struct RFRestGorilla: View {
                                     KeyframeTrack { CubicKeyframe(closing || finished ? 1.14 : 1, duration: 0.1); SpringKeyframe(1, duration: 0.5, spring: .init(response: 0.35, dampingRatio: 0.6)) }
                                 }
                                 .shadow(color: RFTheme.background, radius: 14)
-                            Text(finished ? "Pause beendet" : timer.bool("paused") ? "Pause angehalten" : "Pause").font(.headline)
+                            Text(finished ? "Pause beendet" : timer.bool("paused") ? "Pause angehalten" : !breathes ? "Pause" : inhale ? "Einatmen" : "Ausatmen").font(.headline)
+                                .contentTransition(.opacity).animation(.easeInOut(duration: 0.4), value: inhale)
                                 .shadow(color: RFTheme.background, radius: 8)
                         }
                         .accessibilityElement(children: .ignore)

@@ -258,6 +258,7 @@ private struct RFTrainingProgressCard: View {
                 Label("Letzter Rekord: \(records.record("last").string("name")) \(records.record("last").string("value"))", systemImage: "medal")
                     .font(.caption).foregroundStyle(.secondary).lineLimit(2)
             }
+            RFStreakBadges(streak: streak)
             let data = weeks
             Chart(Array(data.enumerated()), id: \.offset) { _, week in
                 BarMark(x: .value("Woche", week.start, unit: .weekOfYear), y: .value("Trainings", week.count))
@@ -282,5 +283,41 @@ private struct RFTrainingProgressCard: View {
         .padding(12)
         .background(Color.primary.opacity(0.05), in: .rect(cornerRadius: 16))
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// The week streak's milestones from the original core (lib/streak.js): reached ones stay reached.
+private struct RFStreakBadges: View {
+    let streak: RFRecord
+    private static let all: [(weeks: Int, icon: String, name: String)] = [
+        (4, "leaf.fill", "Dranbleiber"), (12, "bolt.fill", "Gewohnheit"), (26, "mountain.2.fill", "Halbes Jahr"),
+        (52, "crown.fill", "Ein Jahr"), (104, "star.fill", "Legende"),
+    ]
+    var body: some View {
+        let best = Int(streak.number("best"))
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Abzeichen").font(.subheadline.weight(.semibold))
+            HStack(alignment: .top, spacing: 6) {
+                ForEach(Self.all, id: \.weeks) { badge in
+                    let reached = best >= badge.weeks
+                    VStack(spacing: 6) {
+                        Image(systemName: badge.icon).font(.title3)
+                            .foregroundStyle(reached ? RFTheme.onAccent : .secondary)
+                            .frame(width: 48, height: 48)
+                            .background(reached ? AnyShapeStyle(RFTheme.accent) : AnyShapeStyle(Color.primary.opacity(0.06)), in: .circle)
+                        Text("\(badge.weeks) Wo.").font(.caption.weight(.semibold)).monospacedDigit()
+                            .foregroundStyle(reached ? .primary : .secondary)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("\(badge.name), \(badge.weeks) Wochen Serie, \(reached ? "erreicht" : "noch offen")")
+                }
+            }
+            if let next = Self.all.first(where: { best < $0.weeks }) {
+                let left = next.weeks - Int(streak.number("current"))
+                Text("Noch \(left) \(left == 1 ? "Woche" : "Wochen") bis «\(next.name)»").font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .accessibilityIdentifier("redfit-streak-badges")
     }
 }

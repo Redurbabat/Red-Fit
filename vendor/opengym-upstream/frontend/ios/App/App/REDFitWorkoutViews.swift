@@ -89,6 +89,81 @@ struct RFWorkoutHeader: View {
     }
 }
 
+// MARK: - forgotten muscles
+
+/// The muscles that waited longest, each with one exercise; starts them as an ordinary free workout.
+struct RFForgottenMuscles: View {
+    @ObservedObject var model: RFAppModel
+    let started: () -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var items: [RFRecord]?
+    @State private var off: Set<String> = []
+    @State private var starting = false
+    @State private var failure: String?
+
+    private var chosen: [RFRecord] { (items ?? []).filter { !off.contains($0.id) } }
+
+    var body: some View {
+        NavigationStack {
+            List { Group {
+                if let failure { Label(failure, systemImage: "exclamationmark.triangle") }
+                if let items {
+                    if items.isEmpty { ContentUnavailableView("Alles frisch trainiert", systemImage: "checkmark.seal", description: Text("Kein Muskel wartet länger als einen Tag.")) }
+                    ForEach(items) { item in
+                        let on = !off.contains(item.id)
+                        Button { if on { off.insert(item.id) } else { off.remove(item.id) } } label: {
+                            HStack(spacing: 14) {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(item.string("name")).font(.headline)
+                                    Text(item.record("exercise").string("name")).font(.subheadline)
+                                    Text(waited(item)).font(.caption).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.title2).foregroundStyle(on ? model.accent : .secondary)
+                            }
+                            .frame(minHeight: 60).contentShape(.rect)
+                        }
+                        .buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : [])
+                    }
+                } else if failure == nil { ProgressView().frame(maxWidth: .infinity, minHeight: 120) }
+            }.listRowBackground(RFTheme.card) }.rfScreen()
+                .navigationTitle("Vergessene Muskeln").navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } } }
+                .safeAreaInset(edge: .bottom) {
+                    if !(items ?? []).isEmpty {
+                        Button(starting ? "Wird gestartet" : "Mit \(chosen.count) \(chosen.count == 1 ? "Übung" : "Übungen") starten") { start() }
+                            .buttonStyle(RFMainButtonStyle()).disabled(starting || chosen.isEmpty || model.hasActive)
+                            .padding(.horizontal, 20).padding(.vertical, 10)
+                            .accessibilityIdentifier("redfit-forgotten-start")
+                    }
+                }
+        }
+        .interactiveDismissDisabled(starting)
+        .task {
+            do { items = (try await model.request("forgotten", [:])["items"] as? [[String: Any]] ?? []).map(RFRecord.init) } catch { failure = error.localizedDescription }
+        }
+    }
+
+    private func waited(_ item: RFRecord) -> String {
+        guard item.raw["days"] is NSNumber else { return "Noch nie trainiert" }
+        return "Vor \(Int(item.number("days"))) Tagen trainiert"
+    }
+
+    private func start() {
+        starting = true
+        let ids = chosen.map(\.id)
+        Task {
+            do {
+                _ = try await model.request("start", ["routineIds": []])
+                // The core names the new workout; its id arrives with the next state.
+                for _ in 0..<40 where model.active.id.isEmpty { try await Task.sleep(for: .milliseconds(50)) }
+                for id in ids { _ = try await model.request("addExercise", ["id": id, "workoutId": model.active.id]) }
+                started()
+            } catch { failure = error.localizedDescription; starting = false }
+        }
+    }
+}
+
 // MARK: - rest ring
 
 struct RFRestRing: View {
