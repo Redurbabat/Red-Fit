@@ -6,7 +6,13 @@ import WebKit
 
 enum RFMuscleFigure {
     /// The clip that shows exactly this exercise; variants with other equipment keep their own media.
-    static func clip(for name: String) -> String? { clips[name.lowercased()] }
+    /// The core may name an exercise in both languages, "Klimmzug (pull-up)"; the English name decides then.
+    static func clip(for name: String) -> String? {
+        // The same movement, only filmed from the side.
+        let name = name.lowercased().replacing(" (side pov)", with: "").replacing(" (seitenansicht)", with: "")
+        if name.hasSuffix(")"), let open = name.lastIndex(of: "("), let clip = clips[String(name[name.index(after: open)...].dropLast())] { return clip }
+        return clips[name]
+    }
 
     private static let clips: [String: String] = {
         let byClip: [String: [String]] = [

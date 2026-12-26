@@ -499,8 +499,8 @@ final class REDFitSwiftUIUITests: XCTestCase {
         XCTAssertTrue(tab.waitForExistence(timeout: 5), "figure never became ready")
         app.webViews.buttons["Achsen X, Y und Z"].tap()
         XCTAssertTrue(app.webViews.sliders.firstMatch.waitForExistence(timeout: 5), "axis sliders missing")
-        app.webViews.sliders.element(boundBy: 0).coordinate(withNormalizedOffset: CGVector(dx: 0.62, dy: 0.5)).tap()
-        app.webViews.sliders.element(boundBy: 2).coordinate(withNormalizedOffset: CGVector(dx: 0.62, dy: 0.5)).tap()
+        drag(app.webViews.sliders.element(boundBy: 0))
+        drag(app.webViews.sliders.element(boundBy: 2))
         shot("redfit-figure-axes")
         app.buttons["redfit-figure-close"].tap()
         XCTAssertTrue(app.navigationBars["Training"].waitForExistence(timeout: 10))
@@ -520,6 +520,10 @@ final class REDFitSwiftUIUITests: XCTestCase {
             app.navigationBars.buttons["Übungen"].tap()
             app.buttons.matching(NSPredicate(format: "label IN %@", ["Text löschen", "Clear text"])).firstMatch.tap()
         }
+    }
+    private func drag(_ slider: XCUIElement) {
+        let from = slider.coordinate(withNormalizedOffset: CGVector(dx: 0.52, dy: 0.5))
+        from.press(forDuration: 0.1, thenDragTo: slider.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.5)))
     }
     func testForgottenMusclesStartAWorkout() {
         start()

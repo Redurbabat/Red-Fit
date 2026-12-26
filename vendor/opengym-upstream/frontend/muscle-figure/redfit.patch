@@ -761,10 +761,10 @@ index 9339dfb..16560c1 100644
    --scrim: rgb(0 0 0 / 0.5);
 diff --git a/viewer/src/ui/AxisGizmo.svelte b/viewer/src/ui/AxisGizmo.svelte
 new file mode 100644
-index 0000000..e156622
+index 0000000..0e0363b
 --- /dev/null
 +++ b/viewer/src/ui/AxisGizmo.svelte
-@@ -0,0 +1,110 @@
+@@ -0,0 +1,114 @@
 +<script lang="ts">
 +  import * as THREE from "three";
 +  import type { Viewer } from "../state.svelte";
@@ -853,6 +853,10 @@ index 0000000..e156622
 +    display: grid;
 +    padding: 6px 12px;
 +    border-radius: 16px;
++    /* the figure being turned stays in sight behind the sliders */
++    background: rgb(6 20 11 / 0.35) !important;
++    backdrop-filter: none !important;
++    text-shadow: 0 0 4px #000, 0 0 2px #000;
 +  }
 +  label {
 +    display: grid;
