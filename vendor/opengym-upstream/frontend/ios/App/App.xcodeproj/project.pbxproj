@@ -18,6 +18,7 @@
 		1711DB6F0AB6EEE22E45A931 /* ru.lproj in Resources */ = {isa = PBXBuildFile; fileRef = 1BA3BC3E83F1397EE12A5DF4 /* ru.lproj */; };
 		1CCCBD3CCAA9E545EA5FFCC6 /* REDFitBodyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E392929A100979F72F98922 /* REDFitBodyView.swift */; };
 		A1F1700000000000000000A2 /* REDFitScenes.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F1700000000000000000B2 /* REDFitScenes.swift */; };
+		A1F1700000000000000000A3 /* REDFitDemo.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F1700000000000000000B3 /* REDFitDemo.swift */; };
 		A1F1700000000000000000A1 /* REDFitLook.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F1700000000000000000B1 /* REDFitLook.swift */; };
 		1D97CC2C6E31EA5DE75B7FE9 /* WorkoutActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0500000000000000000007 /* WorkoutActivity.swift */; };
 		234FD24265334F20BEAAE54F /* zh-Hans.lproj in Resources */ = {isa = PBXBuildFile; fileRef = 8A6F8D34BBC718A9AAC61DC4 /* zh-Hans.lproj */; };
@@ -247,6 +248,7 @@
 		2CFD324CCF4599092CA2C1C5 /* WidgetState.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WidgetState.swift; sourceTree = "<group>"; };
 		2E392929A100979F72F98922 /* REDFitBodyView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = REDFitBodyView.swift; sourceTree = "<group>"; };
 		A1F1700000000000000000B2 /* REDFitScenes.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = REDFitScenes.swift; sourceTree = "<group>"; };
+		A1F1700000000000000000B3 /* REDFitDemo.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = REDFitDemo.swift; sourceTree = "<group>"; };
 		A1F1700000000000000000B1 /* REDFitLook.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = REDFitLook.swift; sourceTree = "<group>"; };
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
 		385431DA1569EB897C94F252 /* es.lproj */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder; path = es.lproj; sourceTree = "<group>"; };
@@ -590,6 +592,7 @@
 				A0FC736CECFE9301C89C3162 /* REDFitGarminLink.swift */,
 				2E392929A100979F72F98922 /* REDFitBodyView.swift */,
 				A1F1700000000000000000B2 /* REDFitScenes.swift */,
+				A1F1700000000000000000B3 /* REDFitDemo.swift */,
 				A1F1700000000000000000B1 /* REDFitLook.swift */,
 				B2599D3D28D2084CEFC45AFC /* REDFitWorkoutViews.swift */,
 			);
@@ -1071,6 +1074,7 @@
 				4A885B196837001DBEF6C9A1 /* REDFitGarminLink.swift in Sources */,
 				1CCCBD3CCAA9E545EA5FFCC6 /* REDFitBodyView.swift in Sources */,
 				A1F1700000000000000000A2 /* REDFitScenes.swift in Sources */,
+				A1F1700000000000000000A3 /* REDFitDemo.swift in Sources */,
 				A1F1700000000000000000A1 /* REDFitLook.swift in Sources */,
 				E74F78C8FAAF9AE09CF9D2B3 /* REDFitWorkoutViews.swift in Sources */,
 			);

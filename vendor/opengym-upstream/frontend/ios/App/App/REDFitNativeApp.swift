@@ -543,7 +543,9 @@ struct RFExerciseDetail: View {
     let exercise: RFRecord
     var body: some View {
         List {
-            Section { RFExerciseMedia(exercise: exercise).frame(height: 300).listRowBackground(Color.black) }
+            Section {
+                RFExerciseMedia(exercise: exercise).aspectRatio(1, contentMode: .fit).listRowInsets(EdgeInsets()).listRowBackground(Color.white)
+            } footer: { Text("Seitlich ziehen, um selbst zwischen den Stellungen zu wechseln.") }
             Section("Übung") { Text(exercise.string("name")).font(.headline); LabeledContent("Gerät", value: exercise.string("equipment")); LabeledContent("Zielmuskel", value: exercise.string("target")) }
             Section("Muskelgruppen") {
                 ForEach(model.data.records("muscles").filter { exercise.record("muscles").number($0.id) > 0 }) { muscle in NavigationLink(muscle.string("name")) { RFExerciseLibrary(model: model, muscle: muscle.id) } }

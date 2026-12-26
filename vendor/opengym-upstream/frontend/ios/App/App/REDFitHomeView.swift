@@ -904,6 +904,8 @@ struct RFExerciseCard: View {
     var body: some View {
         NavigationLink {
             Group { if let record { RFExerciseDetail(model: model, exercise: record) } else { ProgressView() } }
+                // Opening the exercise cancels the card's own loading; right after launch it may not be done yet.
+                .task { if record == nil { await loadRecord() } }
                 .navigationTransition(.zoom(sourceID: sourceID, in: motion))
         } label: {
             Group { if let poster { large(poster) } else { small } }
@@ -916,13 +918,17 @@ struct RFExerciseCard: View {
             let id = entry.id, size = poster == nil ? 360 : 900
             // The core needs a few seconds after launch; the picture of a known exercise does not wait for it.
             if still == nil { still = await Task.detached(priority: .userInitiated) { RFExerciseStill.known(id, edge: size) }.value }
-            guard record == nil, let result = try? await model.request("exercise", ["id": entry.id]),
-                  let raw = result["exercise"] as? [String: Any] else { return }
-            let r = RFRecord(raw)
-            record = r
+            if record == nil { await loadRecord() }
+            guard let r = record, !Task.isCancelled else { return }
             still = await Task.detached(priority: .utility) { RFExerciseStill.load(r, edge: size) }.value
             RFExerciseStill.remember(r, id: id)
         }
+    }
+
+    private func loadRecord() async {
+        guard let result = try? await model.request("exercise", ["id": entry.id]),
+              let raw = result["exercise"] as? [String: Any] else { return }
+        record = RFRecord(raw)
     }
 
     private func large(_ width: CGFloat) -> some View {
@@ -1005,7 +1011,10 @@ enum RFExerciseStill {
             guard let url = RFLocalMedia.url(source), !["mp4", "mov"].contains(url.pathExtension.lowercased()),
                   let src = CGImageSourceCreateWithURL(url as CFURL, nil) else { continue }
             let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: edge, kCGImageSourceCreateThumbnailWithTransform: true]
-            if let cg = CGImageSourceCreateThumbnailAtIndex(src, 0, options as CFDictionary) { return UIImage(cgImage: cg) }
+            if let cg = CGImageSourceCreateThumbnailAtIndex(src, 0, options as CFDictionary) {
+                // Large posters get the same sharper enlargement as the clip that follows.
+                return UIImage(cgImage: edge > 400 ? RFDemoEngine.shared?.sharpened(cg) ?? cg : cg)
+            }
         }
         return nil
     }

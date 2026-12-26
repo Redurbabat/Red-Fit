@@ -282,7 +282,7 @@ private struct RFExerciseScene: View {
         let exercises = home.records("exercises")
         VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(model.hasActive ? "Läuft gerade" : plan.bool("today") ? "Heute dran" : plan.bool("planned") ? "Als Nächstes" : "Dein Training")
+                Text(model.hasActive && model.active.string("name") == plan.string("name") ? "Läuft gerade" : plan.bool("today") ? "Heute dran" : plan.bool("planned") ? "Als Nächstes" : "Dein Training")
                     .font(.title3.weight(.semibold)).foregroundStyle(RFTheme.accent)
                 Text(plan.string("name").isEmpty ? "Bau dir deinen Plan" : plan.string("name"))
                     .font(.system(size: 46, weight: .heavy, design: .rounded)).lineLimit(2).minimumScaleFactor(0.6)

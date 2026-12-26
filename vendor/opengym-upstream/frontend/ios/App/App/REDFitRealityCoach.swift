@@ -204,15 +204,34 @@ struct RFExerciseMedia: View {
     @Environment(\.scenePhase) var phase
     @State private var image: UIImage?
     @State private var video: URL?
-    @State private var playing = true
+    /// What the person chose with the button. Until then it plays, except with Reduce Motion.
+    @State private var chosen: Bool?
+    @State private var slow = false
+    private var playing: Bool { chosen ?? !reduceMotion }
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
-            overStill ? Color.clear : Color.black
-            if let video { RFLocalVideo(url: video, playing: playing && !reduceMotion && phase == .active) }
-            else if let image { RFAnimatedImage(image: image, playing: playing && !reduceMotion && phase == .active) }
+            // The clips are drawn on white; the same white around them hides their edge.
+            overStill ? Color.clear : video != nil ? Color.white : Color.black
+            if let video {
+                if let engine = RFDemoEngine.shared {
+                    RFDemoView(engine: engine, url: video, playing: playing && phase == .active, speed: slow ? 0.4 : 1)
+                        .aspectRatio(1, contentMode: .fit).frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .accessibilityElement().accessibilityLabel("Vorführung der Übung")
+                        .accessibilityIdentifier("redfit-exercise-demo")
+                } else { RFLocalVideo(url: video, playing: playing && phase == .active) }
+            }
+            else if let image { RFAnimatedImage(image: image, playing: playing && phase == .active) }
             else if !overStill { ContentUnavailableView("Keine lokale Vorführung", systemImage: "figure.strengthtraining.traditional", description: Text("Die Übung bleibt im Training nutzbar.")) }
             if controls {
-                Button(playing ? "Vorführung pausieren" : "Vorführung abspielen", systemImage: playing ? "pause.fill" : "play.fill") { playing.toggle() }.labelStyle(.iconOnly).buttonStyle(.glass).controlSize(.large).padding()
+                HStack(spacing: 10) {
+                    if video != nil {
+                        Button(slow ? "Normale Geschwindigkeit" : "Langsam abspielen", systemImage: slow ? "tortoise.fill" : "tortoise") { slow.toggle() }
+                            .accessibilityIdentifier("redfit-demo-slow")
+                    }
+                    Button(playing ? "Vorführung pausieren" : "Vorführung abspielen", systemImage: playing ? "pause.fill" : "play.fill") { chosen = !playing }
+                        .accessibilityIdentifier("redfit-demo-play")
+                }
+                .labelStyle(.iconOnly).buttonStyle(.borderedProminent).buttonBorderShape(.circle).tint(.black.opacity(0.72)).foregroundStyle(.white).controlSize(.large).padding(14)
             }
         }.task(id: exercise.id) {
             let clips = exercise.raw["clips"] as? [String] ?? []
