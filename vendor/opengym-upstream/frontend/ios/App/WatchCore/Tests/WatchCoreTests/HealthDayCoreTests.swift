@@ -1,0 +1,89 @@
+import XCTest
+@testable import WatchCore
+
+/// The rules of the Apple Health card: one source per night, one entry per session.
+final class HealthDayCoreTests: XCTestCase {
+    private var cal: Calendar { var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "Europe/Zurich")!; return c }
+    private let garmin = "com.garmin.connect.mobile"
+    private func at(_ d: Int, _ h: Int, _ m: Int = 0, month: Int = 12) -> Date {
+        cal.date(from: DateComponents(year: 2026, month: month, day: d, hour: h, minute: m))!
+    }
+    private func seg(_ a: Date, _ b: Date, _ s: HealthDayCore.Stage, _ src: String) -> HealthDayCore.SleepSegment { .init(start: a, end: b, stage: s, source: src) }
+
+    func testNightCountsForTheDayItEndsOn() {
+        XCTAssertEqual(HealthDayCore.nightDay(ending: at(10, 6, 30), calendar: cal), at(10, 0))
+        XCTAssertEqual(HealthDayCore.nightDay(ending: at(9, 23, 30), calendar: cal), at(10, 0))
+        XCTAssertEqual(HealthDayCore.nightDay(ending: at(10, 14), calendar: cal), at(10, 0))
+    }
+
+    func testStagesAddUpAndAwakeIsNotSleep() {
+        let n = HealthDayCore.nights([
+            seg(at(9, 23), at(10, 1), .core, garmin), seg(at(10, 1), at(10, 2), .deep, garmin),
+            seg(at(10, 2), at(10, 2, 30), .awake, garmin), seg(at(10, 2, 30), at(10, 4), .rem, garmin),
+        ], calendar: cal)
+        XCTAssertEqual(n.count, 1)
+        XCTAssertEqual(n[at(10, 0)]?.asleep, 4.5 * 3600)
+        XCTAssertEqual(n[at(10, 0)]?.stages[.awake], 1800)
+    }
+
+    func testTwoSourcesAreNeverAddedAndStagesWin() {
+        let n = HealthDayCore.nights([
+            seg(at(9, 22), at(10, 8), .asleep, "com.apple.health"),
+            seg(at(9, 23), at(10, 5), .core, garmin), seg(at(10, 5), at(10, 6), .deep, garmin),
+        ], calendar: cal)
+        XCTAssertEqual(n[at(10, 0)]?.asleep, 7 * 3600)
+        XCTAssertEqual(n[at(10, 0)]?.source, garmin)
+    }
+
+    func testRepeatedAndOverlappingStretchesCountOnce() {
+        let n = HealthDayCore.nights([
+            seg(at(9, 23), at(10, 6), .asleep, garmin), seg(at(9, 23), at(10, 6), .asleep, garmin),
+            seg(at(10, 1), at(10, 2), .deep, garmin),
+        ], calendar: cal)
+        XCTAssertEqual(n[at(10, 0)]?.asleep, 7 * 3600)
+        XCTAssertEqual(n[at(10, 0)]?.stages[.deep], 3600)
+        XCTAssertEqual(n[at(10, 0)]?.stages[.asleep], 6 * 3600)
+    }
+
+    func testOnlyAwakeIsNoNight() {
+        XCTAssertTrue(HealthDayCore.nights([seg(at(10, 1), at(10, 2), .awake, garmin), seg(at(10, 3), at(10, 3), .deep, garmin)], calendar: cal).isEmpty)
+    }
+
+    func testDaysAcrossTheClockChange() {
+        let d = HealthDayCore.days(3, until: at(26, 9, month: 10), calendar: cal)
+        XCTAssertEqual(d, [at(24, 0, month: 10), at(25, 0, month: 10), at(26, 0, month: 10)])
+    }
+
+    func testSameSessionFromTwoAppsIsKeptOnceAsGarmins() {
+        let out = HealthDayCore.workouts([
+            .init(id: "s", start: at(10, 17, 59), end: at(10, 19, 5), source: "com.strava.stravaride"),
+            .init(id: "g", start: at(10, 18), end: at(10, 19), source: garmin),
+            .init(id: "g2", start: at(11, 18), end: at(11, 19), source: garmin),
+        ])
+        XCTAssertEqual(out.map(\.id), ["g2", "g"])
+    }
+
+    func testTheSameSessionSavedTwiceByOneAppCountsOnce() {
+        let out = HealthDayCore.workouts([
+            .init(id: "a", start: at(10, 18), end: at(10, 19), source: garmin),
+            .init(id: "b", start: at(10, 18), end: at(10, 19), source: garmin),
+            .init(id: "c", start: at(10, 18, 10), end: at(10, 18, 50), source: garmin),
+        ])
+        XCTAssertEqual(out.map(\.id), ["c", "a"])
+    }
+
+    func testOwnWorkoutsAreLeftOutWithTheTeamSuffixToo() {
+        let out = HealthDayCore.workouts([
+            .init(id: "a", start: at(10, 18), end: at(10, 19), source: "ch.redurbabat.redfit"),
+            .init(id: "b", start: at(10, 18), end: at(10, 19), source: "ch.redurbabat.redfit.TEAM"),
+        ])
+        XCTAssertTrue(out.isEmpty)
+    }
+
+    func testSameNeedsMoreThanHalfOfTheShorter() {
+        let a = DateInterval(start: at(10, 18), end: at(10, 19))
+        XCTAssertTrue(HealthDayCore.same(a, DateInterval(start: at(10, 18, 20), end: at(10, 19, 30))))
+        XCTAssertFalse(HealthDayCore.same(a, DateInterval(start: at(10, 18, 45), end: at(10, 20))))
+        XCTAssertFalse(HealthDayCore.same(a, DateInterval(start: at(10, 20), end: at(10, 21))))
+    }
+}

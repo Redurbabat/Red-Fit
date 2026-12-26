@@ -451,6 +451,35 @@ final class REDFitSwiftUIUITests: XCTestCase {
         app.buttons["redfit-meals-card"].tap()
         XCTAssertTrue(app.navigationBars["Ernährung"].waitForExistence(timeout: 10))
     }
+    /// Apple Health in the Körper tab, with the made-up numbers of a Debug build: connect, card, page, off, on again.
+    func testAppleHealthCardAndPage() {
+        app.launchArguments += ["-REDFitHealthDemo", "-redfit.health.connected", "NO"]
+        start()
+        app.tabBars.buttons["Körper"].tap()
+        let connect = app.buttons["redfit-health-connect"]
+        XCTAssertTrue(connect.waitForExistence(timeout: 10), "connect button missing")
+        scroll(to: connect); shot("redfit-health-1-connect")
+        connect.tap()
+        let open = app.buttons["redfit-health-open"]
+        XCTAssertTrue(open.waitForExistence(timeout: 10), "card shows no data after connecting")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Ruhepuls: '")).firstMatch.exists)
+        scroll(to: open); shot("redfit-health-2-card")
+        open.tap()
+        XCTAssertTrue(app.navigationBars["Erholung und Alltag"].waitForExistence(timeout: 10))
+        sleep(2); shot("redfit-health-3-page")
+        app.swipeUp(); sleep(2); shot("redfit-health-4-page")
+        let off = app.buttons["redfit-health-disconnect"]
+        scroll(to: off); shot("redfit-health-5-end")
+        off.tap()
+        XCTAssertTrue(connect.waitForExistence(timeout: 5), "switching off did not go back to the start")
+        connect.tap()
+        XCTAssertTrue(off.waitForExistence(timeout: 5), "connecting again failed")
+    }
+    private func scroll(to element: XCUIElement) {
+        for _ in 0..<6 where !(element.exists && element.isHittable && element.frame.maxY < app.frame.height - 110) {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)))
+        }
+    }
     func testNativePlanExerciseAndWorkout() {
         start()
         app.tabBars.buttons["Training"].tap()

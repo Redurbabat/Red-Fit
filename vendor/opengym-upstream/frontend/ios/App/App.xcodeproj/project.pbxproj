@@ -16,6 +16,8 @@
 		1479FFBE5D0EB2BD8B1C991B /* WidgetState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2CFD324CCF4599092CA2C1C5 /* WidgetState.swift */; };
 		14AEDD3AFD36C63B74C52C19 /* de.lproj in Resources */ = {isa = PBXBuildFile; fileRef = C4526443745C789E9648AE9E /* de.lproj */; };
 		1711DB6F0AB6EEE22E45A931 /* ru.lproj in Resources */ = {isa = PBXBuildFile; fileRef = 1BA3BC3E83F1397EE12A5DF4 /* ru.lproj */; };
+		A1F1700000000000000000E1 /* REDFitHealth.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F1700000000000000000E2 /* REDFitHealth.swift */; };
+		A1F1700000000000000000E3 /* HealthDayCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F1700000000000000000E4 /* HealthDayCore.swift */; };
 		1CCCBD3CCAA9E545EA5FFCC6 /* REDFitBodyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E392929A100979F72F98922 /* REDFitBodyView.swift */; };
 		A1F1700000000000000000A2 /* REDFitScenes.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F1700000000000000000B2 /* REDFitScenes.swift */; };
 		A1F1700000000000000000C1 /* REDFitMuscleFigure.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F1700000000000000000D1 /* REDFitMuscleFigure.swift */; };
@@ -248,6 +250,8 @@
 		2A6A2EF8007F7D806593F489 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		2B588616A1E6EA457075943B /* ar.lproj */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder; path = ar.lproj; sourceTree = "<group>"; };
 		2CFD324CCF4599092CA2C1C5 /* WidgetState.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WidgetState.swift; sourceTree = "<group>"; };
+		A1F1700000000000000000E2 /* REDFitHealth.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = REDFitHealth.swift; sourceTree = "<group>"; };
+		A1F1700000000000000000E4 /* HealthDayCore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HealthDayCore.swift; path = ../WatchCore/Sources/WatchCore/HealthDayCore.swift; sourceTree = "<group>"; };
 		2E392929A100979F72F98922 /* REDFitBodyView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = REDFitBodyView.swift; sourceTree = "<group>"; };
 		A1F1700000000000000000B2 /* REDFitScenes.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = REDFitScenes.swift; sourceTree = "<group>"; };
 		A1F1700000000000000000D1 /* REDFitMuscleFigure.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = REDFitMuscleFigure.swift; sourceTree = "<group>"; };
@@ -596,6 +600,8 @@
 				E613955E7229FC12F0603F8B /* REDFitHomeView.swift */,
 				A0FC736CECFE9301C89C3162 /* REDFitGarminLink.swift */,
 				2E392929A100979F72F98922 /* REDFitBodyView.swift */,
+				A1F1700000000000000000E2 /* REDFitHealth.swift */,
+				A1F1700000000000000000E4 /* HealthDayCore.swift */,
 				A1F1700000000000000000B2 /* REDFitScenes.swift */,
 				A1F1700000000000000000D1 /* REDFitMuscleFigure.swift */,
 				A1F1700000000000000000B3 /* REDFitDemo.swift */,
@@ -1080,6 +1086,8 @@
 				BBEFD2EE7B95564D1ADBD264 /* REDFitHomeView.swift in Sources */,
 				4A885B196837001DBEF6C9A1 /* REDFitGarminLink.swift in Sources */,
 				1CCCBD3CCAA9E545EA5FFCC6 /* REDFitBodyView.swift in Sources */,
+				A1F1700000000000000000E1 /* REDFitHealth.swift in Sources */,
+				A1F1700000000000000000E3 /* HealthDayCore.swift in Sources */,
 				A1F1700000000000000000A2 /* REDFitScenes.swift in Sources */,
 				A1F1700000000000000000C1 /* REDFitMuscleFigure.swift in Sources */,
 				A1F1700000000000000000A3 /* REDFitDemo.swift in Sources */,

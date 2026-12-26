@@ -5,7 +5,8 @@ import Charts
 // measurements and training progress. All numbers come from the original core: `bodyweight`,
 // `measurements`, `workouts` and the widget snapshot (`home.widget`: weight, records, volume,
 // streak), so this page and the Home Screen widgets agree. Nothing here writes except the
-// existing `weight` action and the shared photo tile.
+// existing `weight` action and the shared photo tile. Sleep, resting heart rate, steps and a
+// watch's workouts are read from Apple Health (REDFitHealth.swift).
 
 struct RFBodyView: View {
     @ObservedObject var model: RFAppModel
@@ -18,10 +19,12 @@ struct RFBodyView: View {
             VStack(alignment: .leading, spacing: 22) {
                 RFWeightCard(model: model, widget: widget)
                     .modifier(RFBodyEntrance(index: 0, shown: appeared))
-                RFPhotoMeasureRow(model: model)
+                RFHealthCard(model: model)
                     .modifier(RFBodyEntrance(index: 1, shown: appeared))
-                RFTrainingProgressCard(model: model, widget: widget)
+                RFPhotoMeasureRow(model: model)
                     .modifier(RFBodyEntrance(index: 2, shown: appeared))
+                RFTrainingProgressCard(model: model, widget: widget)
+                    .modifier(RFBodyEntrance(index: 3, shown: appeared))
             }
             .padding(.horizontal, 20)
             .padding(.bottom, 32)
@@ -48,7 +51,7 @@ private struct RFBodyEntrance: ViewModifier {
 }
 
 /// Charts draw themselves in once: a line from left to right, bars from the bottom.
-private struct RFChartReveal: ViewModifier {
+struct RFChartReveal: ViewModifier {
     var bars = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var progress = 0.0
@@ -56,10 +59,13 @@ private struct RFChartReveal: ViewModifier {
         content
             .mask(alignment: bars ? .bottom : .leading) {
                 GeometryReader { geo in
+                    // Taller than the chart: the top axis label stands half above it and was cut off.
+                    let height = geo.size.height + 20
                     Rectangle()
                         .frame(width: bars ? geo.size.width : geo.size.width * progress,
-                               height: bars ? geo.size.height * progress : geo.size.height)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: bars ? .bottom : .leading)
+                               height: bars ? height * progress : height)
+                        .frame(width: geo.size.width, height: height, alignment: bars ? .bottomLeading : .leading)
+                        .offset(y: -10)
                 }
             }
             .onAppear {
@@ -68,7 +74,7 @@ private struct RFChartReveal: ViewModifier {
     }
 }
 
-private struct RFCard<Content: View>: View {
+struct RFCard<Content: View>: View {
     let title: String
     let systemImage: String
     @ViewBuilder var content: Content

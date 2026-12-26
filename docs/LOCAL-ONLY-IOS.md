@@ -97,3 +97,12 @@ Apple references: [UITabBar](https://developer.apple.com/documentation/uikit/uit
 - **Standard:** Nichts schaltet sich selbst ein. Jeder Schalter ist aus, bis der Nutzer ihn einschaltet, und iOS fragt zusätzlich um Erlaubnis.
 - **Unverändert gesperrt:** Cloud-Sync, Server, externe KI, Online-Karten und Tracking. Die Seite „Integrationen“ bleibt ausgeblendet; nur die Health-Seiten öffnen direkt (Mehr → Uhren → „Apple Health · Garmin-Daten“).
 - **Hinweis:** Die Health-Datenbank liegt auf dem Gerät. Ob iOS sie über iCloud synchronisiert, entscheidet der Nutzer in den iOS-Einstellungen, nicht RED Fit.
+
+## 26.12.2026: Schlaf, Ruhepuls, Schritte und Trainings aus Apple Health
+
+- **Was dazukommt:** Der Reiter «Körper» zeigt die Karte «Erholung und Alltag» mit einer Verlaufsseite (zwei Wochen, Trainings 30 Tage). Dieselbe Seite öffnet Mehr → Uhren → «Schlaf, Ruhepuls und Schritte».
+- **Nur lesen:** `App/REDFitHealth.swift` fragt vier Leserechte ab und schreibt nichts. Es gibt keine Kopie im Protokoll, im Backup oder in einer Datei; gelesen wird beim Öffnen und bei der Rückkehr in die App.
+- **Standard:** Aus, bis der Nutzer verbindet. «Verbindung ausschalten» beendet das Lesen, Apple Health bleibt unverändert.
+- **Doppelte Daten:** Regeln in `WatchCore/HealthDayCore.swift` (mit Tests). Pro Nacht zählt eine Quelle, dasselbe Training aus zwei Apps erscheint einmal, eigene RED-Fit-Trainings erscheinen nicht. Schritte führt HealthKit selbst zusammen.
+- **Trainings der Uhr** zählen nicht zur Wochenserie und kommen nicht in den Verlauf.
+- **Testdaten:** `-REDFitHealthDemo` liefert erfundene Werte, nur im Debug-Bau.
