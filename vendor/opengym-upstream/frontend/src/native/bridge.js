@@ -269,6 +269,14 @@ export async function executeNativeCommand(action, p) {
     if (action === 'meal') await nutrition.saveMealEntry(scope(), entry)
     else await nutrition.savePlannedMeal(scope(), entry)
     await refreshNutrition(); await saveNutritionMirror()
+  } else if (action === 'addMeals') {
+    // Whole entries: taken over from Apple Health, or an earlier meal once more. A known ID is
+    // left as it is, so the same take-over twice adds nothing and undoes no change.
+    if (!Array.isArray(p.entries) || p.entries.length > 20000) throw new Error('Ungültige Mahlzeiten.')
+    const known = new Set((await nutrition.loadNutrition(scope())).entries.map(e => e.id))
+    const fresh = p.entries.filter(e => !known.has(e?.id))
+    const added = fresh.length ? await nutrition.importNutrition(scope(), { format: 'redfit-nutrition', version: 1, foods: [], entries: fresh }) : { entries: 0 }
+    await refreshNutrition(); await saveNutritionMirror(); result = { added: added.entries }
   } else if (action === 'completePlan') {
     await nutrition.completePlannedMeal(scope(), p.planId, p.entryId); await refreshNutrition(); await saveNutritionMirror()
   } else if (action === 'removeMeal') {

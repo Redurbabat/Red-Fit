@@ -95,6 +95,60 @@ public enum HealthDayCore {
         return out
     }
 
+    /// How far back a chart looks, and what one bar or point of it stands for.
+    public enum Span: Int, CaseIterable, Sendable {
+        case twoWeeks = 14, month = 30, quarter = 90, year = 365
+        public var unit: Calendar.Component { self == .year ? .month : self == .quarter ? .weekOfYear : .day }
+    }
+
+    /// The values of a span, averaged per day, week or month. Only days with a value count, so a watch
+    /// left in the drawer does not pull an average down. Oldest first.
+    public static func averages(_ values: [Date: Double], span: Span, until now: Date, calendar: Calendar) -> [(date: Date, value: Double)] {
+        guard let first = days(span.rawValue, until: now, calendar: calendar).first else { return [] }
+        let kept = values.filter { $0.key >= first && $0.key <= now }
+        let groups = Dictionary(grouping: kept) { calendar.dateInterval(of: span.unit, for: $0.key)?.start ?? $0.key }
+        return groups.map { (date: $0.key, value: $0.value.map(\.value).reduce(0, +) / Double($0.value.count)) }.sorted { $0.date < $1.date }
+    }
+
+    // MARK: meals another app keeps in Apple Health
+
+    public enum Nutrient: String, CaseIterable, Sendable { case kcal, protein, carbs, fat }
+
+    /// Apple Health keeps a meal as loose numbers: one record per nutrient.
+    public struct FoodPart: Equatable, Sendable {
+        public let id: String, source: String, start: Date, name: String?, nutrient: Nutrient, value: Double
+        public init(id: String, source: String, start: Date, name: String?, nutrient: Nutrient, value: Double) {
+            self.id = id; self.source = source; self.start = start; self.name = name; self.nutrient = nutrient; self.value = value
+        }
+    }
+
+    public struct Meal: Equatable, Sendable {
+        /// Stays the same at every look, so taking meals over twice adds nothing.
+        public let id: String, source: String, start: Date, name: String?, values: [Nutrient: Double]
+    }
+
+    /// Puts the numbers back together: same app, same moment, same name is one meal. Oldest first.
+    public static func meals(_ parts: [FoodPart]) -> [Meal] {
+        struct Key: Hashable { let source: String, start: Date, name: String? }
+        return Dictionary(grouping: parts.filter { $0.value > 0 && $0.value.isFinite }) { Key(source: $0.source, start: $0.start, name: $0.name) }
+            .compactMap { key, list -> Meal? in
+                guard let id = (list.filter { $0.nutrient == .kcal }.map(\.id).min() ?? list.map(\.id).min()) else { return nil }
+                return Meal(id: "health:" + id, source: key.source, start: key.start, name: key.name,
+                            values: Dictionary(list.map { ($0.nutrient, $0.value) }, uniquingKeysWith: +))
+            }
+            .sorted { $0.start == $1.start ? $0.id < $1.id : $0.start < $1.start }
+    }
+
+    /// Apple Health does not say which meal it was, only when.
+    public static func mealType(at date: Date, calendar: Calendar) -> String {
+        switch calendar.component(.hour, from: date) {
+        case 4..<11: "Frühstück"
+        case 11..<15: "Mittagessen"
+        case 17..<22: "Abendessen"
+        default: "Snack"
+        }
+    }
+
     /// Whether two sessions are the same one: they share more than half of the shorter.
     public static func same(_ a: DateInterval, _ b: DateInterval) -> Bool {
         let shorter = min(a.duration, b.duration)

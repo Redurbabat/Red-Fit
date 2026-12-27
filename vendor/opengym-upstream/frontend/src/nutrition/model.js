@@ -90,11 +90,13 @@ export function validateEntry(raw) {
       throw new Error('Gekochte Menge und Rohmenge stimmen nicht überein.')
     cooked = { weighedAs: 'cooked', weighedAmountG, cookingYieldFactor: factor }
   } else if (raw.weighedAmountG !== undefined || raw.cookingYieldFactor !== undefined) throw new Error('Umrechnungsdaten ohne gekochtes Gewicht.')
+  // Meals from other apps come without a weight: grams stays 1 and `portion` says so.
+  const portion = raw.portion === true ? { portion: true } : {}
   return { id: raw.id, date: raw.date, mealType: raw.mealType, foodName, grams,
     kcal: number(raw.kcal, 'Kalorien', 1000000),
     protein: number(raw.protein, 'Protein', 100000),
     carbs: number(raw.carbs, 'Kohlenhydrate', 100000),
-    fat: number(raw.fat, 'Fett', 100000), ...(cooked || {}) }
+    fat: number(raw.fat, 'Fett', 100000), ...(cooked || {}), ...portion }
 }
 export function makeMealEntry(food, grams, mealType, date, id) {
   const f = validateFood(food)

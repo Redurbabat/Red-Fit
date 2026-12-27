@@ -475,6 +475,22 @@ final class REDFitSwiftUIUITests: XCTestCase {
         connect.tap()
         XCTAssertTrue(off.waitForExistence(timeout: 5), "connecting again failed")
     }
+    func testMealsComeOverFromAppleHealth() {
+        app.launchArguments += ["-REDFitHealthDemo"]
+        start()
+        app.tabBars.buttons["Ernährung"].tap()
+        XCTAssertTrue(app.buttons["redfit-add-Frühstück"].waitForExistence(timeout: 10)); sleep(1); shot("redfit-food-1-page")
+        let open = app.descendants(matching: .any)["redfit-meal-import"].firstMatch
+        scroll(to: open); shot("redfit-food-2-meals"); open.tap()
+        let search = app.buttons["redfit-meal-search"]
+        XCTAssertTrue(search.waitForExistence(timeout: 5)); search.tap()
+        let take = app.buttons["redfit-meal-take"]
+        XCTAssertTrue(take.waitForExistence(timeout: 10)); take.tap()
+        XCTAssertTrue(app.staticTexts["redfit-meal-result"].waitForExistence(timeout: 15)); shot("redfit-food-3-import")
+        app.navigationBars.buttons.firstMatch.tap()
+        let history = app.descendants(matching: .any)["redfit-nutrition-history"].firstMatch
+        XCTAssertTrue(history.waitForExistence(timeout: 5)); history.tap(); sleep(6); shot("redfit-food-4-history")
+    }
     private func scroll(to element: XCUIElement) {
         for _ in 0..<6 where !(element.exists && element.isHittable && element.frame.maxY < app.frame.height - 110) {
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)))

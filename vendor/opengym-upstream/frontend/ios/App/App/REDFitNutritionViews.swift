@@ -1,4 +1,5 @@
 import SwiftUI
+import Charts
 
 enum RFDay {
     static func key(_ date: Date) -> String {
@@ -98,8 +99,9 @@ struct RFNutritionView: View {
     @ObservedObject var model: RFAppModel
     @State private var day = Date()
     @State private var addFood = false
-    @State private var addMeal = false
+    @State private var addMeal: MealSlot?
     @State private var addRecipe = false
+    private struct MealSlot: Identifiable { let id: String }
     private var meals: [RFRecord] { model.data.record("nutrition").records("entries").filter { $0.string("date") == RFDay.key(day) } }
     private var totals: RFRecord {
         var total: [String: Any] = [:]
@@ -110,20 +112,29 @@ struct RFNutritionView: View {
         List { Group {
             if model.look != .classic { Section { RFNutritionHero(meals: meals, kcal: totals.number("kcal"), goal: model.data.record("goal").number("kcal")).listRowInsets(EdgeInsets()).listRowBackground(Color.clear).listRowSeparator(.hidden) } }
             Section {
-                DatePicker("Tag", selection: $day, displayedComponents: .date)
+                RFWeekStrip(day: $day, logged: Set(model.data.record("nutrition").records("entries").map { $0.string("date") }))
                 RFMacroSummary(totals: totals, goal: model.data.record("goal"))
-                Button("Mahlzeit erfassen", systemImage: "plus.circle.fill") { addMeal = true }.frame(minHeight: 44).accessibilityIdentifier("redfit-add-meal")
             }
-            ForEach(["Frühstück", "Mittagessen", "Abendessen", "Snack"], id: \.self) { type in
-                let entries = meals.filter { $0.string("mealType") == type }
-                if !entries.isEmpty { Section(type) {
+            Section("Mahlzeiten") {
+                ForEach(["Frühstück", "Mittagessen", "Abendessen", "Snack"], id: \.self) { type in
+                    let entries = meals.filter { $0.string("mealType") == type }
+                    mealHeader(type, entries)
                     ForEach(entries) { meal in
                         HStack {
-                            VStack(alignment: .leading, spacing: 5) { Text(meal.string("foodName")); Text(meal.number("grams").formatted(.number.precision(.fractionLength(0...1))) + " g").font(.caption).foregroundStyle(.secondary) }
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text(meal.string("foodName"))
+                                Text(meal.bool("portion") ? "1 Portion" : meal.number("grams").formatted(.number.precision(.fractionLength(0...1))) + " g").font(.caption).foregroundStyle(.secondary)
+                            }
                             Spacer(); Text("\(Int(meal.number("kcal").rounded())) kcal").font(.subheadline).monospacedDigit()
-                        }.swipeActions { Button("Entfernen", role: .destructive) { model.perform("removeMeal", ["id": meal.id]) } }
+                        }
+                        .padding(.leading, 44)
+                        .swipeActions { Button("Entfernen", role: .destructive) { model.perform("removeMeal", ["id": meal.id]) } }
                     }
-                } }
+                }
+            }
+            Section("Verlauf") {
+                NavigationLink { RFNutritionHistory(model: model) } label: { Label("Kalorien und Nährwerte", systemImage: "chart.bar.fill") }.accessibilityIdentifier("redfit-nutrition-history")
+                NavigationLink { RFMealImport(model: model) } label: { Label("Aus anderer App übernehmen", systemImage: "square.and.arrow.down") }.accessibilityIdentifier("redfit-meal-import")
             }
             Section("Planen & vorbereiten") {
                 NavigationLink { RFMealPlanView(model: model) } label: { Label("Wochen-Essensplan", systemImage: "calendar") }
@@ -142,9 +153,200 @@ struct RFNutritionView: View {
                 if model.data.record("nutrition").records("foods").isEmpty { Text("Lege ein Lebensmittel mit den Nährwerten seiner Verpackung an.").foregroundStyle(.secondary) }
             }
         }.listRowBackground(RFTheme.card) }.rfScreen().navigationTitle("Ernährung").accessibilityIdentifier("redfit-native-nutrition")
-            .sheet(isPresented: $addMeal) { RFMealEditor(model: model, date: day, planned: false) }
+            .sheet(item: $addMeal) { RFMealEditor(model: model, date: day, planned: false, meal: $0.id) }
             .sheet(isPresented: $addFood) { RFFoodEditor(model: model) }
             .sheet(isPresented: $addRecipe) { RFRecipeEditor(model: model) }
+    }
+}
+
+extension RFNutritionView {
+    private static let icons = ["Frühstück": "sunrise.fill", "Mittagessen": "sun.max.fill", "Abendessen": "moon.stars.fill", "Snack": "leaf.fill"]
+
+    /// The last time this meal was logged before the chosen day.
+    private func earlier(_ type: String) -> [RFRecord] {
+        let before = model.data.record("nutrition").records("entries").filter { $0.string("mealType") == type && $0.string("date") < RFDay.key(day) }
+        guard let last = before.map({ $0.string("date") }).max() else { return [] }
+        return before.filter { $0.string("date") == last }
+    }
+
+    private func mealHeader(_ type: String, _ entries: [RFRecord]) -> some View {
+        let last = entries.isEmpty ? earlier(type) : []
+        return HStack(spacing: 12) {
+            Image(systemName: Self.icons[type] ?? "fork.knife").foregroundStyle(entries.isEmpty ? AnyShapeStyle(.secondary) : AnyShapeStyle(RFTheme.accent)).frame(width: 32)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(type).font(.headline)
+                Text(entries.isEmpty ? "Noch nichts erfasst" : "\(Int(entries.reduce(0) { $0 + $1.number("kcal") }.rounded())) kcal").font(.footnote).foregroundStyle(.secondary).monospacedDigit()
+            }
+            Spacer(minLength: 4)
+            if !last.isEmpty {
+                Button { again(last) } label: { Image(systemName: "arrow.counterclockwise").frame(width: 44, height: 44).contentShape(.circle) }
+                    .disabled(model.pending > 0).accessibilityLabel("\(type) vom letzten Mal wiederholen: \(last.map { $0.string("foodName") }.joined(separator: ", "))")
+            }
+            Button { addMeal = MealSlot(id: type) } label: { Image(systemName: "plus.circle.fill").font(.title2).frame(width: 44, height: 44).contentShape(.circle) }
+                .accessibilityLabel("\(type) erfassen").accessibilityIdentifier("redfit-add-\(type)")
+        }
+        .buttonStyle(.borderless).tint(RFTheme.accent)
+    }
+
+    private func again(_ entries: [RFRecord]) {
+        model.perform("addMeals", ["entries": entries.map { $0.raw.merging(["id": UUID().uuidString, "date": RFDay.key(day)]) { _, new in new } }])
+    }
+}
+
+/// The week of the chosen day; a dot marks days with something logged. The month opens for any other day.
+private struct RFWeekStrip: View {
+    @Binding var day: Date
+    let logged: Set<String>
+    private var week: [Date] {
+        let cal = Calendar.current, start = cal.dateInterval(of: .weekOfYear, for: day)?.start ?? day
+        return (0..<7).compactMap { cal.date(byAdding: .day, value: $0, to: start) }
+    }
+    var body: some View {
+        VStack(spacing: 10) {
+            HStack {
+                move(-7, "chevron.left", "Woche zurück")
+                Spacer()
+                DatePicker("Tag", selection: $day, displayedComponents: .date).labelsHidden()
+                Spacer()
+                move(7, "chevron.right", "Woche vor")
+            }
+            HStack(spacing: 4) {
+                ForEach(week, id: \.self) { date in
+                    let on = Calendar.current.isDate(date, inSameDayAs: day), has = logged.contains(RFDay.key(date))
+                    Button { day = date } label: {
+                        VStack(spacing: 4) {
+                            Text(date.formatted(.dateTime.weekday(.narrow))).font(.caption2)
+                            Text(date.formatted(.dateTime.day())).font(.subheadline.weight(.bold)).monospacedDigit()
+                            Circle().fill(on ? RFTheme.onAccent : RFTheme.accent).frame(width: 5, height: 5).opacity(has ? 1 : 0)
+                        }
+                        .foregroundStyle(on ? RFTheme.onAccent : Calendar.current.isDateInToday(date) ? RFTheme.accent : Color.primary)
+                        .frame(maxWidth: .infinity, minHeight: 58)
+                        .background(on ? RFTheme.accent : Color.primary.opacity(0.05), in: .rect(cornerRadius: 14))
+                    }
+                    .accessibilityLabel(date.formatted(.dateTime.weekday(.wide).day().month(.wide)) + (has ? ", mit Einträgen" : ""))
+                    .accessibilityAddTraits(on ? .isSelected : [])
+                }
+            }
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        }
+        .buttonStyle(.borderless).padding(.vertical, 6)
+    }
+    private func move(_ days: Int, _ icon: String, _ label: String) -> some View {
+        Button { day = Calendar.current.date(byAdding: .day, value: days, to: day) ?? day } label: { Image(systemName: icon).frame(width: 44, height: 44).contentShape(.rect) }.accessibilityLabel(label)
+    }
+}
+
+/// Calories and macros over time, from what is logged in RED Fit. Days without an entry are left out.
+struct RFNutritionHistory: View {
+    @ObservedObject var model: RFAppModel
+    @State private var spanDays = HealthDayCore.Span.year.rawValue
+    private var span: HealthDayCore.Span { HealthDayCore.Span(rawValue: spanDays) ?? .year }
+    private static let kinds: [(title: String, key: String, unit: String, color: Color)] = [
+        ("Kalorien", "kcal", "kcal", RFTheme.accent), ("Protein", "protein", "g", .blue), ("Kohlenhydrate", "carbs", "g", .orange), ("Fett", "fat", "g", .purple)]
+
+    private func perDay(_ key: String) -> [Date: Double] {
+        var out: [Date: Double] = [:]
+        for e in model.data.record("nutrition").records("entries") {
+            if let d = RFDates.date(e.string("date")) { out[Calendar.current.startOfDay(for: d), default: 0] += e.number(key) }
+        }
+        return out
+    }
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 22) {
+                Picker("Zeitraum", selection: $spanDays) { Text("2 Wochen").tag(14); Text("30 Tage").tag(30); Text("90 Tage").tag(90); Text("1 Jahr").tag(365) }.pickerStyle(.segmented)
+                ForEach(Self.kinds, id: \.key) { kind in card(kind.title, kind.key, kind.unit, kind.color) }
+            }
+            .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 32)
+        }
+        .scrollIndicators(.hidden).background(RFTheme.background.ignoresSafeArea())
+        .navigationTitle("Verlauf").navigationBarTitleDisplayMode(.inline)
+        .accessibilityIdentifier("redfit-nutrition-history-page")
+    }
+    private func card(_ title: String, _ key: String, _ unit: String, _ color: Color) -> some View {
+        let cal = Calendar.current, now = Date(), all = perDay(key)
+        let first = HealthDayCore.days(span.rawValue, until: now, calendar: cal).first ?? now
+        let days = all.filter { $0.key >= first && $0.key <= now }, points = HealthDayCore.averages(all, span: span, until: now, calendar: cal)
+        let goal = model.data.record("goal").number(key)
+        let start = cal.dateInterval(of: span.unit, for: first)?.start ?? first, end = cal.dateInterval(of: span.unit, for: now)?.end ?? now
+        return RFCard(title: title, systemImage: key == "kcal" ? "flame.fill" : "circle.hexagongrid.fill") {
+            if days.isEmpty { Text("Keine Einträge in diesem Zeitraum.").font(.subheadline).foregroundStyle(.secondary) }
+            else {
+                Text("Im Schnitt \(RFHealthText.whole(days.values.reduce(0, +) / Double(days.count))) \(unit) · \(days.count) \(days.count == 1 ? "Tag" : "Tage") erfasst").font(.subheadline).foregroundStyle(.secondary)
+                Chart {
+                    ForEach(points, id: \.date) { p in
+                        BarMark(x: .value("Tag", p.date, unit: span.unit), y: .value(title, p.value), width: .ratio(0.62)).foregroundStyle(color.gradient).cornerRadius(4)
+                    }
+                    if goal > 0 {
+                        RuleMark(y: .value("Ziel", goal)).foregroundStyle(.secondary).lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
+                            .annotation(position: .top, alignment: .leading) { Text("Ziel").font(.caption2).foregroundStyle(.secondary) }
+                    }
+                }
+                .chartXScale(domain: start...end)
+                .chartXAxis {
+                    AxisMarks(values: span == .year ? .stride(by: .month, count: 2) : .stride(by: .day, count: [14: 4, 30: 7][span.rawValue] ?? 21)) { _ in
+                        AxisValueLabel(format: span == .year ? .dateTime.month(.abbreviated) : .dateTime.day().month(.abbreviated))
+                    }
+                }
+                .frame(height: 160).modifier(RFChartReveal(bars: true)).id(spanDays)
+                .accessibilityLabel("\(title) im Verlauf")
+            }
+        }
+    }
+}
+
+/// Takes the meals another app (MCI, for example) keeps in Apple Health over into RED Fit.
+/// They become ordinary entries: in the totals, the history and the backup.
+struct RFMealImport: View {
+    @ObservedObject var model: RFAppModel
+    @State private var found: [RFHealthModel.FoundMeal]?
+    @State private var busy = false
+    @State private var message = ""
+
+    var body: some View {
+        Form { Group {
+            Section {
+                Text("RED Fit liest Mahlzeiten, die andere Apps in Apple Health gespeichert haben, und legt sie in deinem Tagebuch ab. Die andere App bleibt unverändert.").font(.subheadline)
+                Button(busy ? "Wird gesucht …" : "Mahlzeiten suchen") { search() }.disabled(busy).frame(minHeight: 44).accessibilityIdentifier("redfit-meal-search")
+            } footer: { Text("Schalte zuerst in der anderen App das Schreiben in Apple Health ein. In MCI: Einstellungen, Apple Health.") }
+            if let found {
+                let apps = Dictionary(grouping: found, by: \.app).sorted { $0.key < $1.key }
+                if apps.isEmpty {
+                    Section { Text("Keine Mahlzeiten in Apple Health gefunden.").foregroundStyle(.secondary) }
+                }
+                ForEach(apps, id: \.key) { app, meals in
+                    Section(app) {
+                        Text("\(meals.count) \(meals.count == 1 ? "Eintrag" : "Einträge"), \(day(meals.first)) bis \(day(meals.last))")
+                        Button("Übernehmen") { take(meals, app) }.disabled(model.pending > 0).frame(minHeight: 44).accessibilityIdentifier("redfit-meal-take")
+                    }
+                }
+            }
+            if !message.isEmpty { Section { Text(message).accessibilityIdentifier("redfit-meal-result") } }
+        }.listRowBackground(RFTheme.card) }
+        .rfScreen().navigationTitle("Mahlzeiten übernehmen").navigationBarTitleDisplayMode(.inline)
+    }
+    private func day(_ m: RFHealthModel.FoundMeal?) -> String { m?.meal.start.formatted(.dateTime.day().month().year()) ?? "" }
+    private func search() {
+        busy = true; message = ""
+        Task {
+            defer { busy = false }
+            do { found = try await RFHealthModel.shared.findMeals() }
+            catch { message = "Apple Health liess sich gerade nicht lesen. Entsperre das iPhone und versuche es nochmals." }
+        }
+    }
+    private func take(_ meals: [RFHealthModel.FoundMeal], _ app: String) {
+        let entries: [[String: Any]] = meals.map { m in
+            let name = (m.meal.name ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            return ["id": m.id, "date": RFDay.key(m.meal.start), "mealType": HealthDayCore.mealType(at: m.meal.start, calendar: .current),
+                    "foodName": name.isEmpty ? "Mahlzeit aus \(app)" : String(name.prefix(100)), "grams": 1, "portion": true,
+                    "kcal": m.meal.values[.kcal] ?? 0, "protein": m.meal.values[.protein] ?? 0, "carbs": m.meal.values[.carbs] ?? 0, "fat": m.meal.values[.fat] ?? 0]
+        }
+        Task {
+            do {
+                let added = ((try await model.request("addMeals", ["entries": entries]))["added"] as? NSNumber)?.intValue ?? 0
+                message = added == 0 ? "Alles war schon da." : "\(added) \(added == 1 ? "Eintrag" : "Einträge") übernommen."
+            } catch { model.error = error.localizedDescription }
+        }
     }
 }
 

@@ -73,6 +73,14 @@ describe('native views use the original domain', () => {
       workouts: [{ id: 'w', d: '2026-11-12', media: [ref(b)] }, { id: 'v', d: '2026-11-14', media: [ref(c, 'video')] }] }
     expect(latestPhotoOf(S)).toEqual({ d: '2026-11-12', hash: b })
   })
+  it('adds whole meals once and leaves known IDs alone', async () => {
+    const meal = { id: 'health:A1', date: '2026-03-18', mealType: 'Mittagessen', foodName: 'Reis', grams: 1, portion: true, kcal: 350, protein: 7, carbs: 77, fat: 1 }
+    expect(await executeNativeCommand('addMeals', { entries: [meal] })).toEqual({ added: 1 })
+    expect(await executeNativeCommand('addMeals', { entries: [{ ...meal, kcal: 999 }] })).toEqual({ added: 0 })
+    expect(nativeSnapshot().nutrition.entries.find(e => e.id === 'health:A1')).toEqual(meal)
+    await expect(executeNativeCommand('addMeals', { entries: [{ ...meal, id: 'health:A2', kcal: -1 }] })).rejects.toThrow()
+    await expect(executeNativeCommand('addMeals', {})).rejects.toThrow('Mahlzeiten')
+  })
   it('allows the progress photo route but rejects photo reads for unknown files', async () => {
     await expect(executeNativeCommand('route', { path: '/progress-photos' })).resolves.toBeTruthy()
     await expect(executeNativeCommand('photoThumb', { hash: 'f'.repeat(64) })).rejects.toThrow('Foto')

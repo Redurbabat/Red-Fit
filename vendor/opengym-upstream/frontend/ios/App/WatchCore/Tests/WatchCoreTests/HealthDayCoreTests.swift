@@ -86,4 +86,29 @@ final class HealthDayCoreTests: XCTestCase {
         XCTAssertFalse(HealthDayCore.same(a, DateInterval(start: at(10, 18, 45), end: at(10, 20))))
         XCTAssertFalse(HealthDayCore.same(a, DateInterval(start: at(10, 20), end: at(10, 21))))
     }
+
+    func testAveragesCountOnlyDaysWithAValue() {
+        let now = at(20, 12), day = { (d: Int) in self.cal.startOfDay(for: self.at(d, 12)) }
+        let daily = HealthDayCore.averages([day(19): 8000, day(20): 4000, day(1): 1], span: .twoWeeks, until: now, calendar: cal)
+        XCTAssertEqual(daily.map(\.value), [8000, 4000])
+        let monthly = HealthDayCore.averages([day(2): 100, day(19): 200], span: .year, until: now, calendar: cal)
+        XCTAssertEqual(monthly.map(\.value), [150])
+    }
+
+    func testLooseNutrientsBecomeOneMeal() {
+        let out = HealthDayCore.meals([
+            .init(id: "k", source: "MCI", start: at(10, 12), name: "Reis", nutrient: .kcal, value: 350),
+            .init(id: "p", source: "MCI", start: at(10, 12), name: "Reis", nutrient: .protein, value: 7),
+            .init(id: "k2", source: "MCI", start: at(10, 12), name: "Poulet", nutrient: .kcal, value: 200),
+            .init(id: "x", source: "Andere", start: at(10, 12), name: "Reis", nutrient: .kcal, value: 1),
+            .init(id: "0", source: "MCI", start: at(10, 13), name: nil, nutrient: .fat, value: 0),
+        ])
+        XCTAssertEqual(out.count, 3)
+        XCTAssertEqual(out.first { $0.id == "health:k" }?.values, [.kcal: 350, .protein: 7])
+    }
+
+    func testMealTypeComesFromTheHour() {
+        XCTAssertEqual([7, 12, 16, 19, 23].map { HealthDayCore.mealType(at: at(10, $0), calendar: cal) },
+                       ["Frühstück", "Mittagessen", "Snack", "Abendessen", "Snack"])
+    }
 }

@@ -106,3 +106,9 @@ Apple references: [UITabBar](https://developer.apple.com/documentation/uikit/uit
 - **Doppelte Daten:** Regeln in `WatchCore/HealthDayCore.swift` (mit Tests). Pro Nacht zählt eine Quelle, dasselbe Training aus zwei Apps erscheint einmal, eigene RED-Fit-Trainings erscheinen nicht. Schritte führt HealthKit selbst zusammen.
 - **Trainings der Uhr** zählen nicht zur Wochenserie und kommen nicht in den Verlauf.
 - **Testdaten:** `-REDFitHealthDemo` liefert erfundene Werte, nur im Debug-Bau.
+
+## 28.12.2026: Ganzes Jahr aus Apple Health, Mahlzeiten aus anderen Apps
+
+- **Zeitraum:** Die Seite «Erholung und Alltag» liest ein Jahr statt zwei Wochen (2 Wochen, 30 Tage, 90 Tage, 1 Jahr). 90 Tage werden pro Woche gemittelt, das Jahr pro Monat; gezählt werden nur Tage mit Wert.
+- **Mahlzeiten übernehmen:** Ernährung → «Aus anderer App übernehmen» liest Kalorien, Protein, Kohlenhydrate und Fett aus Apple Health und legt sie als normale Einträge ab (Aktion `addMeals`). Bekannte IDs bleiben unverändert, nochmals übernehmen verdoppelt nichts. Ohne Gewichtsangabe steht `portion: true` und `grams: 1`.
+- **Messung über Kabel:** Startargument `-REDFitHealthReport` gibt Anzahl Tage und App-Namen aus, keine Messwerte.

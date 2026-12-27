@@ -29,8 +29,8 @@ struct RFHealthWorkout: Identifiable, Equatable {
 @MainActor final class RFHealthModel: ObservableObject {
     static let shared = RFHealthModel()
     private static let connectedKey = "redfit.health.connected"
-    static let dayCount = 14
-    static let workoutDays = 30
+    /// A year is read at once; the page then shows the part that is asked for.
+    static let dayCount = HealthDayCore.Span.year.rawValue
 
     @Published private(set) var connected = UserDefaults.standard.bool(forKey: RFHealthModel.connectedKey)
     @Published private(set) var days: [RFHealthDay] = []
@@ -43,9 +43,9 @@ struct RFHealthWorkout: Identifiable, Equatable {
     private var refreshing = false
     private var refreshAgain = false
 
-    private static let restingType = HKQuantityType(.restingHeartRate)
-    private static let stepType = HKQuantityType(.stepCount)
-    private static let sleepType = HKCategoryType(.sleepAnalysis)
+    nonisolated private static let restingType = HKQuantityType(.restingHeartRate)
+    nonisolated private static let stepType = HKQuantityType(.stepCount)
+    nonisolated private static let sleepType = HKCategoryType(.sleepAnalysis)
 
     var hasData: Bool { !workouts.isEmpty || days.contains { $0.night != nil || $0.resting != nil || $0.steps != nil } }
 
@@ -99,7 +99,7 @@ struct RFHealthWorkout: Identifiable, Equatable {
             async let nights = readNights(from: first, calendar: cal)
             async let resting = readDaily(Self.restingType, .discreteAverage, from: first, to: now) { $0.averageQuantity()?.doubleValue(for: .count().unitDivided(by: .minute())) }
             async let steps = readDaily(Self.stepType, .cumulativeSum, from: first, to: now) { $0.sumQuantity()?.doubleValue(for: .count()) }
-            async let sessions = readWorkouts(from: cal.date(byAdding: .day, value: -Self.workoutDays, to: now) ?? first)
+            async let sessions = readWorkouts(from: first)
             let (n, r, s, w) = try await (nights, resting, steps, sessions)
             guard connected else { return }   // switched off meanwhile
             days = dates.map { RFHealthDay(date: $0, night: n[$0], resting: r[$0], steps: s[$0]) }
@@ -116,12 +116,12 @@ struct RFHealthWorkout: Identifiable, Equatable {
     }
 
     /// Nothing there, or not allowed: the same empty answer, as Apple intends.
-    private static func isEmptyAnswer(_ error: Error) -> Bool {
+    nonisolated private static func isEmptyAnswer(_ error: Error) -> Bool {
         guard let code = (error as? HKError)?.code else { return false }
         return code == .errorNoData || code == .errorAuthorizationDenied || code == .errorAuthorizationNotDetermined
     }
 
-    private func readDaily(_ type: HKQuantityType, _ options: HKStatisticsOptions, from: Date, to: Date, value: (HKStatistics) -> Double?) async throws -> [Date: Double] {
+    nonisolated private func readDaily(_ type: HKQuantityType, _ options: HKStatisticsOptions, from: Date, to: Date, value: (HKStatistics) -> Double?) async throws -> [Date: Double] {
         let query = HKStatisticsCollectionQueryDescriptor(
             predicate: .quantitySample(type: type, predicate: HKQuery.predicateForSamples(withStart: from, end: to, options: .strictStartDate)),
             options: options, anchorDate: from, intervalComponents: DateComponents(day: 1))
@@ -132,7 +132,7 @@ struct RFHealthWorkout: Identifiable, Equatable {
         } catch where Self.isEmptyAnswer(error) { return [:] }
     }
 
-    private func readNights(from first: Date, calendar: Calendar) async throws -> [Date: HealthDayCore.Night] {
+    nonisolated private func readNights(from first: Date, calendar: Calendar) async throws -> [Date: HealthDayCore.Night] {
         // The first night starts on the evening before.
         let since = calendar.date(byAdding: .hour, value: -12, to: first) ?? first
         let query = HKSampleQueryDescriptor(
@@ -155,7 +155,7 @@ struct RFHealthWorkout: Identifiable, Equatable {
         } catch where Self.isEmptyAnswer(error) { return [:] }
     }
 
-    private func readWorkouts(from: Date) async throws -> [RFHealthWorkout] {
+    nonisolated private func readWorkouts(from: Date) async throws -> [RFHealthWorkout] {
         let query = HKSampleQueryDescriptor(
             predicates: [.workout(HKQuery.predicateForSamples(withStart: from, end: nil))],
             sortDescriptors: [SortDescriptor(\.startDate, order: .reverse)])
@@ -173,7 +173,90 @@ struct RFHealthWorkout: Identifiable, Equatable {
         } catch where Self.isEmptyAnswer(error) { return [] }
     }
 
-    private static func kind(_ type: HKWorkoutActivityType) -> (name: String, icon: String) {
+    /// What Apple Health hands over for one kind of data: on how many days, from when to when, from which apps.
+    struct Supply: Identifiable {
+        let id: String, days: Int, first: Date?, last: Date?, sources: [String]
+    }
+
+    /// Looks a year back, one kind at a time, so a kind that fails does not hide the others.
+    func supply() async -> [Supply] {
+        let cal = Calendar.current, now = Date()
+        guard HKHealthStore.isHealthDataAvailable(), let from = cal.date(byAdding: .day, value: -365, to: cal.startOfDay(for: now)) else { return [] }
+        func made(_ name: String, _ found: [(Date, String)]) -> Supply {
+            let days = Set(found.map { cal.startOfDay(for: $0.0) })
+            return Supply(id: name, days: days.count, first: days.min(), last: days.max(), sources: Set(found.map(\.1)).sorted())
+        }
+        var out: [Supply] = []
+        for (name, type, options) in [("Ruhepuls", Self.restingType, HKStatisticsOptions.discreteAverage), ("Schritte", Self.stepType, .cumulativeSum)] {
+            let query = HKStatisticsCollectionQueryDescriptor(
+                predicate: .quantitySample(type: type, predicate: HKQuery.predicateForSamples(withStart: from, end: now, options: .strictStartDate)),
+                options: [options, .separateBySource], anchorDate: from, intervalComponents: DateComponents(day: 1))
+            let stats = (try? await query.result(for: store).statistics()) ?? []
+            out.append(made(name, stats.flatMap { s in (s.sources ?? []).map { (s.startDate, $0.name) } }))
+        }
+        let span = HKQuery.predicateForSamples(withStart: from, end: nil)
+        let sleep = (try? await HKSampleQueryDescriptor(predicates: [.categorySample(type: Self.sleepType, predicate: span)], sortDescriptors: [SortDescriptor(\.startDate)]).result(for: store)) ?? []
+        out.append(made("Schlaf", sleep.map { ($0.endDate, $0.sourceRevision.source.name) }))
+        let sessions = (try? await HKSampleQueryDescriptor(predicates: [.workout(span)], sortDescriptors: [SortDescriptor(\.startDate)]).result(for: store)) ?? []
+        out.append(made("Trainings", sessions.map { ($0.startDate, $0.sourceRevision.source.name) }))
+        return out
+    }
+
+    // MARK: meals from other apps
+
+    nonisolated private static let foodTypes: [(HealthDayCore.Nutrient, HKQuantityType)] = [
+        (.kcal, HKQuantityType(.dietaryEnergyConsumed)), (.protein, HKQuantityType(.dietaryProtein)),
+        (.carbs, HKQuantityType(.dietaryCarbohydrates)), (.fat, HKQuantityType(.dietaryFatTotal))]
+
+    struct FoundMeal: Identifiable {
+        let meal: HealthDayCore.Meal, app: String
+        var id: String { meal.id }
+    }
+
+    /// Asks once for the four food values, then reads every meal other apps keep in Apple Health.
+    func findMeals() async throws -> [FoundMeal] {
+        #if DEBUG
+        if Self.demo { return Self.demoMeals() }
+        #endif
+        guard HKHealthStore.isHealthDataAvailable() else { return [] }
+        try await store.requestAuthorization(toShare: [], read: Set(Self.foodTypes.map(\.1)))
+        return try await readMeals()
+    }
+
+    nonisolated private func readMeals() async throws -> [FoundMeal] {
+        var parts: [HealthDayCore.FoodPart] = [], apps: [String: String] = [:]
+        for (nutrient, type) in Self.foodTypes {
+            let query = HKSampleQueryDescriptor(predicates: [.quantitySample(type: type)], sortDescriptors: [SortDescriptor(\.startDate)])
+            do {
+                for s in try await query.result(for: store) {
+                    let source = s.sourceRevision.source
+                    if HealthReadCore.isOwn(source: source.bundleIdentifier, syncId: nil) { continue }
+                    apps[source.bundleIdentifier] = source.name
+                    parts.append(.init(id: s.uuid.uuidString, source: source.bundleIdentifier, start: s.startDate,
+                                       name: s.metadata?[HKMetadataKeyFoodType] as? String, nutrient: nutrient,
+                                       value: s.quantity.doubleValue(for: nutrient == .kcal ? .kilocalorie() : .gram())))
+                }
+            } catch where Self.isEmptyAnswer(error) { continue }
+        }
+        return HealthDayCore.meals(parts).map { FoundMeal(meal: $0, app: apps[$0.source] ?? "Andere App") }
+    }
+
+    /// `-REDFitHealthReport`: prints the supply (day counts and app names, no values) for a check over the cable.
+    func reportIfAsked() async {
+        guard ProcessInfo.processInfo.arguments.contains("-REDFitHealthReport") else { return }
+        print("RFREPORT connected=\(connected) earliest=\(store.earliestPermittedSampleDate())")
+        for s in await supply() { print("RFREPORT \(s.id) days=\(s.days) first=\(s.first.map { "\($0)" } ?? "-") last=\(s.last.map { "\($0)" } ?? "-") sources=\(s.sources)") }
+        if (try? await store.statusForAuthorizationRequest(toShare: [], read: Set(Self.foodTypes.map(\.1)))) == .unnecessary {
+            let found = (try? await readMeals()) ?? []
+            for (app, list) in Dictionary(grouping: found, by: \.app) { print("RFREPORT food \(app) meals=\(list.count) named=\(list.filter { $0.meal.name != nil }.count) first=\(list.first!.meal.start) last=\(list.last!.meal.start)") }
+            if found.isEmpty { print("RFREPORT food none") }
+        } else { print("RFREPORT food not asked yet") }
+        await refresh()
+        print("RFREPORT shown nights=\(days.filter { $0.night != nil }.count) resting=\(days.filter { $0.resting != nil }.count) steps=\(days.filter { $0.steps != nil }.count) workouts=\(workouts.count) problem=\(problem ?? "-")")
+        print("RFREPORT end"); fflush(stdout)
+    }
+
+    nonisolated private static func kind(_ type: HKWorkoutActivityType) -> (name: String, icon: String) {
         switch type {
         case .running: ("Laufen", "figure.run")
         case .walking: ("Gehen", "figure.walk")
@@ -206,6 +289,16 @@ struct RFHealthWorkout: Identifiable, Equatable {
     #if DEBUG
     /// Made-up numbers for the UI test (-REDFitHealthDemo): Debug builds only, never in the iPhone build.
     static let demo = ProcessInfo.processInfo.arguments.contains("-REDFitHealthDemo")
+    private static func demoMeals() -> [FoundMeal] {
+        let cal = Calendar.current
+        return HealthDayCore.days(20, until: Date(), calendar: cal).flatMap { day in
+            [(8, "Haferflocken mit Beeren", 420.0), (12, "Reis mit Poulet", 680), (19, "Lachs mit Gemüse", 610)].map { hour, name, kcal in
+                let at = cal.date(byAdding: .hour, value: hour, to: day)!
+                return FoundMeal(meal: .init(id: "health:demo-\(Int(at.timeIntervalSince1970))", source: "demo", start: at, name: name,
+                                             values: [.kcal: kcal, .protein: kcal / 14, .carbs: kcal / 9, .fat: kcal / 32]), app: "Beispiel-App")
+            }
+        }
+    }
     private static func demoData() -> ([RFHealthDay], [RFHealthWorkout]) {
         let cal = Calendar.current
         let days = HealthDayCore.days(dayCount, until: Date(), calendar: cal).enumerated().map { i, date in
@@ -375,6 +468,9 @@ private struct RFHealthWorkoutRow: View {
 struct RFHealthView: View {
     @ObservedObject var model: RFAppModel
     @ObservedObject var health = RFHealthModel.shared
+    @AppStorage("redfit.health.span") private var spanDays = HealthDayCore.Span.quarter.rawValue
+    @State private var allSessions = false
+    private var range: HealthDayCore.Span { HealthDayCore.Span(rawValue: spanDays) ?? .quarter }
 
     var body: some View {
         ScrollView {
@@ -385,7 +481,14 @@ struct RFHealthView: View {
                     ProgressView("Apple Health wird gelesen …").frame(maxWidth: .infinity, minHeight: 200)
                 } else {
                     if !health.hasData { RFCard(title: "Apple Health", systemImage: "heart.text.square") { RFHealthEmpty(health: health) } }
-                    else { sleep; pulse; steps; sessions }
+                    else {
+                        Picker("Zeitraum", selection: $spanDays) {
+                            Text("2 Wochen").tag(14); Text("30 Tage").tag(30); Text("90 Tage").tag(90); Text("1 Jahr").tag(365)
+                        }
+                        .pickerStyle(.segmented).accessibilityIdentifier("redfit-health-span")
+                        Group { sleep; pulse; steps }.id(spanDays)
+                        sessions
+                    }
                     VStack(alignment: .leading, spacing: 8) {
                         Text("RED Fit liest diese Werte nur und speichert keine Kopie. Fehlt etwas, öffne zuerst Garmin Connect, damit die Uhr ihre Daten abgibt.")
                             .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -408,33 +511,46 @@ struct RFHealthView: View {
 
     private static let stages: [(HealthDayCore.Stage, String)] = [(.deep, "Tief"), (.core, "Leicht"), (.rem, "REM"), (.asleep, "Schlaf")]
     private func average(_ values: [Double]) -> Double? { values.isEmpty ? nil : values.reduce(0, +) / Double(values.count) }
-    /// The whole two weeks stay on the axis, so a missing night is a gap and not a shorter chart.
+    private var shown: [RFHealthDay] { Array(health.days.suffix(range.rawValue)) }
+    private func averages(_ value: (RFHealthDay) -> Double?) -> [(date: Date, value: Double)] {
+        HealthDayCore.averages(Dictionary(shown.compactMap { d in value(d).map { (d.date, $0) } }, uniquingKeysWith: { a, _ in a }),
+                               span: range, until: Date(), calendar: .current)
+    }
+    /// The whole span stays on the axis, so a missing night is a gap and not a shorter chart.
     private var span: ClosedRange<Date> {
-        let first = health.days.first?.date ?? Date(), last = health.days.last?.date ?? Date()
-        return first...(Calendar.current.date(byAdding: .day, value: 1, to: last) ?? last)
+        let cal = Calendar.current, first = shown.first?.date ?? Date(), last = shown.last?.date ?? Date()
+        return (cal.dateInterval(of: range.unit, for: first)?.start ?? first)...(cal.dateInterval(of: range.unit, for: last)?.end ?? last)
     }
     private var dayAxis: some AxisContent {
-        AxisMarks(values: .stride(by: .day, count: 4)) { _ in AxisValueLabel(format: .dateTime.day().month(.abbreviated), centered: true) }
+        AxisMarks(values: range == .year ? .stride(by: .month, count: 2) : .stride(by: .day, count: [14: 4, 30: 7][range.rawValue] ?? 21)) { _ in
+            AxisValueLabel(format: range == .year ? .dateTime.month(.abbreviated) : .dateTime.day().month(.abbreviated))
+        }
     }
+    private var spanText: String { [14: "letzte zwei Wochen", 30: "letzte 30 Tage", 90: "letzte 90 Tage, pro Woche gemittelt"][range.rawValue] ?? "letztes Jahr, pro Monat gemittelt" }
+    /// Says how much the average rests on: a few nights are not a habit.
+    private func basis(_ count: Int, _ word: String) -> String { " · \(count) \(word)" }
 
     private var sleep: some View {
-        let nights = health.days.filter { $0.night != nil }
-        let used = Self.stages.filter { stage in nights.contains { ($0.night?.stages[stage.0] ?? 0) > 0 } }
-        return section("Schlaf", "bed.double.fill", average(nights.compactMap { $0.night?.asleep }).map { "Im Schnitt \(RFHealthText.hours($0)) pro Nacht" }) {
+        let nights = shown.filter { $0.night != nil }
+        let bars = used(nights).map { stage in (stage: stage, points: averages { $0.night.map { n in n.stages[stage.0] ?? 0 } }) }
+        return section("Schlaf", "bed.double.fill", average(nights.compactMap { $0.night?.asleep }).map { "Im Schnitt \(RFHealthText.hours($0)) pro Nacht" + basis(nights.count, nights.count == 1 ? "Nacht" : "Nächte") }) {
             Chart {
-                ForEach(nights) { day in
-                    ForEach(used, id: \.1) { stage in
-                        BarMark(x: .value("Tag", day.date, unit: .day), y: .value("Stunden", (day.night?.stages[stage.0] ?? 0) / 3600), width: .ratio(0.62))
-                            .foregroundStyle(by: .value("Phase", stage.1))
+                ForEach(bars, id: \.stage.1) { bar in
+                    ForEach(bar.points, id: \.date) { p in
+                        BarMark(x: .value("Tag", p.date, unit: range.unit), y: .value("Stunden", p.value / 3600), width: .ratio(0.62))
+                            .foregroundStyle(by: .value("Phase", bar.stage.1))
                     }
                 }
             }
-            .chartForegroundStyleScale(domain: used.map(\.1), range: used.map { color($0.0) })
+            .chartForegroundStyleScale(domain: bars.map(\.stage.1), range: bars.map { color($0.stage.0) })
             .chartXScale(domain: span).chartXAxis { dayAxis }
             .chartYAxis { AxisMarks(values: .automatic(desiredCount: 4)) { AxisGridLine(); AxisValueLabel(format: Decimal.FormatStyle().notation(.automatic)) } }
             .modifier(RFChartReveal(bars: true))
-            .accessibilityLabel("Schlaf pro Nacht in Stunden, letzte zwei Wochen")
+            .accessibilityLabel("Schlaf pro Nacht in Stunden, \(spanText)")
         }
+    }
+    private func used(_ nights: [RFHealthDay]) -> [(HealthDayCore.Stage, String)] {
+        Self.stages.filter { stage in nights.contains { ($0.night?.stages[stage.0] ?? 0) > 0 } }
     }
     private func color(_ stage: HealthDayCore.Stage) -> Color {
         switch stage {
@@ -446,32 +562,32 @@ struct RFHealthView: View {
     }
 
     private var pulse: some View {
-        let points = health.days.compactMap { d in d.resting.map { (date: d.date, value: $0) } }
+        let all = shown.compactMap(\.resting), points = averages(\.resting)
         let low = (points.map(\.value).min() ?? 40) - 3, high = (points.map(\.value).max() ?? 80) + 3
-        return section("Ruhepuls", "heart.fill", average(points.map(\.value)).map { "Im Schnitt \(RFHealthText.whole($0)) Schläge pro Minute" }) {
+        return section("Ruhepuls", "heart.fill", average(all).map { "Im Schnitt \(RFHealthText.whole($0)) Schläge pro Minute" + basis(all.count, all.count == 1 ? "Tag" : "Tage") }) {
             Chart(points, id: \.date) { p in
-                LineMark(x: .value("Tag", p.date, unit: .day), y: .value("Ruhepuls", p.value)).foregroundStyle(model.accent)
+                LineMark(x: .value("Tag", p.date, unit: range.unit), y: .value("Ruhepuls", p.value)).foregroundStyle(model.accent)
                     .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round)).interpolationMethod(.monotone)
-                PointMark(x: .value("Tag", p.date, unit: .day), y: .value("Ruhepuls", p.value)).foregroundStyle(model.accent).symbolSize(28)
+                PointMark(x: .value("Tag", p.date, unit: range.unit), y: .value("Ruhepuls", p.value)).foregroundStyle(model.accent).symbolSize(28)
             }
             .chartXScale(domain: span).chartYScale(domain: low...high).chartXAxis { dayAxis }
             .modifier(RFChartReveal())
-            .accessibilityLabel("Ruhepuls pro Tag, letzte zwei Wochen")
+            .accessibilityLabel("Ruhepuls, \(spanText)")
         }
     }
 
     private var steps: some View {
-        let points = health.days.compactMap { d in d.steps.map { (date: d.date, value: $0) } }
+        let points = averages(\.steps)
         // Today is not over yet and would pull the average down.
-        let full = points.filter { !Calendar.current.isDateInToday($0.date) }.map(\.value)
-        return section("Schritte", "figure.walk", average(full).map { "Im Schnitt \(RFHealthText.whole($0)) pro Tag, ohne heute" }) {
+        let full = shown.filter { !Calendar.current.isDateInToday($0.date) }.compactMap(\.steps)
+        return section("Schritte", "figure.walk", average(full).map { "Im Schnitt \(RFHealthText.whole($0)) pro Tag, ohne heute" + basis(full.count, full.count == 1 ? "Tag" : "Tage") }) {
             Chart(points, id: \.date) { p in
-                BarMark(x: .value("Tag", p.date, unit: .day), y: .value("Schritte", p.value), width: .ratio(0.62))
+                BarMark(x: .value("Tag", p.date, unit: range.unit), y: .value("Schritte", p.value), width: .ratio(0.62))
                     .foregroundStyle(model.accent.gradient).cornerRadius(4)
             }
             .chartXScale(domain: span).chartXAxis { dayAxis }
             .modifier(RFChartReveal(bars: true))
-            .accessibilityLabel("Schritte pro Tag, letzte zwei Wochen")
+            .accessibilityLabel("Schritte pro Tag, \(spanText)")
         }
     }
 
@@ -479,28 +595,33 @@ struct RFHealthView: View {
     private func section<C: View>(_ title: String, _ icon: String, _ summary: String?, @ViewBuilder chart: () -> C) -> some View {
         RFCard(title: title, systemImage: icon) {
             if summary == nil && !hasAny(title) {
-                Text("Keine Daten in den letzten zwei Wochen.").font(.subheadline).foregroundStyle(.secondary)
+                Text("Keine Daten in diesem Zeitraum. Wähle oben einen längeren.").font(.subheadline).foregroundStyle(.secondary)
             } else {
                 if let summary { Text(summary).font(.subheadline).foregroundStyle(.secondary) }
                 chart().frame(height: 160)
             }
         }
     }
-    private func hasAny(_ title: String) -> Bool { title == "Schritte" && health.days.contains { $0.steps != nil } }
+    private func hasAny(_ title: String) -> Bool { title == "Schritte" && shown.contains { $0.steps != nil } }
 
     private var sessions: some View {
         RFCard(title: "Trainings deiner Uhr", systemImage: "applewatch") {
-            if health.workouts.isEmpty {
-                Text("Keine Trainings in den letzten 30 Tagen.").font(.subheadline).foregroundStyle(.secondary)
+            let from = shown.first?.date ?? .distantPast, found = health.workouts.filter { $0.start >= from }
+            let list = allSessions ? found : Array(found.prefix(8))
+            if found.isEmpty {
+                Text("Keine Trainings in diesem Zeitraum.").font(.subheadline).foregroundStyle(.secondary)
             } else {
                 let own = model.data.records("workouts")
                 VStack(spacing: 12) {
-                    ForEach(health.workouts) { w in
+                    ForEach(list) { w in
                         RFHealthWorkoutRow(workout: w, twin: twin(of: w, in: own))
-                        if w.id != health.workouts.last?.id { Divider() }
+                        if w.id != list.last?.id { Divider() }
                     }
                 }
-                Text("Letzte 30 Tage. Sie zählen nicht zu deiner Wochenserie.").font(.footnote).foregroundStyle(.secondary)
+                if found.count > list.count {
+                    Button("Alle \(found.count) anzeigen") { allSessions = true }.font(.subheadline.weight(.semibold)).frame(minHeight: 44)
+                }
+                Text("Sie zählen nicht zu deiner Wochenserie.").font(.footnote).foregroundStyle(.secondary)
             }
         }
     }
