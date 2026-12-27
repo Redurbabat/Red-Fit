@@ -41,6 +41,7 @@ struct RFRing: View {
 struct RFMacroSummary: View {
     let totals: RFRecord
     let goal: RFRecord
+    @Environment(\.dynamicTypeSize) private var textSize
     private static let macros: [(label: String, key: String, color: Color)] = [
         ("Protein", "protein", .blue), ("Kohlenhydrate", "carbs", .orange), ("Fett", "fat", .purple)]
 
@@ -50,7 +51,9 @@ struct RFMacroSummary: View {
     }
 
     var body: some View {
-        HStack(spacing: 22) {
+        // Very large text: the nutrients stand under the ring, so no number breaks in the middle.
+        let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 18)) : AnyLayout(HStackLayout(spacing: 22))
+        layout {
             ZStack {
                 RFRing(value: share("kcal"), color: RFTheme.accent, lineWidth: 14)
                 VStack(spacing: 0) {
@@ -82,6 +85,7 @@ struct RFMacroSummary: View {
                                     Text("/ \(Int(goal.number(macro.key))) g").font(.caption2).foregroundStyle(.secondary)
                                 }
                             }
+                            .lineLimit(1).minimumScaleFactor(0.7)
                             Text(macro.label).font(.caption2).foregroundStyle(.secondary)
                         }
                     }

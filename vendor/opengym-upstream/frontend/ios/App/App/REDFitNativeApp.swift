@@ -292,6 +292,7 @@ private struct RFWorkoutAccessory: View {
                 Spacer(minLength: 2)
                 Image(systemName: "arrow.up.right")
             }.padding(.horizontal).padding(.vertical, 9).contentShape(Rectangle())
+                .dynamicTypeSize(...DynamicTypeSize.xLarge) // the bar has a fixed height
         }.buttonStyle(.plain).accessibilityIdentifier("redfit-active-workout")
             .matchedTransitionSource(id: "workout", in: transition)
     }

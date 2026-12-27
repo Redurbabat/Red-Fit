@@ -189,3 +189,21 @@ private final class RFFigureFiles: NSObject, WKURLSchemeHandler {
     }
     func webView(_ webView: WKWebView, stop task: WKURLSchemeTask) {}
 }
+
+/// `-REDFitFigureReport`: opens the figure in motion and prints how many pictures per second it reaches, for a check over the cable.
+@MainActor enum RFFigureReport {
+    static func runIfAsked() async {
+        guard ProcessInfo.processInfo.arguments.contains("-REDFitFigureReport") else { return }
+        try? await Task.sleep(for: .seconds(6))
+        guard let root = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow?.rootViewController }).first else { return print("RFFIGURE no window") }
+        let shown = UIHostingController(rootView: NavigationStack { RFMuscleFigureView(clip: "bizepscurl") })
+        shown.modalPresentationStyle = .fullScreen
+        root.present(shown, animated: false)
+        try? await Task.sleep(for: .seconds(9))
+        func web(_ v: UIView) -> WKWebView? { v as? WKWebView ?? v.subviews.lazy.compactMap(web).first }
+        let js = "return await new Promise(r => { let n = 0, worst = 0, t = performance.now(), last = t; const f = now => { worst = Math.max(worst, now - last); last = now; if (now - t > 6000) { const c = document.querySelector('canvas'); r(Math.round(n * 1000 / (now - t)) + ' fps, longest ' + Math.round(worst) + ' ms, ' + c.width + 'x' + c.height) } else { n++; requestAnimationFrame(f) } }; requestAnimationFrame(f) })"
+        let result = try? await web(shown.view)?.callAsyncJavaScript(js, arguments: [:], in: nil, contentWorld: .page)
+        print("RFFIGURE \(result as? String ?? "no answer")"); fflush(stdout)
+        shown.dismiss(animated: false)
+    }
+}

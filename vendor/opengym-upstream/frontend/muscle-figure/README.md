@@ -8,7 +8,7 @@ geöffnet von `REDFitMuscleFigure.swift`). Hier liegen nur unsere Änderungen:
 
 | Datei | Inhalt |
 |---|---|
-| `redfit.patch` | Farben, deutsche Namen, Drehen um X/Y/Z, Hanteln in den Händen, Start mit einer Bewegung |
+| `redfit.patch` | Farben, Muskelfasern, Licht und Schatten (`flesh.ts`), Schutz vor Ruckeln, deutsche Namen, Drehen um X/Y/Z, Hanteln in den Händen, Start mit einer Bewegung |
 | `moves.py` | 12 eigene Bewegungen als Gelenkwinkel |
 | `redfit/`, `redfit-female/` | die fertig berechneten Einzelbilder dieser Bewegungen (sonst rechnet das iPhone beim ersten Abspielen) |
 | `bake.py` | nimmt neu berechnete Einzelbilder vom Betrachter entgegen (`hmr.frames(<Bewegung>)`) |

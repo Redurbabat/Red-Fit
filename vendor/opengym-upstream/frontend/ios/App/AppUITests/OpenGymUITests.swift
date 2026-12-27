@@ -479,7 +479,9 @@ final class REDFitSwiftUIUITests: XCTestCase {
         app.launchArguments += ["-REDFitHealthDemo"]
         start()
         app.tabBars.buttons["Ernährung"].tap()
-        XCTAssertTrue(app.buttons["redfit-add-Frühstück"].waitForExistence(timeout: 10)); sleep(1); shot("redfit-food-1-page")
+        let add = app.buttons["redfit-add-Frühstück"]
+        _ = add.waitForExistence(timeout: 5); shot("redfit-food-1-page")
+        scroll(to: add); XCTAssertTrue(add.exists)
         let open = app.descendants(matching: .any)["redfit-meal-import"].firstMatch
         scroll(to: open); shot("redfit-food-2-meals"); open.tap()
         let search = app.buttons["redfit-meal-search"]

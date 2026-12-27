@@ -8,7 +8,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         RFAppModel.mark("didFinishLaunching")
-        Task { @MainActor in await RFHealthModel.shared.reportIfAsked() }
+        Task { @MainActor in await RFHealthModel.shared.reportIfAsked(); await RFFigureReport.runIfAsked() }
         // The background check before a nudge (NudgeCheckPlugin): iOS hands the task only to a
         // handler registered before launching ends.
         NudgeCheckPlugin.registerTask()

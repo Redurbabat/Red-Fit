@@ -796,7 +796,8 @@ struct RFNutritionHero: View {
         .frame(maxWidth: .infinity, minHeight: 200, alignment: .leading)
         .padding(.leading, 4).padding(.trailing, 194)
         .background(alignment: .trailing) {
-            RFPlateImage(plate: plate, size: 186).shadow(color: .black.opacity(0.4), radius: 18, y: 8)
+            // The list row cuts off whatever leaves it: the shadow has to end inside.
+            RFPlateImage(plate: plate, size: 172).shadow(color: .black.opacity(0.3), radius: 5, y: 3).padding(.trailing, 12)
                 .id(plate.type).transition(.opacity)
         }
         .animation(RFMotion.spring, value: plate.type)
