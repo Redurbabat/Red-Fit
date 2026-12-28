@@ -442,7 +442,7 @@ private struct RFPlatedDetail: View {
                         .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .capsule).accessibilityHint("Menge eintippen")
                     HStack(spacing: 8) {
                         stepper("minus", "Weniger") { set(grams - step) }
-                        Slider(value: .init(get: { grams }, set: { set(($0 / 5).rounded() * 5) }), in: 0...max(item.food.grams * 3, item.grams, 100))
+                        Slider(value: .init(get: { grams }, set: { set(($0 / 5).rounded() * 5) }), in: 0...min(5000, max(item.food.grams * 3, item.grams, 100)))
                             .accessibilityLabel("Menge").accessibilityValue(RFFoodPhoto.amount(food.name, grams)).accessibilityIdentifier("redfit-item-amount")
                         stepper("plus", "Mehr") { set(grams + step) }
                     }

@@ -517,14 +517,15 @@ final class REDFitSwiftUIUITests: XCTestCase {
         XCTAssertFalse(log.exists)
         for n in 0..<3 { tiles.element(boundBy: n).tap() }
         XCTAssertTrue(kcal.waitForExistence(timeout: 5)); let before = kcal.label
-        tiles.element(boundBy: 0).tap(); sleep(1)
+        // Not the first one: its amount below is remembered and reaches the limit of 5 kg after many runs.
+        tiles.element(boundBy: 1).tap(); sleep(1)
         XCTAssertNotEqual(kcal.label, before, "a second piece did not count"); shot("redfit-stage-2-plate")
         // The amount changes on the food itself, with all its values.
         app.buttons["redfit-stage-items"].tap(); let item = app.buttons.matching(identifier: "redfit-stage-item").firstMatch
         XCTAssertTrue(item.waitForExistence(timeout: 5)); shot("redfit-stage-3-items"); item.tap()
         let detail = app.staticTexts["redfit-item-kcal"]
         XCTAssertTrue(detail.waitForExistence(timeout: 5)); sleep(1); let small = detail.label
-        app.sliders["redfit-item-amount"].adjust(toNormalizedSliderPosition: 0.9)
+        app.sliders["redfit-item-amount"].adjust(toNormalizedSliderPosition: 0.45)
         XCTAssertNotEqual(detail.label, small, "the amount did not change the calories"); shot("redfit-stage-4-detail")
         app.buttons["redfit-item-done"].tap(); XCTAssertTrue(detail.waitForNonExistence(timeout: 5)); app.buttons["redfit-stage-meal"].tap()
         // The search finds basic foods first and works without a network.
@@ -576,9 +577,10 @@ final class REDFitSwiftUIUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Körper"].waitForExistence(timeout: 10))
     }
     private func scroll(to element: XCUIElement) {
-        for _ in 0..<16 where !(element.exists && element.isHittable && element.frame.maxY < app.frame.height - 110) {
+        for n in 0..<24 where !(element.exists && element.isHittable && element.frame.maxY < app.frame.height - 110) {
             // Far away: go fast. Close by: small steps, so it is not passed.
-            if !element.exists { app.swipeUp(velocity: .fast); continue }
+            // Lists drop rows that are off screen: after a while look on the way back up.
+            if !element.exists { if n < 10 { app.swipeUp() } else { app.swipeDown(velocity: .slow) }; continue }
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)))
         }
     }
@@ -609,7 +611,7 @@ final class REDFitSwiftUIUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Woche vor"].waitForExistence(timeout: 10))
         let goals = app.buttons["Ernährungsziele"].firstMatch
         scroll(to: goals); goals.tap(); XCTAssertTrue(app.buttons["Ziele speichern"].waitForExistence(timeout: 10)); sleep(1); shot("redfit-scene-goals")
-        app.navigationBars.buttons.firstMatch.tap()
+        app.navigationBars.buttons.firstMatch.tap(); sleep(1); shot("redfit-scene-foods")
         let plan = app.buttons["Wochen-Essensplan"].firstMatch
         XCTAssertTrue(plan.waitForExistence(timeout: 10)); scroll(to: plan); plan.tap()
         XCTAssertTrue(app.staticTexts["Noch nichts geplant"].waitForExistence(timeout: 10)); sleep(1); shot("redfit-scene-mealplan")

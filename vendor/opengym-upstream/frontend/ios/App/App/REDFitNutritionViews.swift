@@ -124,14 +124,15 @@ struct RFNutritionView: View {
                     let entries = meals.filter { $0.string("mealType") == type }
                     mealHeader(type, entries)
                     ForEach(entries) { meal in
-                        HStack {
+                        HStack(spacing: 12) {
+                            if RFLook.current != .classic { RFFoodPicture(name: meal.string("foodName"), version: 0).frame(width: 46, height: 42) }
                             VStack(alignment: .leading, spacing: 5) {
                                 Text(meal.string("foodName"))
                                 Text(meal.bool("portion") ? "1 Portion" : meal.number("grams").formatted(.number.precision(.fractionLength(0...1))) + " g").font(.caption).foregroundStyle(.secondary)
                             }
                             Spacer(); Text("\(Int(meal.number("kcal").rounded())) kcal").font(.subheadline).monospacedDigit()
                         }
-                        .padding(.leading, 44)
+                        .padding(.leading, RFLook.current == .classic ? 44 : 0)
                         .swipeActions { Button("Entfernen", role: .destructive) { model.perform("removeMeal", ["id": meal.id]) } }
                     }
                 }
@@ -150,7 +151,12 @@ struct RFNutritionView: View {
             Section("Deine Lebensmittel & Rezepte") {
                 ForEach(model.data.record("nutrition").records("foods")) { food in
                     HStack {
-                        Label(food.string("name"), systemImage: food.raw["recipe"] is [String: Any] ? "book.closed" : "carrot")
+                        if RFLook.current == .classic { Label(food.string("name"), systemImage: food.raw["recipe"] is [String: Any] ? "book.closed" : "carrot") }
+                        else {
+                            RFFoodPicture(name: food.string("name"), version: 0).frame(width: 46, height: 42)
+                            Text(food.string("name"))
+                            if food.raw["recipe"] is [String: Any] { Image(systemName: "book.closed").font(.footnote).foregroundStyle(.secondary).accessibilityLabel("Rezept") }
+                        }
                         Spacer(); Text("\(Int(food.number("kcal100").rounded())) / 100 g").font(.caption).foregroundStyle(.secondary)
                     }
                 }
