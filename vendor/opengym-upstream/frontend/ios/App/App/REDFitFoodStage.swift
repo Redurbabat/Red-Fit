@@ -19,6 +19,9 @@ struct RFFoodStage: View {
     @State private var searched = ""
     @FocusState private var searching: Bool
     @State private var sheet: Page?
+    /// What a closed page brought back. A note shown while the page still slides away would be lost.
+    @State private var scan: (code: String, photo: UIImage?)?
+    @State private var shot: (image: UIImage, name: String)?
     @State private var note: String?
     @State private var unknown: String?
     @State private var photos = 0
@@ -74,12 +77,12 @@ struct RFFoodStage: View {
             let found = await RFFoodLibrary.shared.search(query); if Task.isCancelled { return }
             var seen = Set<String>(); results = (mine + found).filter { seen.insert($0.id).inserted }; searched = query
         }
-        .sheet(item: $sheet) { page in
+        .sheet(item: $sheet, onDismiss: returned) { page in
             switch page {
-            case .scan: RFFoodScanner { code, photo in sheet = nil; Task { await scanned(code, photo) } }
+            case .scan: RFFoodScanner { code, photo in scan = (code, photo); sheet = nil }
             case .form: RFMealEditor(model: model, date: date, planned: false, meal: meal)
             case .create(let code): RFFoodEditor(model: model, code: code) { choose($0) }
-            case .camera(let name): RFCamera { image in sheet = nil; if let image { Task { if await RFFoodPhoto.keep(image, for: name) { photos += 1 } else { note = "Auf dem Foto war kein Essen klar zu erkennen. Versuche es mit ruhigem Hintergrund." } } } }.ignoresSafeArea()
+            case .camera(let name): RFCamera { image in if let image { shot = (image, name) }; sheet = nil }.ignoresSafeArea()
             }
         }
         .alert("Hinweis", isPresented: .init(get: { note != nil }, set: { if !$0 { note = nil } })) { Button("OK") {} } message: { Text(note ?? "") }
@@ -262,15 +265,20 @@ struct RFFoodStage: View {
         foods.removeAll { $0.id == f.id }; foods.insert(f, at: 0); current = nil
         Task { try? await Task.sleep(for: .milliseconds(60)); current = f.id }
     }
+    private func returned() {
+        if let scan { self.scan = nil; Task { await scanned(scan.code, scan.photo) } }
+        if let shot { self.shot = nil; Task {
+            if await RFFoodPhoto.keep(shot.image, for: shot.name) { photos += 1 } else { note = "Auf dem Foto war kein Essen klar zu erkennen. Versuche es mit ruhigem Hintergrund." }
+        } }
+    }
     private func scanned(_ text: String, _ photo: UIImage?) async {
         guard let code = FoodCore.productNumber(text) else {
-            // The sheet has to be gone before a note can show.
-            try? await Task.sleep(for: .milliseconds(500)); note = "Das ist kein gültiger Lebensmittel-Code. Prüfe die Nummer oder nimm den Strichcode auf der Packung."; return
+            note = "Das ist kein gültiger Lebensmittel-Code. Prüfe die Nummer oder nimm den Strichcode auf der Packung."; return
         }
         let found: RFStageFood?
         if let mine = own.first(where: { FoodCore.productNumber($0.string("barcode")) == code }) { found = .own(mine) } else { found = await RFFoodLibrary.shared.product(code) }
         guard let found else {
-            try? await Task.sleep(for: .milliseconds(500)); unknown = String(code); return
+            unknown = String(code); return
         }
         choose(found)
         if let photo, RFFoodPhoto.image(found.name) == nil, await RFFoodPhoto.keep(photo, for: found.name) { photos += 1 }

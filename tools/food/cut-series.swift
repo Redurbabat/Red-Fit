@@ -1,5 +1,5 @@
-// cut-series.swift <list.txt> <out-dir>: cuts each dish out of the 2 by 2 pictures (Vision, on this Mac).
-// A line of the list: picture path | top left, top right, bottom left, bottom right | pixels cut off each side ( - skips a dish)
+// cut-series.swift <list.txt> <out-dir>: cuts each dish out of the 2 by 2 (4 names), 3 by 3 (9) or single (1) pictures (Vision, on this Mac).
+// A line of the list: picture path | the dishes row by row | pixels cut off each side ( - skips a dish)
 import AppKit
 import CoreImage.CIFilterBuiltins
 import Vision
@@ -7,9 +7,9 @@ let args = CommandLine.arguments, context = CIContext()
 for line in try String(contentsOfFile: args[1], encoding: .utf8).split(separator: "\n") {
     let parts = line.split(separator: "|").map { $0.trimmingCharacters(in: .whitespaces) }, names = parts[1].split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
     guard let source = NSImage(contentsOfFile: parts[0])?.cgImage(forProposedRect: nil, context: nil, hints: nil) else { print("unreadable", parts[0]); continue }
-    let half = source.width / 2, inset = parts.count > 2 ? Int(parts[2]) ?? 4 : 4
+    let side = names.count == 1 ? 1 : names.count == 9 ? 3 : 2, half = source.width / side, inset = parts.count > 2 ? Int(parts[2]) ?? 4 : 4
     for (n, name) in names.enumerated() where name != "-" {
-        let tile = source.cropping(to: CGRect(x: n % 2 * half + inset, y: n / 2 * half + inset, width: half - 2 * inset, height: half - 2 * inset))!
+        let tile = source.cropping(to: CGRect(x: n % side * half + inset, y: n / side * half + inset, width: half - 2 * inset, height: half - 2 * inset))!
         let handler = VNImageRequestHandler(cgImage: tile), request = VNGenerateForegroundInstanceMaskRequest()
         try handler.perform([request])
         guard let mask = request.results?.first, !mask.allInstances.isEmpty else { print("no subject", name); continue }

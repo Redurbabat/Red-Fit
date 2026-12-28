@@ -532,10 +532,12 @@ final class REDFitSwiftUIUITests: XCTestCase {
         XCTAssertTrue(hint.waitForExistence(timeout: 8)); hint.buttons["OK"].tap(); sleep(1)
         scan("9999999999994"); let own = app.alerts.buttons["Selbst eintragen"]
         XCTAssertTrue(own.waitForExistence(timeout: 8)); shot("redfit-stage-7-unknown"); own.tap()
-        XCTAssertTrue(app.textFields["redfit-food-name"].waitForExistence(timeout: 5)); app.buttons["Abbrechen"].firstMatch.tap(); sleep(1)
-        log.tap()
+        XCTAssertTrue(app.textFields["redfit-food-name"].waitForExistence(timeout: 5)); app.buttons["Abbrechen"].firstMatch.tap()
+        XCTAssertTrue(app.textFields["redfit-food-name"].waitForNonExistence(timeout: 8)); XCTAssertTrue(plate.waitForExistence(timeout: 5)); sleep(1)
+        XCTAssertTrue(log.isHittable); log.tap()
         XCTAssertTrue(plate.waitForNonExistence(timeout: 10), "logging did not close the stage"); sleep(1); shot("redfit-stage-8-logged")
         XCTAssertFalse(app.alerts.firstMatch.exists)
+        XCTAssertTrue(app.buttons["redfit-add-Snack"].isHittable, "the food page is not back")
     }
     private func scan(_ number: String) {
         app.buttons["redfit-stage-scan"].tap()
