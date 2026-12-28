@@ -493,14 +493,14 @@ final class REDFitSwiftUIUITests: XCTestCase {
         app.navigationBars.buttons.firstMatch.tap()
         let history = app.descendants(matching: .any)["redfit-nutrition-history"].firstMatch
         XCTAssertTrue(history.waitForExistence(timeout: 5)); history.tap(); sleep(6); shot("redfit-food-4-history")
-        for (key, look) in [("kcal", "line"), ("protein", "calendar")] {
-            let button = app.buttons["redfit-history-\(key)-\(look)"]
+        for (key, look) in [("kcal", "Linie"), ("protein", "Kalender")] {
+            let button = app.segmentedControls["redfit-history-\(key)-look"].buttons[look]
             scroll(to: button); button.tap()
             XCTAssertTrue(button.isSelected)
         }
         sleep(2); shot("redfit-food-5-looks")
         app.buttons["30 Tage"].firstMatch.tap(); sleep(2)
-        let line = app.buttons["redfit-history-kcal-line"]
+        let line = app.segmentedControls["redfit-history-kcal-look"]
         app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: app.frame.width * 0.8, dy: line.frame.maxY + 130)).tap()
         sleep(1); shot("redfit-food-6-month")
         let earlier = app.buttons["redfit-history-earlier"], range = app.staticTexts["redfit-history-range"].label

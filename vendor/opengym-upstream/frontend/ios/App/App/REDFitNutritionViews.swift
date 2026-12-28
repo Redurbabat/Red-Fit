@@ -247,8 +247,9 @@ struct RFNutritionHistory: View {
     @AppStorage("redfit.nutrition.history.span") private var span = 365
     /// How many stretches back from today.
     @State private var page = 0
-    private static let kinds: [(title: String, key: String, unit: String)] = [
-        ("Kalorien", "kcal", "kcal"), ("Protein", "protein", "g"), ("Kohlenhydrate", "carbs", "g"), ("Fett", "fat", "g")]
+    // The colours of the rings on the nutrition page: the same data keeps its colour.
+    private static let kinds: [(title: String, key: String, unit: String, color: Color)] = [
+        ("Kalorien", "kcal", "kcal", RFTheme.accent), ("Protein", "protein", "g", .blue), ("Kohlenhydrate", "carbs", "g", .orange), ("Fett", "fat", "g", .purple)]
     private static let spans: [(days: Int, short: String, long: String)] = [
         (14, "2 W", "2 Wochen"), (30, "30 T", "30 Tage"), (90, "90 T", "90 Tage"), (365, "1 J", "1 Jahr"), (0, "Alles", "Alles")]
 
@@ -278,7 +279,7 @@ struct RFNutritionHistory: View {
                     move(-1, "chevron.right", "Später").disabled(span == 0 || page == 0)
                 }
                 ForEach(Self.kinds, id: \.key) { kind in
-                    RFNutrientCard(title: kind.title, key: kind.key, unit: kind.unit, all: all[kind.key] ?? [:], goal: model.data.record("goal").number(kind.key), first: first, last: last, span: span)
+                    RFNutrientCard(title: kind.title, key: kind.key, unit: kind.unit, color: kind.color, all: all[kind.key] ?? [:], goal: model.data.record("goal").number(kind.key), first: first, last: last, span: span)
                 }
             }
             .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 32)
@@ -293,6 +294,19 @@ struct RFNutritionHistory: View {
     }
 }
 
+/// The number of a card, its unit small beside it.
+struct RFFigure: View {
+    let value: String
+    var unit = ""
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            Text(value).font(.system(.largeTitle, design: .rounded).weight(.bold)).monospacedDigit().contentTransition(.numericText())
+            Text(unit).font(.system(.body, design: .rounded).weight(.semibold)).foregroundStyle(.secondary)
+        }
+        .lineLimit(1).minimumScaleFactor(0.6)
+    }
+}
+
 /// One nutrient over time. Bars, line or calendar: every card keeps the kind chosen for it.
 private struct RFNutrientCard: View {
     enum Look: String, CaseIterable {
@@ -300,7 +314,7 @@ private struct RFNutrientCard: View {
         var icon: String { switch self { case .bars: "chart.bar.fill"; case .line: "chart.xyaxis.line"; case .calendar: "square.grid.3x3.fill" } }
         var name: String { switch self { case .bars: "Balken"; case .line: "Linie"; case .calendar: "Kalender" } }
     }
-    let title: String, key: String, unit: String
+    let title: String, key: String, unit: String, color: Color
     let all: [Date: Double]
     let goal: Double
     let first: Date, last: Date
@@ -311,8 +325,8 @@ private struct RFNutrientCard: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(title: String, key: String, unit: String, all: [Date: Double], goal: Double, first: Date, last: Date, span: Int) {
-        self.title = title; self.key = key; self.unit = unit; self.all = all; self.goal = goal
+    init(title: String, key: String, unit: String, color: Color, all: [Date: Double], goal: Double, first: Date, last: Date, span: Int) {
+        self.title = title; self.key = key; self.unit = unit; self.color = color; self.all = all; self.goal = goal
         self.first = first; self.last = last; self.span = span
         _look = AppStorage(wrappedValue: .bars, "redfit.nutrition.history.look.\(key)")
     }
@@ -326,7 +340,7 @@ private struct RFNutrientCard: View {
 
     var body: some View {
         let days = days, points = HealthDayCore.averages(all, from: first, to: last, unit: step, calendar: cal)
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 16) {
             let top = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout(alignment: .top))
             top {
                 headline(days, points).frame(maxWidth: .infinity, alignment: .leading)
@@ -359,38 +373,32 @@ private struct RFNutrientCard: View {
         return step == .month ? "Schnitt " + date.formatted(.dateTime.month(.wide).year()) : "Schnitt Woche ab " + date.formatted(.dateTime.day().month(.abbreviated))
     }
 
+    /// One number, one line beneath it: the chart is the point, not the text above it.
     private func headline(_ days: [Date: Double], _ points: [(date: Date, value: Double)]) -> some View {
         let now = mean(days), touched = shown(points)
         let before = span == 0 ? nil : mean(all.filter { $0.key < first && $0.key >= cal.date(byAdding: .day, value: -length, to: first) ?? first })
-        return VStack(alignment: .leading, spacing: 3) {
-            Text(title).font(.headline).accessibilityAddTraits(.isHeader)
+        return VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(color).accessibilityAddTraits(.isHeader)
             if let value = touched?.value ?? now {
-                Text(amount(value)).font(.title2.weight(.semibold)).monospacedDigit().contentTransition(.numericText())
-                Text(touched.map { label($0.date) } ?? "Schnitt aus \(days.count) \(days.count == 1 ? "Tag" : "Tagen")").font(.footnote).foregroundStyle(.secondary)
-                if goal > 0 { Text("\(Int((value / goal * 100).rounded())) % vom Ziel").font(.footnote).foregroundStyle(.secondary) }
-                if touched == nil, let before {
-                    let change = value - before
-                    Label("\(amount(abs(change))) \(change < 0 ? "weniger" : "mehr") als davor", systemImage: change < 0 ? "arrow.down.right" : "arrow.up.right").font(.footnote).foregroundStyle(.secondary)
-                }
+                RFFigure(value: RFHealthText.whole(value), unit: unit)
+                Text(touched.map { label($0.date) } ?? "Schnitt am Tag\(change(value, before))").font(.footnote).foregroundStyle(.secondary).contentTransition(.opacity)
             }
         }
         .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .combine)
+    }
+    /// Against the stretch before, in percent; a wobble under 3 % is not worth a word.
+    private func change(_ now: Double, _ before: Double?) -> String {
+        guard let before, before > 0 else { return "" }
+        let percent = Int(((now / before - 1) * 100).rounded())
+        return abs(percent) < 3 ? " · wie davor" : " · \(abs(percent)) % \(percent < 0 ? "weniger" : "mehr")"
     }
 
     private var switcher: some View {
-        HStack(spacing: 0) {
-            ForEach(Look.allCases, id: \.self) { kind in
-                let on = look == kind
-                Button { look = kind } label: {
-                    Image(systemName: kind.icon).font(.system(size: 16, weight: .semibold)).frame(width: 44, height: 44)
-                        .foregroundStyle(on ? RFTheme.accent : Color.secondary)
-                        .background(on ? RFTheme.accent.opacity(0.16) : .clear, in: .rect(cornerRadius: 11)).contentShape(.rect)
-                }
-                .accessibilityLabel("\(title) als \(kind.name)").accessibilityAddTraits(on ? .isSelected : [])
-                .accessibilityIdentifier("redfit-history-\(key)-\(kind.rawValue)")
-            }
+        Picker("\(title) anzeigen als", selection: $look) {
+            ForEach(Look.allCases, id: \.self) { Image(systemName: $0.icon).accessibilityLabel($0.name).tag($0) }
         }
-        .buttonStyle(.plain).background(Color.primary.opacity(0.05), in: .rect(cornerRadius: 11))
+        .pickerStyle(.segmented).frame(width: 138).accessibilityIdentifier("redfit-history-\(key)-look")
     }
 
     private func chart(_ points: [(date: Date, value: Double)]) -> some View {
@@ -401,26 +409,23 @@ private struct RFNutrientCard: View {
                 if look == .bars {
                     ForEach(points, id: \.date) { p in
                         BarMark(x: .value("Tag", p.date, unit: step), y: .value(title, p.value), width: .ratio(0.62)).cornerRadius(4)
-                            .foregroundStyle(RFTheme.accent.opacity(touched == nil || touched?.date == p.date ? 1 : 0.35))
+                            .foregroundStyle(color.opacity(touched == nil || touched?.date == p.date ? 1 : 0.35))
                     }
                 } else {
                     ForEach(calm, id: \.date) { p in
                         AreaMark(x: .value("Tag", p.date, unit: step), y: .value(title, p.value)).interpolationMethod(.monotone)
-                            .foregroundStyle(LinearGradient(colors: [RFTheme.accent.opacity(0.28), RFTheme.accent.opacity(0)], startPoint: .top, endPoint: .bottom))
+                            .foregroundStyle(LinearGradient(colors: [color.opacity(0.28), color.opacity(0)], startPoint: .top, endPoint: .bottom))
                         LineMark(x: .value("Tag", p.date, unit: step), y: .value(title, p.value)).interpolationMethod(.monotone)
-                            .foregroundStyle(RFTheme.accent).lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+                            .foregroundStyle(color).lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
                     }
                     ForEach(points, id: \.date) { p in
                         PointMark(x: .value("Tag", p.date, unit: step), y: .value(title, p.value))
-                            .symbolSize(touched?.date == p.date ? 90 : 18).foregroundStyle(touched?.date == p.date ? RFTheme.accent : Color.secondary)
+                            .symbolSize(touched?.date == p.date ? 90 : 18).foregroundStyle(touched?.date == p.date ? color : color.opacity(0.45))
                     }
                 }
                 if goal > 0 {
                     RuleMark(y: .value("Ziel", goal)).foregroundStyle(.secondary).lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
-                        .annotation(position: .overlay, alignment: .leading) {
-                            // On a ground of its own: the line may run right through the word.
-                            Text("Ziel").font(.caption2.weight(.medium)).foregroundStyle(.secondary).padding(.horizontal, 5).padding(.vertical, 1).background(RFTheme.card, in: .capsule)
-                        }
+                        .annotation(position: .top, alignment: .trailing, spacing: 2) { Text("Ziel \(RFHealthText.whole(goal))").font(.caption2.weight(.medium)).foregroundStyle(.secondary) }
                 }
             }
             .chartXScale(domain: start...end)
@@ -428,6 +433,9 @@ private struct RFNutrientCard: View {
                 AxisMarks(values: .automatic(desiredCount: 4)) { _ in
                     AxisValueLabel(format: length > 400 ? .dateTime.month(.abbreviated).year(.twoDigits) : step == .month ? .dateTime.month(.abbreviated) : .dateTime.day().month(.abbreviated))
                 }
+            }
+            .chartYAxis {
+                AxisMarks(values: .automatic(desiredCount: 3)) { AxisGridLine().foregroundStyle(Color.primary.opacity(0.08)); AxisValueLabel() }
             }
             // A tap stays until the next one, so the number can be read with the finger away.
             .chartGesture { proxy in
@@ -440,7 +448,7 @@ private struct RFNutrientCard: View {
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .frame(height: 170).modifier(RFChartReveal(bars: look == .bars))
             .accessibilityLabel("\(title) im Verlauf, \(look.name)")
-            if look == .line, step == .day { Text("Linie: Schnitt der letzten 7 erfassten Tage. Punkte: einzelne Tage.").font(.caption).foregroundStyle(.secondary) }
+            if look == .line, step == .day { Text("Linie: Schnitt über 7 Einträge").font(.caption).foregroundStyle(.secondary) }
         }
     }
 
@@ -477,7 +485,7 @@ private struct RFNutrientCard: View {
                 }
                 .scrollIndicators(.hidden).defaultScrollAnchor(.trailing)
             }
-            Text("Je kräftiger das Grün, desto näher am Ziel. Tippe auf einen Tag für den Wert.").font(.caption).foregroundStyle(.secondary)
+            Text("Kräftige Farbe heisst nahe am Ziel").font(.caption).foregroundStyle(.secondary)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(title) im Kalender, \(days.count) Tage erfasst" + (goal > 0 ? ", \(days.values.filter { $0 >= goal }.count) davon am Ziel" : ""))
@@ -485,9 +493,9 @@ private struct RFNutrientCard: View {
     private func square(_ date: Date, _ days: [Date: Double], _ top: Double, big: Bool) -> some View {
         let value = days[date], strength = value.map { 0.18 + 0.82 * min(1, $0 / top) } ?? 0, inside = date >= first && date <= last
         return RoundedRectangle(cornerRadius: big ? 9 : 4)
-            .fill(value == nil ? Color.primary.opacity(inside ? 0.06 : 0) : RFTheme.accent.opacity(strength))
+            .fill(value == nil ? Color.primary.opacity(inside ? 0.06 : 0) : color.opacity(strength))
             .frame(width: big ? nil : 17, height: big ? 44 : 17).frame(maxWidth: big ? .infinity : 17)
-            .overlay { if big, inside { Text(date.formatted(.dateTime.day())).font(.system(size: 13, weight: .medium)).foregroundStyle(strength > (scheme == .dark ? 0.5 : 0.85) ? AnyShapeStyle(RFTheme.onAccent) : AnyShapeStyle(.primary)) } }
+            .overlay { if big, inside { Text(date.formatted(.dateTime.day())).font(.system(size: 13, weight: .medium)).foregroundStyle(strength > (scheme == .dark ? (key == "kcal" ? 0.5 : 0.7) : 0.85) ? AnyShapeStyle(key == "kcal" ? RFTheme.onAccent : (key == "carbs" ? .black : .white)) : AnyShapeStyle(.primary)) } }
             .overlay { if picked == date, value != nil { RoundedRectangle(cornerRadius: big ? 9 : 4).strokeBorder(Color.primary, lineWidth: 2) } }
             .contentShape(.rect).onTapGesture { picked = picked == date || value == nil ? nil : date }
     }
