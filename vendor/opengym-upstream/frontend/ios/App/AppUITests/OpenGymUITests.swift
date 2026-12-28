@@ -582,18 +582,22 @@ final class REDFitSwiftUIUITests: XCTestCase {
     }
     /// The pages that are empty at the start show the drawn gorilla instead of a bare symbol.
     func testEmptyPagesShowTheGorilla() {
+        app.launchArguments.append("-REDFitEmptyPages")
         start()
         app.tabBars.buttons["Ernährung"].tap()
         let list = app.buttons["Einkaufsliste"].firstMatch
         XCTAssertTrue(app.buttons["Woche vor"].waitForExistence(timeout: 10)); scroll(to: list); list.tap()
         XCTAssertTrue(app.staticTexts["Deine Einkaufsliste ist leer"].waitForExistence(timeout: 10)); sleep(1); shot("redfit-gorilla-shopping")
-        app.tabBars.buttons["Training"].tap()
+        // The bar folds up while scrolling; back at the top it is whole again.
+        app.navigationBars.buttons.firstMatch.tap()
+        let training = app.tabBars.buttons["Training"]
+        for _ in 0..<6 where !(training.exists && training.isHittable) { app.swipeDown() }
+        training.tap()
         let history = app.buttons["Trainingsverlauf"].firstMatch
         XCTAssertTrue(app.navigationBars["Training"].waitForExistence(timeout: 10)); scroll(to: history); sleep(1)
         let plan = app.staticTexts["Dein erster Plan"]
-        if plan.exists { scroll(to: plan); shot("redfit-gorilla-plan"); scroll(up: history) }
-        history.tap(); XCTAssertTrue(app.navigationBars["Trainingsverlauf"].waitForExistence(timeout: 10) || app.navigationBars.count > 0); sleep(1)
-        if app.staticTexts["Noch kein Training"].exists { shot("redfit-gorilla-history") }
+        XCTAssertTrue(plan.exists) // No picture: licensed exercise pictures can be next to it.
+        history.tap(); XCTAssertTrue(app.staticTexts["Noch kein Training"].waitForExistence(timeout: 10)); sleep(1); shot("redfit-gorilla-history")
     }
     func testNativePlanExerciseAndWorkout() {
         start()

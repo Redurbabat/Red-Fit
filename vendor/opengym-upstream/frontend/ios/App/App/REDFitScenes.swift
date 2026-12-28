@@ -41,6 +41,12 @@ struct RFGorillaPicture: View {
     }
 }
 struct RFEmptyScene: View {
+    /// UI tests look at the empty pages without touching the data; never on in a release build.
+    #if DEBUG
+    static let forced = ProcessInfo.processInfo.arguments.contains("-REDFitEmptyPages")
+    #else
+    static let forced = false
+    #endif
     let title: String, symbol: String, text: String
     let pose: RFGorillaPicture.Pose
     var body: some View {

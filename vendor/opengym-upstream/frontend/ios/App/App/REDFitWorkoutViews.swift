@@ -259,7 +259,7 @@ struct RFFinishCelebration: View {
                     Text(workout.string("name", "Training")).font(.title3).foregroundStyle(.secondary)
                     HStack(spacing: 12) {
                         number(shown ? Int(workout.number("volume")) : 0, unit, "Volumen")
-                        number(shown ? sets : 0, "", "Sätze")
+                        number(shown ? sets : 0, "", sets == 1 ? "Satz" : "Sätze")
                         number(shown ? minutes : 0, "min", "Dauer")
                     }
                     if streak > 0 {

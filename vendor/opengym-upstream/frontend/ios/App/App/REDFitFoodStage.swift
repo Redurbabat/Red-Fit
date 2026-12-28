@@ -552,7 +552,7 @@ struct RFPlateView: View {
                     .offset(x: count == 1 ? 0 : -cos(turn) * side * 0.27, y: count == 1 ? 0 : -sin(turn) * side * 0.2)
                     .transition(reduceMotion ? .opacity : .scale(scale: 0.3).combined(with: .opacity))
             }
-            if !known && tap != nil { Text(item.food.short).font(.footnote.weight(.semibold)).foregroundStyle(.white).lineLimit(1).frame(width: side * 1.1).offset(y: side * 0.36).shadow(radius: 3) }
+            if !known && tap != nil { Text(item.food.short).font(.footnote.weight(.semibold)).foregroundStyle(.white).lineLimit(1).padding(.horizontal, 8).padding(.vertical, 3).background(.black.opacity(0.72), in: .capsule).frame(maxWidth: side * 1.1).offset(y: side * 0.38) }
         }.frame(width: side, height: side).contentShape(.rect)
         let falling: AnyTransition = reduceMotion ? .opacity : .asymmetric(insertion: .offset(y: -width * 0.55).combined(with: .scale(scale: 1.35)).combined(with: .opacity), removal: .scale(scale: 0.4).combined(with: .opacity))
         if let tap {
