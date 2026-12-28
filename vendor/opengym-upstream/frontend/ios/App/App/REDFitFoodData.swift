@@ -67,10 +67,14 @@ actor RFFoodLibrary {
         let found = rows("FROM words JOIN food f ON f.id=words.rowid WHERE words MATCH ?1 ORDER BY f.rank DESC LIMIT 300") { sqlite3_bind_text($0, 1, Self.match(words), -1, Self.transient) }
         func score(_ row: (food: RFStageFood, rank: Int64, extra: String)) -> Int {
             let name = FoodCore.words(RFFoodPhoto.fold(row.food.name)), extra = FoodCore.words(RFFoodPhoto.fold(row.extra))
-            return (words.allSatisfy { name.contains($0) || extra.contains($0) } ? 4 : 0) + (name.first == words[0] ? 2 : name.first?.hasPrefix(words[0]) == true ? 1 : 0) + (row.food.code == nil ? 2 : 0)
+let whole = words.allSatisfy { name.contains($0) || extra.contains($0) }
+            var points = whole ? 4 : 0
+            if let first = name.first { points += first == words[0] ? 2 : first.hasPrefix(words[0]) ? 1 : 0 }
+            return row.food.code == nil ? points + 2 : points
         }
         var seen = Set<String>()
-        return found.map { ($0, score($0)) }.sorted { $0.1 != $1.1 ? $0.1 > $1.1 : $0.0.rank > $1.0.rank }.map(\.0.food).filter { seen.insert($0.id).inserted }.prefix(50).map { $0 }
+let ranked = found.map { (row: $0, points: score($0)) }.sorted { a, b in a.points != b.points ? a.points > b.points : a.row.rank > b.row.rank }
+        return Array(ranked.map(\.row.food).filter { seen.insert($0.id).inserted }.prefix(50))
     }
     private static func match(_ words: [String]) -> String { words.map { "\"\($0)\"*" }.joined(separator: " ") }
 }
