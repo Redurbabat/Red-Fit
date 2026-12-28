@@ -354,6 +354,30 @@ struct RFMealImport: View {
     }
 }
 
+extension RFAppModel {
+    /// `-REDFitMealFile`: takes over Documents/redfit-meals.json (a list of meal entries put there over
+    /// the cable). A day that already has other meals is left alone, a known ID adds nothing, and the
+    /// file is deleted once every entry is stored. Prints day counts only, no values.
+    func takeMealFileIfAsked() async {
+        guard ProcessInfo.processInfo.arguments.contains("-REDFitMealFile") else { return }
+        defer { print("RFMEALS end"); fflush(stdout) }
+        let file = URL.documentsDirectory.appending(path: "redfit-meals.json")
+        guard let raw = try? Data(contentsOf: file), let list = try? JSONSerialization.jsonObject(with: raw) as? [[String: Any]] else { print("RFMEALS no readable file"); return }
+        func id(_ e: [String: Any]) -> String { e["id"] as? String ?? "" }
+        let stored = { self.data.record("nutrition").records("entries") }
+        let own = Set(list.map(id)), taken = Set(stored().filter { !own.contains($0.string("id")) }.map { $0.string("date") })
+        let fresh = list.filter { !taken.contains($0["date"] as? String ?? "") }
+        do {
+            let added = (try await request("addMeals", ["entries": fresh]))["added"] as? NSNumber
+            try? await Task.sleep(for: .seconds(2))
+            let now = Dictionary(stored().map { ($0.string("id"), $0) }, uniquingKeysWith: { a, _ in a })
+            let same = fresh.filter { e in ["kcal", "protein", "carbs", "fat"].allSatisfy { abs((now[id(e)]?.number($0) ?? -1) - ((e[$0] as? NSNumber)?.doubleValue ?? -2)) < 0.01 } }.count
+            print("RFMEALS file=\(list.count) added=\(added?.intValue ?? 0) same=\(same) skipped=\(taken.intersection(list.compactMap { $0["date"] as? String }).sorted())")
+            if same == fresh.count { try? FileManager.default.removeItem(at: file) }
+        } catch { print("RFMEALS failed: \(error.localizedDescription)") }
+    }
+}
+
 private struct RFFoodEditor: View {
     @ObservedObject var model: RFAppModel
     @Environment(\.dismiss) var dismiss

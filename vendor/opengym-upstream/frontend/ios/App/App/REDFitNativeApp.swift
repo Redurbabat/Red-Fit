@@ -70,6 +70,7 @@ struct RFRecord: Identifiable {
         if !live, data.bool("ready") {
             live = true
             Self.log.notice("RFStartup core ready after \(Int(Date().timeIntervalSince(Self.launchedAt) * 1000)) ms")
+            Task { await takeMealFileIfAsked() }
         }
         if live { saveCache(payload) }
         // Original confirmations retain their real actions, focus and undo semantics.
