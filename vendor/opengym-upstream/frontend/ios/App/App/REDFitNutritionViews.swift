@@ -243,23 +243,43 @@ private struct RFWeekStrip: View {
 /// Calories and macros over time, from what is logged in RED Fit. Days without an entry are left out.
 struct RFNutritionHistory: View {
     @ObservedObject var model: RFAppModel
-    @State private var spanDays = HealthDayCore.Span.year.rawValue
-    private var span: HealthDayCore.Span { HealthDayCore.Span(rawValue: spanDays) ?? .year }
-    private static let kinds: [(title: String, key: String, unit: String, color: Color)] = [
-        ("Kalorien", "kcal", "kcal", RFTheme.accent), ("Protein", "protein", "g", .blue), ("Kohlenhydrate", "carbs", "g", .orange), ("Fett", "fat", "g", .purple)]
+    /// Days looked at; 0 is everything there is.
+    @AppStorage("redfit.nutrition.history.span") private var span = 365
+    /// How many stretches back from today.
+    @State private var page = 0
+    private static let kinds: [(title: String, key: String, unit: String)] = [
+        ("Kalorien", "kcal", "kcal"), ("Protein", "protein", "g"), ("Kohlenhydrate", "carbs", "g"), ("Fett", "fat", "g")]
+    private static let spans: [(days: Int, short: String, long: String)] = [
+        (14, "2 W", "2 Wochen"), (30, "30 T", "30 Tage"), (90, "90 T", "90 Tage"), (365, "1 J", "1 Jahr"), (0, "Alles", "Alles")]
 
-    private func perDay(_ key: String) -> [Date: Double] {
-        var out: [Date: Double] = [:]
+    private func perDay() -> [String: [Date: Double]] {
+        var out: [String: [Date: Double]] = [:]
         for e in model.data.record("nutrition").records("entries") {
-            if let d = RFDates.date(e.string("date")) { out[Calendar.current.startOfDay(for: d), default: 0] += e.number(key) }
+            guard let date = RFDates.date(e.string("date")) else { continue }
+            let day = Calendar.current.startOfDay(for: date)
+            for kind in Self.kinds { out[kind.key, default: [:]][day, default: 0] += e.number(kind.key) }
         }
         return out
     }
     var body: some View {
+        let cal = Calendar.current, today = cal.startOfDay(for: Date()), all = perDay()
+        let oldest = min(all["kcal"]?.keys.min() ?? today, today)
+        let last = span == 0 ? today : cal.date(byAdding: .day, value: -page * span, to: today) ?? today
+        let first = span == 0 ? oldest : cal.date(byAdding: .day, value: 1 - span, to: last) ?? last
         ScrollView {
-            VStack(spacing: 22) {
-                Picker("Zeitraum", selection: $spanDays) { Text("2 Wochen").tag(14); Text("30 Tage").tag(30); Text("90 Tage").tag(90); Text("1 Jahr").tag(365) }.pickerStyle(.segmented)
-                ForEach(Self.kinds, id: \.key) { kind in card(kind.title, kind.key, kind.unit, kind.color) }
+            VStack(spacing: 18) {
+                Picker("Zeitraum", selection: $span) { ForEach(Self.spans, id: \.days) { Text($0.short).tag($0.days).accessibilityLabel($0.long) } }
+                    .pickerStyle(.segmented).onChange(of: span) { page = 0 }
+                HStack {
+                    move(1, "chevron.left", "Früher").disabled(span == 0 || first <= oldest)
+                    Text(first.formatted(.dateTime.day().month(.abbreviated).year()) + " bis " + last.formatted(.dateTime.day().month(.abbreviated).year()))
+                        .font(.subheadline.weight(.medium)).multilineTextAlignment(.center).frame(maxWidth: .infinity).contentTransition(.opacity)
+                        .accessibilityIdentifier("redfit-history-range")
+                    move(-1, "chevron.right", "Später").disabled(span == 0 || page == 0)
+                }
+                ForEach(Self.kinds, id: \.key) { kind in
+                    RFNutrientCard(title: kind.title, key: kind.key, unit: kind.unit, all: all[kind.key] ?? [:], goal: model.data.record("goal").number(kind.key), first: first, last: last, span: span)
+                }
             }
             .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 32)
         }
@@ -267,35 +287,209 @@ struct RFNutritionHistory: View {
         .navigationTitle("Verlauf").navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("redfit-nutrition-history-page")
     }
-    private func card(_ title: String, _ key: String, _ unit: String, _ color: Color) -> some View {
-        let cal = Calendar.current, now = Date(), all = perDay(key)
-        let first = HealthDayCore.days(span.rawValue, until: now, calendar: cal).first ?? now
-        let days = all.filter { $0.key >= first && $0.key <= now }, points = HealthDayCore.averages(all, span: span, until: now, calendar: cal)
-        let goal = model.data.record("goal").number(key)
-        let start = cal.dateInterval(of: span.unit, for: first)?.start ?? first, end = cal.dateInterval(of: span.unit, for: now)?.end ?? now
-        return RFCard(title: title, systemImage: key == "kcal" ? "flame.fill" : "circle.hexagongrid.fill") {
-            if days.isEmpty { Text("Keine Einträge in diesem Zeitraum.").font(.subheadline).foregroundStyle(.secondary) }
-            else {
-                Text("Im Schnitt \(RFHealthText.whole(days.values.reduce(0, +) / Double(days.count))) \(unit) · \(days.count) \(days.count == 1 ? "Tag" : "Tage") erfasst").font(.subheadline).foregroundStyle(.secondary)
-                Chart {
-                    ForEach(points, id: \.date) { p in
-                        BarMark(x: .value("Tag", p.date, unit: span.unit), y: .value(title, p.value), width: .ratio(0.62)).foregroundStyle(color.gradient).cornerRadius(4)
-                    }
-                    if goal > 0 {
-                        RuleMark(y: .value("Ziel", goal)).foregroundStyle(.secondary).lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
-                            .annotation(position: .top, alignment: .leading) { Text("Ziel").font(.caption2).foregroundStyle(.secondary) }
-                    }
+    private func move(_ by: Int, _ icon: String, _ label: String) -> some View {
+        Button { withAnimation(.easeOut(duration: 0.25)) { page = max(0, page + by) } } label: { Image(systemName: icon).frame(width: 44, height: 44).contentShape(.rect) }
+            .accessibilityLabel(label).accessibilityIdentifier(by > 0 ? "redfit-history-earlier" : "redfit-history-later")
+    }
+}
+
+/// One nutrient over time. Bars, line or calendar: every card keeps the kind chosen for it.
+private struct RFNutrientCard: View {
+    enum Look: String, CaseIterable {
+        case bars, line, calendar
+        var icon: String { switch self { case .bars: "chart.bar.fill"; case .line: "chart.xyaxis.line"; case .calendar: "square.grid.3x3.fill" } }
+        var name: String { switch self { case .bars: "Balken"; case .line: "Linie"; case .calendar: "Kalender" } }
+    }
+    let title: String, key: String, unit: String
+    let all: [Date: Double]
+    let goal: Double
+    let first: Date, last: Date
+    let span: Int
+    @AppStorage private var look: Look
+    @State private var picked: Date?
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    init(title: String, key: String, unit: String, all: [Date: Double], goal: Double, first: Date, last: Date, span: Int) {
+        self.title = title; self.key = key; self.unit = unit; self.all = all; self.goal = goal
+        self.first = first; self.last = last; self.span = span
+        _look = AppStorage(wrappedValue: .bars, "redfit.nutrition.history.look.\(key)")
+    }
+
+    private var cal: Calendar { .current }
+    private var length: Int { max(1, (cal.dateComponents([.day], from: first, to: last).day ?? 0) + 1) }
+    private var step: Calendar.Component { length > 120 ? .month : length > 31 ? .weekOfYear : .day }
+    private var days: [Date: Double] { all.filter { $0.key >= first && $0.key <= last } }
+    private func mean(_ values: [Date: Double]) -> Double? { values.isEmpty ? nil : values.values.reduce(0, +) / Double(values.count) }
+    private func amount(_ value: Double) -> String { "\(RFHealthText.whole(value)) \(unit)" }
+
+    var body: some View {
+        let days = days, points = HealthDayCore.averages(all, from: first, to: last, unit: step, calendar: cal)
+        VStack(alignment: .leading, spacing: 12) {
+            let top = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout(alignment: .top))
+            top {
+                headline(days, points).frame(maxWidth: .infinity, alignment: .leading)
+                switcher
+            }
+            if days.isEmpty {
+                Text("Keine Einträge in diesem Zeitraum.").font(.subheadline).foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 80, alignment: .leading)
+            } else {
+                Group {
+                    if look == .calendar { calendarGrid(days) } else { chart(points) }
                 }
-                .chartXScale(domain: start...end)
-                .chartXAxis {
-                    AxisMarks(values: span == .year ? .stride(by: .month, count: 2) : .stride(by: .day, count: [14: 4, 30: 7][span.rawValue] ?? 21)) { _ in
-                        AxisValueLabel(format: span == .year ? .dateTime.month(.abbreviated) : .dateTime.day().month(.abbreviated))
-                    }
-                }
-                .frame(height: 160).modifier(RFChartReveal(bars: true)).id(spanDays)
-                .accessibilityLabel("\(title) im Verlauf")
+                .id("\(look.rawValue)-\(first)-\(last)").transition(.opacity)
             }
         }
+        .padding(18).background(RFTheme.card, in: .rect(cornerRadius: RFTheme.radius))
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: look)
+        .onChange(of: first) { picked = nil }.onChange(of: look) { picked = nil }.onChange(of: last) { picked = nil }
+        .sensoryFeedback(.selection, trigger: shown(points)?.date)
+    }
+
+    /// What a finger rests on: the day in the calendar, else the bar or point beneath it.
+    private func shown(_ points: [(date: Date, value: Double)]) -> (date: Date, value: Double)? {
+        guard let picked else { return nil }
+        if look == .calendar { return all[picked].map { (picked, $0) } }
+        return points.min { abs(middle($0.date).timeIntervalSince(picked)) < abs(middle($1.date).timeIntervalSince(picked)) }
+    }
+    private func middle(_ date: Date) -> Date { cal.dateInterval(of: step, for: date).map { $0.start.addingTimeInterval($0.duration / 2) } ?? date }
+    private func label(_ date: Date) -> String {
+        if look == .calendar || step == .day { return date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).year()) }
+        return step == .month ? "Schnitt " + date.formatted(.dateTime.month(.wide).year()) : "Schnitt Woche ab " + date.formatted(.dateTime.day().month(.abbreviated))
+    }
+
+    private func headline(_ days: [Date: Double], _ points: [(date: Date, value: Double)]) -> some View {
+        let now = mean(days), touched = shown(points)
+        let before = span == 0 ? nil : mean(all.filter { $0.key < first && $0.key >= cal.date(byAdding: .day, value: -length, to: first) ?? first })
+        return VStack(alignment: .leading, spacing: 3) {
+            Text(title).font(.headline).accessibilityAddTraits(.isHeader)
+            if let value = touched?.value ?? now {
+                Text(amount(value)).font(.title2.weight(.semibold)).monospacedDigit().contentTransition(.numericText())
+                Text(touched.map { label($0.date) } ?? "Schnitt aus \(days.count) \(days.count == 1 ? "Tag" : "Tagen")").font(.footnote).foregroundStyle(.secondary)
+                if goal > 0 { Text("\(Int((value / goal * 100).rounded())) % vom Ziel").font(.footnote).foregroundStyle(.secondary) }
+                if touched == nil, let before {
+                    let change = value - before
+                    Label("\(amount(abs(change))) \(change < 0 ? "weniger" : "mehr") als davor", systemImage: change < 0 ? "arrow.down.right" : "arrow.up.right").font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var switcher: some View {
+        HStack(spacing: 0) {
+            ForEach(Look.allCases, id: \.self) { kind in
+                let on = look == kind
+                Button { look = kind } label: {
+                    Image(systemName: kind.icon).font(.system(size: 16, weight: .semibold)).frame(width: 44, height: 44)
+                        .foregroundStyle(on ? RFTheme.accent : Color.secondary)
+                        .background(on ? RFTheme.accent.opacity(0.16) : .clear, in: .rect(cornerRadius: 11)).contentShape(.rect)
+                }
+                .accessibilityLabel("\(title) als \(kind.name)").accessibilityAddTraits(on ? .isSelected : [])
+                .accessibilityIdentifier("redfit-history-\(key)-\(kind.rawValue)")
+            }
+        }
+        .buttonStyle(.plain).background(Color.primary.opacity(0.05), in: .rect(cornerRadius: 11))
+    }
+
+    private func chart(_ points: [(date: Date, value: Double)]) -> some View {
+        let start = cal.dateInterval(of: step, for: first)?.start ?? first, end = cal.dateInterval(of: step, for: last)?.end ?? last
+        let touched = shown(points), calm = step == .day ? HealthDayCore.smoothed(points, window: 7) : points
+        return VStack(alignment: .leading, spacing: 8) {
+            Chart {
+                if look == .bars {
+                    ForEach(points, id: \.date) { p in
+                        BarMark(x: .value("Tag", p.date, unit: step), y: .value(title, p.value), width: .ratio(0.62)).cornerRadius(4)
+                            .foregroundStyle(RFTheme.accent.opacity(touched == nil || touched?.date == p.date ? 1 : 0.35))
+                    }
+                } else {
+                    ForEach(calm, id: \.date) { p in
+                        AreaMark(x: .value("Tag", p.date, unit: step), y: .value(title, p.value)).interpolationMethod(.monotone)
+                            .foregroundStyle(LinearGradient(colors: [RFTheme.accent.opacity(0.28), RFTheme.accent.opacity(0)], startPoint: .top, endPoint: .bottom))
+                        LineMark(x: .value("Tag", p.date, unit: step), y: .value(title, p.value)).interpolationMethod(.monotone)
+                            .foregroundStyle(RFTheme.accent).lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+                    }
+                    ForEach(points, id: \.date) { p in
+                        PointMark(x: .value("Tag", p.date, unit: step), y: .value(title, p.value))
+                            .symbolSize(touched?.date == p.date ? 90 : 18).foregroundStyle(touched?.date == p.date ? RFTheme.accent : Color.secondary)
+                    }
+                }
+                if goal > 0 {
+                    RuleMark(y: .value("Ziel", goal)).foregroundStyle(.secondary).lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
+                        .annotation(position: .overlay, alignment: .leading) {
+                            // On a ground of its own: the line may run right through the word.
+                            Text("Ziel").font(.caption2.weight(.medium)).foregroundStyle(.secondary).padding(.horizontal, 5).padding(.vertical, 1).background(RFTheme.card, in: .capsule)
+                        }
+                }
+            }
+            .chartXScale(domain: start...end)
+            .chartXAxis {
+                AxisMarks(values: .automatic(desiredCount: 4)) { _ in
+                    AxisValueLabel(format: length > 400 ? .dateTime.month(.abbreviated).year(.twoDigits) : step == .month ? .dateTime.month(.abbreviated) : .dateTime.day().month(.abbreviated))
+                }
+            }
+            // A tap stays until the next one, so the number can be read with the finger away.
+            .chartGesture { proxy in
+                SpatialTapGesture().onEnded { tap in
+                    let old = touched?.date
+                    picked = proxy.value(atX: tap.location.x, as: Date.self)
+                    if let old, shown(points)?.date == old { picked = nil }
+                }
+            }
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            .frame(height: 170).modifier(RFChartReveal(bars: look == .bars))
+            .accessibilityLabel("\(title) im Verlauf, \(look.name)")
+            if look == .line, step == .day { Text("Linie: Schnitt der letzten 7 erfassten Tage. Punkte: einzelne Tage.").font(.caption).foregroundStyle(.secondary) }
+        }
+    }
+
+    /// One square per day, the fuller the closer to the goal. Up to a month as a calendar page, longer
+    /// stretches as weeks side by side that open at the newest one.
+    private func calendarGrid(_ days: [Date: Double]) -> some View {
+        let top = goal > 0 ? goal : max(days.values.max() ?? 1, 1)
+        let start = cal.dateInterval(of: .weekOfYear, for: first)?.start ?? first
+        let weeks = ((cal.dateComponents([.day], from: start, to: last).day ?? 0) / 7) + 1
+        func day(_ week: Int, _ weekday: Int) -> Date { cal.date(byAdding: .day, value: week * 7 + weekday, to: start) ?? start }
+        return VStack(alignment: .leading, spacing: 8) {
+            if length <= 31 {
+                Grid(horizontalSpacing: 5, verticalSpacing: 5) {
+                    ForEach(0..<weeks, id: \.self) { week in
+                        GridRow { ForEach(0..<7, id: \.self) { square(day(week, $0), days, top, big: true) } }
+                    }
+                }
+            } else {
+                ScrollView(.horizontal) {
+                    LazyHStack(alignment: .top, spacing: 3) {
+                        ForEach(0..<weeks, id: \.self) { week in
+                            VStack(spacing: 3) {
+                                ForEach(0..<7, id: \.self) { square(day(week, $0), days, top, big: false) }
+                                Color.clear.frame(width: 17, height: 16).overlay(alignment: .leading) {
+                                    // The month stands under the week that holds its first day.
+                                    if let one = (0..<7).map({ day(week, $0) }).first(where: { cal.component(.day, from: $0) == 1 && $0 <= last }) {
+                                        Text(one.formatted(cal.component(.month, from: one) == 1 ? .dateTime.month(.abbreviated).year(.twoDigits) : .dateTime.month(.abbreviated))).font(.system(size: 11)).foregroundStyle(.secondary).fixedSize()
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    .frame(height: 7 * 20 + 16)
+                }
+                .scrollIndicators(.hidden).defaultScrollAnchor(.trailing)
+            }
+            Text("Je kräftiger das Grün, desto näher am Ziel. Tippe auf einen Tag für den Wert.").font(.caption).foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(title) im Kalender, \(days.count) Tage erfasst" + (goal > 0 ? ", \(days.values.filter { $0 >= goal }.count) davon am Ziel" : ""))
+    }
+    private func square(_ date: Date, _ days: [Date: Double], _ top: Double, big: Bool) -> some View {
+        let value = days[date], strength = value.map { 0.18 + 0.82 * min(1, $0 / top) } ?? 0, inside = date >= first && date <= last
+        return RoundedRectangle(cornerRadius: big ? 9 : 4)
+            .fill(value == nil ? Color.primary.opacity(inside ? 0.06 : 0) : RFTheme.accent.opacity(strength))
+            .frame(width: big ? nil : 17, height: big ? 44 : 17).frame(maxWidth: big ? .infinity : 17)
+            .overlay { if big, inside { Text(date.formatted(.dateTime.day())).font(.system(size: 13, weight: .medium)).foregroundStyle(strength > (scheme == .dark ? 0.5 : 0.85) ? AnyShapeStyle(RFTheme.onAccent) : AnyShapeStyle(.primary)) } }
+            .overlay { if picked == date, value != nil { RoundedRectangle(cornerRadius: big ? 9 : 4).strokeBorder(Color.primary, lineWidth: 2) } }
+            .contentShape(.rect).onTapGesture { picked = picked == date || value == nil ? nil : date }
     }
 }
 

@@ -100,7 +100,7 @@ Apple references: [UITabBar](https://developer.apple.com/documentation/uikit/uit
 
 ## 26.12.2026: Schlaf, Ruhepuls, Schritte und Trainings aus Apple Health
 
-- **Was dazukommt:** Der Reiter «Körper» zeigt die Karte «Erholung und Alltag» mit einer Verlaufsseite (zwei Wochen, Trainings 30 Tage). Dieselbe Seite öffnet Mehr → Uhren → «Schlaf, Ruhepuls und Schritte».
+- **Was dazukommt:** Die Seite «Körper» (Reiter «Analyzer» → Körper) zeigt die Karte «Erholung und Alltag» mit einer Verlaufsseite (zwei Wochen, Trainings 30 Tage). Dieselbe Seite öffnet Mehr → Uhren → «Schlaf, Ruhepuls und Schritte».
 - **Nur lesen:** `App/REDFitHealth.swift` fragt vier Leserechte ab und schreibt nichts. Es gibt keine Kopie im Protokoll, im Backup oder in einer Datei; gelesen wird beim Öffnen und bei der Rückkehr in die App.
 - **Standard:** Aus, bis der Nutzer verbindet. «Verbindung ausschalten» beendet das Lesen, Apple Health bleibt unverändert.
 - **Doppelte Daten:** Regeln in `WatchCore/HealthDayCore.swift` (mit Tests). Pro Nacht zählt eine Quelle, dasselbe Training aus zwei Apps erscheint einmal, eigene RED-Fit-Trainings erscheinen nicht. Schritte führt HealthKit selbst zusammen.
@@ -112,3 +112,9 @@ Apple references: [UITabBar](https://developer.apple.com/documentation/uikit/uit
 - **Zeitraum:** Die Seite «Erholung und Alltag» liest ein Jahr statt zwei Wochen (2 Wochen, 30 Tage, 90 Tage, 1 Jahr). 90 Tage werden pro Woche gemittelt, das Jahr pro Monat; gezählt werden nur Tage mit Wert.
 - **Mahlzeiten übernehmen:** Ernährung → «Aus anderer App übernehmen» liest Kalorien, Protein, Kohlenhydrate und Fett aus Apple Health und legt sie als normale Einträge ab (Aktion `addMeals`). Bekannte IDs bleiben unverändert, nochmals übernehmen verdoppelt nichts. Ohne Gewichtsangabe steht `portion: true` und `grams: 1`.
 - **Messung über Kabel:** Startargument `-REDFitHealthReport` gibt Anzahl Tage und App-Namen aus, keine Messwerte.
+
+## 28.12.2026: Verlauf mit wechselbaren Diagrammen, Reiter «Analyzer»
+
+- **Verlauf der Ernährung:** Jede der vier Karten wechselt einzeln zwischen Balken, Linie und Kalender und merkt sich die Wahl. Antippen zeigt den Wert, die Pfeile blättern in frühere Zeiträume.
+- **Analyzer** ersetzt «Körper» im Dock (`App/REDFitAnalyzerView.swift`). Die Seite «Körper» öffnet sich von dort, nichts ist entfallen. Die Sätze unter «Was auffällt» zählt `AnalyzerCore` auf dem iPhone (mit Tests), ohne KI und ohne Server.
+- **Mahlzeiten über Kabel:** Startargument `-REDFitMealFile` liest `Documents/redfit-meals.json`, ergänzt nur und lässt Tage mit eigenen Einträgen aus.

@@ -411,7 +411,7 @@ final class REDFitSwiftUIUITests: XCTestCase {
     func testNativeNavigationWaterAndColdRestart() {
         start()
         shot("redfit-swiftui-home")
-        for (tab, title) in [("Training", "Training"), ("Ernährung", "Ernährung"), ("Körper", "Körper"), ("Mehr", "Mehr")] {
+        for (tab, title) in [("Training", "Training"), ("Ernährung", "Ernährung"), ("Analyzer", "Analyzer"), ("Mehr", "Mehr")] {
             app.tabBars.buttons[tab].tap()
             XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 10))
             shot("redfit-swiftui-" + title)
@@ -451,11 +451,11 @@ final class REDFitSwiftUIUITests: XCTestCase {
         app.buttons["redfit-meals-card"].tap()
         XCTAssertTrue(app.navigationBars["Ernährung"].waitForExistence(timeout: 10))
     }
-    /// Apple Health in the Körper tab, with the made-up numbers of a Debug build: connect, card, page, off, on again.
+    /// Apple Health on the Körper page, with the made-up numbers of a Debug build: connect, card, page, off, on again.
     func testAppleHealthCardAndPage() {
         app.launchArguments += ["-REDFitHealthDemo", "-redfit.health.connected", "NO"]
         start()
-        app.tabBars.buttons["Körper"].tap()
+        openBody()
         let connect = app.buttons["redfit-health-connect"]
         XCTAssertTrue(connect.waitForExistence(timeout: 10), "connect button missing")
         scroll(to: connect); shot("redfit-health-1-connect")
@@ -487,11 +487,32 @@ final class REDFitSwiftUIUITests: XCTestCase {
         let search = app.buttons["redfit-meal-search"]
         XCTAssertTrue(search.waitForExistence(timeout: 5)); search.tap()
         let take = app.buttons["redfit-meal-take"]
-        XCTAssertTrue(take.waitForExistence(timeout: 10)); take.tap()
+        _ = take.waitForExistence(timeout: 10); scroll(to: take)
+        XCTAssertTrue(take.exists); take.tap()
         XCTAssertTrue(app.staticTexts["redfit-meal-result"].waitForExistence(timeout: 15)); shot("redfit-food-3-import")
         app.navigationBars.buttons.firstMatch.tap()
         let history = app.descendants(matching: .any)["redfit-nutrition-history"].firstMatch
         XCTAssertTrue(history.waitForExistence(timeout: 5)); history.tap(); sleep(6); shot("redfit-food-4-history")
+        for (key, look) in [("kcal", "line"), ("protein", "calendar")] {
+            let button = app.buttons["redfit-history-\(key)-\(look)"]
+            scroll(to: button); button.tap()
+            XCTAssertTrue(button.isSelected)
+        }
+        sleep(2); shot("redfit-food-5-looks")
+        app.buttons["30 Tage"].firstMatch.tap(); sleep(2)
+        let line = app.buttons["redfit-history-kcal-line"]
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: app.frame.width * 0.8, dy: line.frame.maxY + 130)).tap()
+        sleep(1); shot("redfit-food-6-month")
+        let earlier = app.buttons["redfit-history-earlier"], range = app.staticTexts["redfit-history-range"].label
+        if earlier.isEnabled { earlier.tap(); sleep(2); XCTAssertNotEqual(app.staticTexts["redfit-history-range"].label, range); shot("redfit-food-7-earlier") }
+    }
+    /// The body page lives behind the Analyzer tab.
+    private func openBody() {
+        app.tabBars.buttons["Analyzer"].tap()
+        let body = app.buttons["redfit-analyzer-body"]
+        XCTAssertTrue(body.waitForExistence(timeout: 10))
+        scroll(to: body); shot("redfit-analyzer-end"); body.tap()
+        XCTAssertTrue(app.navigationBars["Körper"].waitForExistence(timeout: 10))
     }
     private func scroll(to element: XCUIElement) {
         for _ in 0..<6 where !(element.exists && element.isHittable && element.frame.maxY < app.frame.height - 110) {
@@ -589,7 +610,7 @@ final class REDFitSwiftUIUITests: XCTestCase {
         app.buttons["redfit-set-0-0-both"].tap()
         shot("redfit-rest-breathing")
         app.buttons["Minimieren"].tap()
-        app.tabBars.buttons["Körper"].tap()
+        openBody()
         let badges = app.descendants(matching: .any)["redfit-streak-badges"].firstMatch
         for _ in 0..<8 where !(badges.exists && badges.isHittable) { app.swipeUp() }
         XCTAssertTrue(badges.exists, "streak badges missing")

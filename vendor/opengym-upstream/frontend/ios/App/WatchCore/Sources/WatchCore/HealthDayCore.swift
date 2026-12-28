@@ -105,9 +105,23 @@ public enum HealthDayCore {
     /// left in the drawer does not pull an average down. Oldest first.
     public static func averages(_ values: [Date: Double], span: Span, until now: Date, calendar: Calendar) -> [(date: Date, value: Double)] {
         guard let first = days(span.rawValue, until: now, calendar: calendar).first else { return [] }
-        let kept = values.filter { $0.key >= first && $0.key <= now }
-        let groups = Dictionary(grouping: kept) { calendar.dateInterval(of: span.unit, for: $0.key)?.start ?? $0.key }
+        return averages(values, from: first, to: now, unit: span.unit, calendar: calendar)
+    }
+
+    /// The same for any two dates, so a chart can look at an earlier stretch of time.
+    public static func averages(_ values: [Date: Double], from first: Date, to last: Date, unit: Calendar.Component, calendar: Calendar) -> [(date: Date, value: Double)] {
+        let kept = values.filter { $0.key >= first && $0.key <= last }
+        let groups = Dictionary(grouping: kept) { calendar.dateInterval(of: unit, for: $0.key)?.start ?? $0.key }
         return groups.map { (date: $0.key, value: $0.value.map(\.value).reduce(0, +) / Double($0.value.count)) }.sorted { $0.date < $1.date }
+    }
+
+    /// Each point becomes the mean of itself and the points before it, `window` at most: the calm line
+    /// through restless days.
+    public static func smoothed(_ points: [(date: Date, value: Double)], window: Int) -> [(date: Date, value: Double)] {
+        points.indices.map { i in
+            let part = points[max(0, i - max(1, window) + 1)...i]
+            return (date: points[i].date, value: part.map(\.value).reduce(0, +) / Double(part.count))
+        }
     }
 
     // MARK: meals another app keeps in Apple Health
@@ -169,5 +183,38 @@ public enum HealthDayCore {
         var kept: [Workout] = []
         for w in ranked where !kept.contains(where: { $0.source == w.source ? $0.span == w.span : same($0.span, w.span) }) { kept.append(w) }
         return kept.sorted { $0.start > $1.start }
+    }
+}
+
+/// What the Analyzer tab says about a stretch of days. Counts only, no guesses: a sentence needs enough
+/// days on both sides and a difference one would notice.
+public enum AnalyzerCore {
+    public enum Finding: Equatable, Sendable {
+        /// Calories on training days against the other days: how much more (or less, below zero).
+        case trainingDays(Double)
+        /// Calories on Saturday and Sunday against Monday to Friday.
+        case weekend(Double)
+        /// Days that reached the protein goal, of all days with an entry.
+        case protein(reached: Int, of: Int)
+        /// Days with an entry, of all days looked at.
+        case logged(Int, of: Int)
+    }
+
+    public static func findings(kcal: [Date: Double], protein: [Date: Double], proteinGoal: Double, training: Set<Date>, days: Int, calendar: Calendar) -> [Finding] {
+        guard !kcal.isEmpty else { return [] }
+        var out: [Finding] = []
+        if let d = difference(kcal, { training.contains($0) }) { out.append(.trainingDays(d)) }
+        if let d = difference(kcal, { calendar.isDateInWeekend($0) }) { out.append(.weekend(d)) }
+        if proteinGoal > 0 { out.append(.protein(reached: protein.values.filter { $0 >= proteinGoal }.count, of: kcal.count)) }
+        out.append(.logged(kcal.count, of: days))
+        return out
+    }
+
+    /// Mean of the chosen days minus mean of the rest: three days on each side at least, and 5 % apart.
+    static func difference(_ values: [Date: Double], _ chosen: (Date) -> Bool) -> Double? {
+        let a = values.filter { chosen($0.key) }.map(\.value), b = values.filter { !chosen($0.key) }.map(\.value)
+        guard a.count >= 3, b.count >= 3 else { return nil }
+        let rest = b.reduce(0, +) / Double(b.count), d = a.reduce(0, +) / Double(a.count) - rest
+        return rest > 0 && abs(d) >= rest * 0.05 ? d : nil
     }
 }

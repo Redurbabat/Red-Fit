@@ -1,0 +1,119 @@
+import SwiftUI
+import Charts
+
+// The Analyzer tab: training, nutrition and body weight side by side, each against the stretch before,
+// and what stands out between them. Everything is counted on the iPhone from what RED Fit has stored.
+// The body page (weight, photos, measurements, Apple Health) opens from here.
+
+struct RFAnalyzerView: View {
+    @ObservedObject var model: RFAppModel
+    @AppStorage("redfit.analyzer.span") private var span = 30
+
+    private struct Stretch {
+        var kcal: [Date: Double] = [:], protein: [Date: Double] = [:], volume: [Date: Double] = [:], weight: [Date: Double] = [:]
+        var workouts = 0
+    }
+    private var cal: Calendar { .current }
+    private func mean(_ v: [Date: Double]) -> Double? { v.isEmpty ? nil : v.values.reduce(0, +) / Double(v.count) }
+
+    private func read(_ first: Date, _ last: Date) -> Stretch {
+        var out = Stretch()
+        func day(_ key: String) -> Date? { RFDates.date(key).map { cal.startOfDay(for: $0) }.flatMap { $0 >= first && $0 <= last ? $0 : nil } }
+        for e in model.data.record("nutrition").records("entries") {
+            guard let d = day(e.string("date")) else { continue }
+            out.kcal[d, default: 0] += e.number("kcal"); out.protein[d, default: 0] += e.number("protein")
+        }
+        for w in model.data.records("workouts") { if let d = day(w.string("d")) { out.workouts += 1; out.volume[d, default: 0] += w.number("volume") } }
+        for w in model.data.records("bodyweight") where w.number("w") > 0 { if let d = day(w.string("d")) { out.weight[d] = w.number("w") } }
+        return out
+    }
+
+    var body: some View {
+        let last = cal.startOfDay(for: Date()), first = cal.date(byAdding: .day, value: 1 - span, to: last) ?? last
+        let now = read(first, last), before = read(cal.date(byAdding: .day, value: -span, to: first) ?? first, cal.date(byAdding: .day, value: -1, to: first) ?? first)
+        let goal = model.data.record("goal"), unit = model.data.string("unit", "kg")
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                Picker("Zeitraum", selection: $span) { Text("7 Tage").tag(7); Text("30 Tage").tag(30); Text("90 Tage").tag(90) }.pickerStyle(.segmented)
+                standsOut(now, goal.number("protein"))
+                Button { model.selected = "training" } label: {
+                    let change = now.workouts - before.workouts, volume = now.volume.values.reduce(0, +)
+                    card("Training", "dumbbell.fill", value: "\(now.workouts) \(now.workouts == 1 ? "Training" : "Trainings")",
+                         lines: [change == 0 ? "gleich viele wie davor" : "\(abs(change)) \(change > 0 ? "mehr" : "weniger") als davor", volume > 0 ? "\(RFHealthText.whole(volume)) \(unit) bewegt" : nil],
+                         points: now.volume, first, last, line: false)
+                }.accessibilityIdentifier("redfit-analyzer-training")
+                NavigationLink { RFNutritionHistory(model: model) } label: {
+                    let kcal = mean(now.kcal), target = goal.number("kcal")
+                    card("Ernährung", "fork.knife", value: kcal.map { "\(RFHealthText.whole($0)) kcal am Tag" } ?? "Keine Einträge",
+                         lines: [kcal.flatMap { target > 0 ? "\(Int(($0 / target * 100).rounded())) % vom Ziel" : nil }, mean(now.protein).map { "\(RFHealthText.whole($0)) g Protein am Tag" }, compare(kcal, mean(before.kcal), "kcal")],
+                         points: now.kcal, first, last, line: false)
+                }.accessibilityIdentifier("redfit-analyzer-nutrition")
+                NavigationLink { RFBodyView(model: model) } label: {
+                    let sorted = now.weight.sorted { $0.key < $1.key }, change = (sorted.last?.value ?? 0) - (sorted.first?.value ?? 0)
+                    card("Körper", "figure", value: sorted.last.map { "\($0.value.formatted(.number.precision(.fractionLength(0...1)))) \(unit)" } ?? "Kein Gewicht erfasst",
+                         lines: [sorted.count > 1 ? (abs(change) < 0.05 ? "unverändert in diesem Zeitraum" : "\(abs(change).formatted(.number.precision(.fractionLength(1)))) \(unit) \(change > 0 ? "mehr" : "weniger") seit \(sorted[0].key.formatted(.dateTime.day().month(.abbreviated)))") : nil, "Gewicht, Fotos, Masse, Schlaf und Schritte"],
+                         points: now.weight, first, last, line: true)
+                }.accessibilityIdentifier("redfit-analyzer-body")
+            }
+            .buttonStyle(.plain).padding(.horizontal, 20).padding(.bottom, 32)
+        }
+        .scrollIndicators(.hidden).background(RFTheme.background.ignoresSafeArea())
+        .navigationTitle("Analyzer").accessibilityIdentifier("redfit-native-analyzer")
+    }
+
+    private func compare(_ now: Double?, _ before: Double?, _ unit: String) -> String? {
+        guard let now, let before else { return nil }
+        return "\(RFHealthText.whole(abs(now - before))) \(unit) \(now < before ? "weniger" : "mehr") als davor"
+    }
+
+    private func standsOut(_ now: Stretch, _ proteinGoal: Double) -> some View {
+        let found = AnalyzerCore.findings(kcal: now.kcal, protein: now.protein, proteinGoal: proteinGoal, training: Set(now.volume.keys), days: span, calendar: cal)
+        return RFCard(title: "Was auffällt", systemImage: "sparkle.magnifyingglass") {
+            if found.isEmpty { Text("Noch zu wenig erfasst. Sobald du Mahlzeiten einträgst, vergleicht RED Fit hier deine Tage.").font(.subheadline).foregroundStyle(.secondary) }
+            ForEach(Array(found.enumerated()), id: \.offset) { _, f in
+                let (icon, text) = sentence(f)
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    Image(systemName: icon).foregroundStyle(RFTheme.accent).frame(width: 22).accessibilityHidden(true)
+                    Text(text).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+    }
+    private func sentence(_ f: AnalyzerCore.Finding) -> (String, String) {
+        switch f {
+        case .trainingDays(let d): ("dumbbell", "An Trainingstagen isst du im Schnitt \(RFHealthText.whole(abs(d))) kcal \(d > 0 ? "mehr" : "weniger") als an anderen Tagen.")
+        case .weekend(let d): ("calendar", "Am Wochenende isst du im Schnitt \(RFHealthText.whole(abs(d))) kcal \(d > 0 ? "mehr" : "weniger") als unter der Woche.")
+        case .protein(let n, let all): ("target", "Dein Proteinziel hast du an \(n) von \(all) erfassten \(all == 1 ? "Tag" : "Tagen") erreicht.")
+        case .logged(let n, let all): ("checkmark.circle", "Mahlzeiten hast du an \(n) von \(all) Tagen eingetragen.")
+        }
+    }
+
+    private func card(_ title: String, _ icon: String, value: String, lines: [String?], points: [Date: Double], _ first: Date, _ last: Date, line: Bool) -> some View {
+        let step: Calendar.Component = span > 31 ? .weekOfYear : .day
+        let shown = HealthDayCore.averages(points, from: first, to: last, unit: step, calendar: cal)
+        let low = line ? (shown.map(\.value).min() ?? 0) - 1 : 0, high = max((shown.map(\.value).max() ?? 1) + (line ? 1 : 0), low + 1)
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack { Label(title, systemImage: icon).font(.headline); Spacer(); Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.secondary) }
+            VStack(alignment: .leading, spacing: 3) {
+                Text(value).font(.title2.weight(.semibold)).monospacedDigit()
+                ForEach(lines.compactMap(\.self), id: \.self) { Text($0).font(.footnote).foregroundStyle(.secondary) }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            if shown.count > (line ? 1 : 0) {
+                Chart(shown, id: \.date) { p in
+                    if line {
+                        LineMark(x: .value("Tag", p.date, unit: step), y: .value(title, p.value)).interpolationMethod(.monotone).foregroundStyle(RFTheme.accent).lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                    } else {
+                        BarMark(x: .value("Tag", p.date, unit: step), y: .value(title, p.value), width: .ratio(0.62)).foregroundStyle(RFTheme.accent).cornerRadius(3)
+                    }
+                }
+                .chartXScale(domain: (cal.dateInterval(of: step, for: first)?.start ?? first)...(cal.dateInterval(of: step, for: last)?.end ?? last))
+                .chartYScale(domain: low...high).chartXAxis(.hidden).chartYAxis(.hidden)
+                .frame(height: 64).modifier(RFChartReveal(bars: !line)).id(span).accessibilityHidden(true)
+            }
+        }
+        .padding(18).frame(maxWidth: .infinity, alignment: .leading)
+        .background(RFTheme.card, in: .rect(cornerRadius: RFTheme.radius)).contentShape(.rect(cornerRadius: RFTheme.radius))
+        .accessibilityElement(children: .combine)
+    }
+}

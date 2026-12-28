@@ -111,4 +111,26 @@ final class HealthDayCoreTests: XCTestCase {
         XCTAssertEqual([7, 12, 16, 19, 23].map { HealthDayCore.mealType(at: at(10, $0), calendar: cal) },
                        ["Frühstück", "Mittagessen", "Snack", "Abendessen", "Snack"])
     }
+
+    func testAveragesOfAnEarlierStretchAndTheCalmLine() {
+        var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "Europe/Zurich")!
+        func d(_ m: Int, _ day: Int) -> Date { cal.date(from: DateComponents(year: 2025, month: m, day: day))! }
+        let values = [d(9, 30): 999.0, d(10, 1): 100, d(10, 3): 300, d(11, 2): 500, d(12, 1): 999]
+        let months = HealthDayCore.averages(values, from: d(10, 1), to: d(11, 30), unit: .month, calendar: cal)
+        XCTAssertEqual(months.map(\.date), [d(10, 1), d(11, 1)]); XCTAssertEqual(months.map(\.value), [200, 500])
+        let calm = HealthDayCore.smoothed([(d(10, 1), 1), (d(10, 2), 3), (d(10, 3), 5), (d(10, 4), 10)], window: 3)
+        XCTAssertEqual(calm.map(\.value), [1, 2, 3, 6]); XCTAssertTrue(HealthDayCore.smoothed([], window: 7).isEmpty)
+    }
+
+    func testAnalyzerSaysOnlyWhatTheDaysShow() {
+        var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "Europe/Zurich")!
+        // 1 December 2025 is a Monday.
+        func d(_ day: Int) -> Date { cal.date(from: DateComponents(year: 2025, month: 12, day: day))! }
+        var kcal: [Date: Double] = [:]
+        for i in 1...14 { kcal[d(i)] = [1, 3, 5].contains(i) ? 3000 : 2000 }
+        let out = AnalyzerCore.findings(kcal: kcal, protein: [d(1): 150, d(2): 100], proteinGoal: 147, training: [d(1), d(3), d(5)], days: 30, calendar: cal)
+        XCTAssertEqual(out, [.trainingDays(1000), .weekend(-300), .protein(reached: 1, of: 14), .logged(14, of: 30)])
+        XCTAssertEqual(AnalyzerCore.findings(kcal: [d(1): 2000], protein: [:], proteinGoal: 0, training: [d(1)], days: 7, calendar: cal), [.logged(1, of: 7)])
+        XCTAssertEqual(AnalyzerCore.findings(kcal: [:], protein: [:], proteinGoal: 1, training: [], days: 7, calendar: cal), [])
+    }
 }

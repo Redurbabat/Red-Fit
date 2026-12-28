@@ -214,7 +214,7 @@ struct RFRootView: View {
                     Tab("Heute", systemImage: "house", value: "home") { NavigationStack { RFHomeView(model: model) } }.accessibilityIdentifier("redfit-tab-home")
                     Tab("Training", systemImage: "dumbbell", value: "training") { NavigationStack { RFTrainingView(model: model) } }.accessibilityIdentifier("redfit-tab-plan")
                     Tab("Ernährung", systemImage: "fork.knife", value: "nutrition") { NavigationStack { RFNutritionView(model: model) } }.accessibilityIdentifier("redfit-tab-nutrition")
-                    Tab("Körper", systemImage: "figure", value: "body") { NavigationStack { RFBodyView(model: model) } }.accessibilityIdentifier("redfit-tab-stats")
+                    Tab("Analyzer", systemImage: "chart.line.uptrend.xyaxis", value: "analyzer") { NavigationStack { RFAnalyzerView(model: model) } }.accessibilityIdentifier("redfit-tab-stats")
                     Tab("Mehr", systemImage: "ellipsis", value: "more") { NavigationStack { RFMoreView(model: model) } }.accessibilityIdentifier("redfit-tab-more")
                 }
                 .tabBarMinimizeBehavior(.onScrollDown)

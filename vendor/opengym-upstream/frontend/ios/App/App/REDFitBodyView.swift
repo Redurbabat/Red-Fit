@@ -1,7 +1,7 @@
 import SwiftUI
 import Charts
 
-// The Körper tab: your progress, not exercises. Weight with its goal, progress photos, body
+// The Körper page, opened from the Analyzer tab: your progress, not exercises. Weight with its goal, progress photos, body
 // measurements and training progress. All numbers come from the original core: `bodyweight`,
 // `measurements`, `workouts` and the widget snapshot (`home.widget`: weight, records, volume,
 // streak), so this page and the Home Screen widgets agree. Nothing here writes except the
