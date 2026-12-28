@@ -399,6 +399,7 @@ private struct RFHealthEmpty: View {
     @ObservedObject var health: RFHealthModel
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
+            if RFLook.current != .classic { RFGorillaPicture(pose: .heart, height: 230) }
             Text(health.problem ?? "Noch keine Daten in Apple Health").font(.subheadline.weight(.semibold))
             Text("1. Schalte in der App Garmin Connect das Teilen mit Apple Health ein.\n2. Erlaube RED Fit das Lesen: Health-App, dein Profilbild, Apps, RED Fit.")
                 .font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -596,6 +597,7 @@ struct RFHealthView: View {
     private func section<C: View>(_ title: String, _ icon: String, _ summary: String?, @ViewBuilder chart: () -> C) -> some View {
         RFCard(title: title, systemImage: icon) {
             if summary == nil && !hasAny(title) {
+                if RFLook.current != .classic, let pose = [ "Schlaf": .sleep, "Ruhepuls": .heart, "Schritte": .steps ][title] as RFGorillaPicture.Pose? { RFGorillaPicture(pose: pose, height: 180) }
                 Text("Keine Daten in diesem Zeitraum. Wähle oben einen längeren.").font(.subheadline).foregroundStyle(.secondary)
             } else {
                 if let summary { Text(summary).font(.subheadline).foregroundStyle(.secondary) }

@@ -599,6 +599,56 @@ final class REDFitSwiftUIUITests: XCTestCase {
         XCTAssertTrue(plan.exists) // No picture: licensed exercise pictures can be next to it.
         history.tap(); XCTAssertTrue(app.staticTexts["Noch kein Training"].waitForExistence(timeout: 10)); sleep(1); shot("redfit-gorilla-history")
     }
+    /// The scenes on the food pages: goals, an empty week, a search without a hit and the new food pictures.
+    func testNewScenesOnTheFoodPages() {
+        app.launchArguments.append("-REDFitEmptyPages")
+        start()
+        app.tabBars.buttons["Ernährung"].tap()
+        XCTAssertTrue(app.buttons["Woche vor"].waitForExistence(timeout: 10))
+        let goals = app.buttons["Ernährungsziele"].firstMatch
+        scroll(to: goals); goals.tap(); XCTAssertTrue(app.buttons["Ziele speichern"].waitForExistence(timeout: 10)); sleep(1); shot("redfit-scene-goals")
+        app.navigationBars.buttons.firstMatch.tap()
+        let plan = app.buttons["Wochen-Essensplan"].firstMatch
+        XCTAssertTrue(plan.waitForExistence(timeout: 10)); scroll(to: plan); plan.tap()
+        XCTAssertTrue(app.staticTexts["Noch nichts geplant"].waitForExistence(timeout: 10)); sleep(1); shot("redfit-scene-mealplan")
+        app.navigationBars.buttons.firstMatch.tap()
+        let add = app.buttons["redfit-add-Snack"]
+        for _ in 0..<6 where !(add.exists && add.isHittable) { app.swipeDown() }
+        add.tap()
+        let find = app.buttons["redfit-stage-find"], search = app.textFields["redfit-stage-search"]
+        XCTAssertTrue(find.waitForExistence(timeout: 10)); find.tap(); XCTAssertTrue(search.waitForExistence(timeout: 5)); search.tap(); search.typeText("qqqqzz")
+        XCTAssertTrue(app.staticTexts["Nichts gefunden"].waitForExistence(timeout: 8)); sleep(1); shot("redfit-scene-nofood")
+        // Dishes, spreads, snacks and drinks of the second picture series land where they belong.
+        for (n, food) in ["tiramisu", "honig", "chips", "rivella", "sushi", "tomatensuppe"].enumerated() {
+            if n > 0 { find.tap(); XCTAssertTrue(search.waitForExistence(timeout: 5)); search.tap() }
+            search.typeText(n > 0 ? food : String(repeating: XCUIKeyboardKey.delete.rawValue, count: 6) + food)
+            let hit = app.buttons.matching(NSPredicate(format: "identifier == %@ AND label CONTAINS[c] %@", "redfit-stage-result", food)).firstMatch
+            XCTAssertTrue(hit.waitForExistence(timeout: 8), food); sleep(1); if n < 3 { shot("redfit-scene-search-" + food) }; hit.tap()
+            XCTAssertTrue(find.waitForExistence(timeout: 8)); sleep(1); if n % 2 == 1 { shot("redfit-scene-plate-\(n)") }
+        }
+        app.buttons["redfit-stage-close"].tap()
+    }
+    /// The scenes behind Mehr, on the body page, in the exercise search and on the water goal.
+    func testNewScenesOnTheOtherPages() {
+        start()
+        let more = app.buttons["Andere Menge oder Ziel"].firstMatch
+        swipeHome(to: more); XCTAssertTrue(more.waitForExistence(timeout: 5)); more.tap()
+        app.buttons["Wasserziel ändern"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["redfit-save-water-goal"].waitForExistence(timeout: 8)); sleep(1); shot("redfit-scene-water"); app.buttons["Abbrechen"].firstMatch.tap()
+        app.tabBars.buttons["Mehr"].tap()
+        let backup = app.buttons["Backup & Datenübernahme"].firstMatch
+        XCTAssertTrue(app.navigationBars["Mehr"].waitForExistence(timeout: 10)); scroll(to: backup); backup.tap()
+        XCTAssertTrue(app.buttons["Backup exportieren"].waitForExistence(timeout: 10)); sleep(1); shot("redfit-scene-backup")
+        openBody()
+        let badges = app.descendants(matching: .any)["redfit-streak-badges"].firstMatch
+        for _ in 0..<8 where !(badges.exists && badges.isHittable) { app.swipeUp() }
+        sleep(1); shot("redfit-scene-badges")
+        app.tabBars.buttons["Training"].tap(); let create = app.buttons["Plan erstellen"]
+        XCTAssertTrue(create.waitForExistence(timeout: 10)); create.tap(); app.buttons["Übung hinzufügen"].tap()
+        let search = app.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 10)); search.tap(); search.typeText("qqqqzz")
+        XCTAssertTrue(app.staticTexts["Nichts gefunden"].waitForExistence(timeout: 45)); sleep(1); shot("redfit-scene-noexercise") // No exercise is on screen here.
+    }
     func testNativePlanExerciseAndWorkout() {
         start()
         app.tabBars.buttons["Training"].tap()

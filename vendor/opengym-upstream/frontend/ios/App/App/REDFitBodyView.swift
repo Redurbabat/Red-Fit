@@ -302,6 +302,8 @@ private struct RFStreakBadges: View {
     var body: some View {
         let best = Int(streak.number("best"))
         VStack(alignment: .leading, spacing: 10) {
+            // Before the first badge the row is only grey circles: the fire he keeps alive says what they are for.
+            if best < Self.all[0].weeks, RFLook.current != .classic { RFGorillaPicture(pose: .streak, height: 210) }
             Text("Abzeichen").font(.subheadline.weight(.semibold))
             HStack(alignment: .top, spacing: 6) {
                 ForEach(Self.all, id: \.weeks) { badge in

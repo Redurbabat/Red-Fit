@@ -614,7 +614,7 @@ private struct RFWaterBottle: View {
             .frame(width: 60)
         }
         .sheet(isPresented: $showGoal) {
-            RFWaterGoalSheet(model: model, current: goal).presentationDetents([.height(320)])
+            RFWaterGoalSheet(model: model, current: goal)
         }
     }
 }
@@ -628,6 +628,7 @@ struct RFWaterGoalSheet: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 22) {
+                if RFLook.current != .classic { RFGorillaPicture(pose: .water, height: 190) }
                 Text("\(Int(current)) ml")
                     .font(.system(size: 48, weight: .bold, design: .rounded)).monospacedDigit()
                     .contentTransition(.numericText())
@@ -660,6 +661,7 @@ struct RFWaterGoalSheet: View {
                 }
             }
         }
+        .presentationDetents(RFLook.current == .classic ? [.height(320)] : [.height(540)])
     }
 }
 

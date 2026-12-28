@@ -232,7 +232,7 @@ struct RFRootView: View {
                 }
                 .animation(.spring(response: 0.4, dampingFraction: 0.85), value: model.live)
             } else {
-                VStack(spacing: 22) { Image("REDFitBrand").resizable().scaledToFit().frame(width: 150, height: 150).clipShape(.rect(cornerRadius: 30)); ProgressView("Lokale Daten werden geladen …") }
+                VStack(spacing: 22) { if RFLook.current == .classic { Image("REDFitBrand").resizable().scaledToFit().frame(width: 150, height: 150).clipShape(.rect(cornerRadius: 30)) } else { RFGorillaPicture(pose: .portrait, height: 320).padding(.horizontal, 40) }; ProgressView("Lokale Daten werden geladen …") }
                     .frame(maxWidth: .infinity, maxHeight: .infinity).background(Color(.systemBackground))
             }
         }
@@ -534,7 +534,7 @@ private struct RFExerciseLibrary: View {
                 if let pick { Button { pick(ex) } label: { row(ex) }.accessibilityIdentifier("redfit-exercise-" + ex.id) }
                 else { NavigationLink { RFExerciseDetail(model: model, exercise: ex) } label: { row(ex) }.accessibilityIdentifier("redfit-exercise-" + ex.id) }
             }
-            if !loading && items.isEmpty && loadError == nil { ContentUnavailableView.search(text: query) }
+            if !loading && items.isEmpty && loadError == nil { RFEmptyScene(title: "Nichts gefunden", symbol: "magnifyingglass", text: query.isEmpty ? "Hier gibt es noch keine Übung." : "Keine Übung passt zu «\(query)». Versuche einen anderen Namen oder ein Gerät.", pose: .search) }
             if count > items.count { Text("\(count) Treffer · Suche verfeinern").font(.caption).foregroundStyle(.secondary) }
         }.listRowBackground(RFTheme.card) }.rfScreen().navigationTitle("Übungen").searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name oder Gerät")
             .task(id: query + (muscle ?? "")) {
@@ -651,6 +651,7 @@ private struct RFBackupView: View {
     @State private var preview: RFRecord?
     var body: some View {
         List { Group {
+            RFSceneHeader(pose: .chest)
             Section("Sichern") {
                 Button("Backup exportieren", systemImage: "square.and.arrow.up") { Task { do { let r = try await model.request("export", ["displayName": displayName]); document = RFJSONDocument(text: r["text"] as? String ?? ""); exporting = true } catch { model.error = error.localizedDescription } } }.disabled(model.pending > 0)
                 Text("Training, Ernährung, Wasser, Ziele, Einkaufsliste und dein Begrüßungsname werden gemeinsam gesichert. Eigene Fotos und Videos lassen sich zusätzlich über die bestehenden Werkzeuge exportieren.").font(.footnote).foregroundStyle(.secondary)

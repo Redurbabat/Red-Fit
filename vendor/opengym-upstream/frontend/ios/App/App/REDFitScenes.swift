@@ -29,7 +29,7 @@ extension View {
 /// Round and glass buttons give way under the finger and spring back.
 /// The drawn gorilla of an empty or finished page. He is drawn on black, so light mode gives him a dark stage.
 struct RFGorillaPicture: View {
-    enum Pose: String { case plan, train, proud, food, rest, sleep }
+    enum Pose: String { case plan, train, proud, food, rest, sleep, streak, heart, steps, record, harvest, chest, goal, search, mealplan, water, portrait }
     let pose: Pose
     var height: CGFloat = 260
     @Environment(\.colorScheme) private var scheme
@@ -38,6 +38,18 @@ struct RFGorillaPicture: View {
             .padding(.vertical, scheme == .dark ? 0 : 14)
             .background { if scheme != .dark { RoundedRectangle(cornerRadius: 24).fill(Color(red: 0.008, green: 0.035, blue: 0.012)) } }
             .accessibilityHidden(true)
+    }
+}
+/// The same drawing as a header inside a list or form: no card behind it. The classic look stays without.
+struct RFSceneHeader: View {
+    let pose: RFGorillaPicture.Pose
+    var height: CGFloat = 200
+    @Environment(\.dynamicTypeSize) private var type
+    var body: some View {
+        if RFLook.current != .classic {
+            Section { RFGorillaPicture(pose: pose, height: type.isAccessibilitySize ? height * 0.6 : height) }
+                .listRowBackground(Color.clear).listRowSeparator(.hidden).listRowInsets(EdgeInsets())
+        }
     }
 }
 struct RFEmptyScene: View {
@@ -445,7 +457,7 @@ private struct RFWaterScene: View {
         }
         // Arriving with a swipe sets the water in motion too.
         .onChange(of: visible) { _, now in if now { push = (.now, 0.035) } }
-        .sheet(isPresented: $showGoal) { RFWaterGoalSheet(model: model, current: goal).presentationDetents([.height(320)]) }
+        .sheet(isPresented: $showGoal) { RFWaterGoalSheet(model: model, current: goal) }
     }
 
     private func info(_ color: Color) -> some View {

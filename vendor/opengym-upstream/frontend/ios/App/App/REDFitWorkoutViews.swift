@@ -240,6 +240,11 @@ struct RFFinishCelebration: View {
     @State private var shown = false
 
     private var sets: Int { workout.records("entries").reduce(0) { $0 + $1.records("sets").filter { $0.bool("done") }.count } }
+    /// A record and a reached badge (lib/streak.js) get a picture of their own.
+    private var pose: RFGorillaPicture.Pose {
+        if (workout.raw["prs"] as? [Any])?.isEmpty == false { return .record }
+        return [4, 12, 26, 52, 104].contains(streak) ? .streak : .proud
+    }
     private var minutes: Int { Int(max(0, workout.number("end") - workout.number("start")) / 60000) }
 
     var body: some View {
@@ -251,7 +256,7 @@ struct RFFinishCelebration: View {
                         Image(systemName: "trophy.fill").font(.system(size: 64)).foregroundStyle(.yellow)
                             .symbolEffect(.bounce, value: shown)
                     } else {
-                        RFGorillaPicture(pose: .proud, height: type.isAccessibilitySize ? 130 : 280)
+                        RFGorillaPicture(pose: pose, height: type.isAccessibilitySize ? 130 : 280)
                             .scaleEffect(shown || reduceMotion ? 1 : 0.9, anchor: .bottom).opacity(shown || reduceMotion ? 1 : 0)
                             .animation(reduceMotion ? nil : .spring(response: 0.7, dampingFraction: 0.8), value: shown)
                     }

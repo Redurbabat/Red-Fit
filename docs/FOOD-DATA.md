@@ -9,7 +9,7 @@ cutting out a photo all happen on the iPhone; nothing about a meal leaves it.
 |---|---|---|
 | 1'246 basic foods | [Schweizer Nährwertdatenbank](https://naehrwertdaten.ch/de/) V 7.1, Federal Food Safety and Veterinary Office (BLV) | free use, also commercial, with the source named |
 | 115'090 packaged products with barcode | [Open Food Facts](https://world.openfoodfacts.org/data): sold in Switzerland, or scanned more than twice in DE/AT/LI | Open Database License (ODbL), attribution and share-alike for the database |
-| 83 food pictures and the empty plate, 6 gorilla drawings (`RFGorilla-*`) | generated with Google Flow (Nano Banana 3, then 2.1) for this app, from text only | no pictures or data of the user were uploaded |
+| 155 food pictures and the empty plate, 17 gorilla drawings (`RFGorilla-*`) | generated with Google Flow (Nano Banana 3, then 2.1) for this app, from text only | no pictures or data of the user were uploaded |
 | Pictures of single foods | the user's own photos, cut out with Vision on the phone | stay in Application Support |
 
 If the app is ever published, the first two sources also have to be named inside the app.
@@ -25,7 +25,7 @@ An unknown barcode is entered once by hand; it becomes an own food and the next 
 ## Rebuild the pictures
 
 `tools/food/cut-series.swift <list.txt> <out-dir>` cuts the foods out of the 2 by 2 and 3 by 3 pictures. The files in
-`App/food/<name>.heic` belong to the rows of `RFFoodPhoto.table`. Foods that lie on the plate have no plate of their own;
+`App/food/<name>.heic` belong to the rows of `RFFoodPhoto.table` and `RFFoodPhoto.dishes` (dishes are looked up first). Foods that lie on the plate have no plate of their own;
 drinks and bowls bring theirs and stand beside it. `single` rows show one piece, so two pieces show twice; other foods
 are a heap that grows. `tools/food/fade-black.swift` turns the black ground of the gorilla drawings transparent.
 

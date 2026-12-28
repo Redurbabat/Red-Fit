@@ -208,10 +208,11 @@ struct RFFoodStage: View {
             }
             if !empty && results.isEmpty && searched == query {
                 VStack(spacing: 12) {
+                    if RFLook.current != .classic { RFGorillaPicture(pose: .search, height: 190) }
                     Text("Nichts gefunden").font(.headline)
                     Text("Scanne die Packung oder trage es selbst ein.").font(.subheadline).foregroundStyle(.secondary)
                     Button("Selbst eintragen") { sheet = .create("") }.buttonStyle(.glass)
-                }.padding(.top, 50)
+                }.padding(.top, 20)
             }
         }.padding(.horizontal, 20)
     }

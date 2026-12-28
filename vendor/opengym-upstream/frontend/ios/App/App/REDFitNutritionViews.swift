@@ -294,6 +294,7 @@ struct RFNutritionHistory: View {
     /// One card instead of four empty ones, with the way to the newest entries.
     private func nothing(_ newest: Date?, _ today: Date) -> some View {
         VStack(alignment: .leading, spacing: 14) {
+            if RFLook.current != .classic { RFGorillaPicture(pose: .harvest, height: 230) }
             Text("Hier ist nichts eingetragen").font(.headline)
             Text(newest.map { "Dein letzter Eintrag ist vom " + $0.formatted(.dateTime.day().month(.wide).year()) + "." } ?? "Sobald du Mahlzeiten einträgst, siehst du sie hier.")
                 .font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -540,7 +541,7 @@ struct RFMealImport: View {
             if let found {
                 let apps = Dictionary(grouping: found, by: \.app).sorted { $0.key < $1.key }
                 if apps.isEmpty {
-                    Section { Text("Keine Mahlzeiten in Apple Health gefunden.").foregroundStyle(.secondary) }
+                    Section { RFEmptyScene(title: "Nichts gefunden", symbol: "magnifyingglass", text: "Keine Mahlzeiten in Apple Health gefunden.", pose: .search) }
                 }
                 ForEach(apps, id: \.key) { app, meals in
                     Section(app) {
@@ -721,10 +722,16 @@ private struct RFMealPlanView: View {
     @ObservedObject var model: RFAppModel
     @State private var from = Date()
     @State private var planning = false
+    private var week: [RFRecord] {
+        let end = Calendar.current.date(byAdding: .day, value: 7, to: from) ?? from
+        return model.data.record("nutrition").records("plans").filter { $0.string("date") >= RFDay.key(from) && $0.string("date") < RFDay.key(end) }
+    }
     var body: some View {
         List { Group {
             Section { DatePicker("Woche ab", selection: $from, displayedComponents: .date); Button("Mahlzeit planen", systemImage: "plus") { planning = true }; NavigationLink("Einkaufsliste") { RFShoppingView(model: model, initialDate: from) } }
-            ForEach(0..<7, id: \.self) { offset in
+            // Seven empty days say nothing: one picture for a week without a plan.
+            if RFLook.current != .classic && (week.isEmpty || RFEmptyScene.forced) { RFEmptyScene(title: "Noch nichts geplant", symbol: "calendar", text: "Plane Mahlzeiten für diese Woche. Die Einkaufsliste entsteht daraus von selbst.", pose: .mealplan) }
+            else { ForEach(0..<7, id: \.self) { offset in
                 let day = Calendar.current.date(byAdding: .day, value: offset, to: from) ?? from
                 let plans = model.data.record("nutrition").records("plans").filter { $0.string("date") == RFDay.key(day) }
                 Section(day.formatted(.dateTime.weekday(.wide).day().month(.abbreviated))) {
@@ -738,7 +745,7 @@ private struct RFMealPlanView: View {
                         }
                     }
                 }
-            }
+            } }
         }.listRowBackground(RFTheme.card) }.rfScreen().navigationTitle("Essensplan").sheet(isPresented: $planning) { RFMealEditor(model: model, date: from, planned: true) }
     }
 }
@@ -780,6 +787,7 @@ struct RFGoalsView: View {
     @State private var message = ""
     var body: some View {
         Form {
+            RFSceneHeader(pose: .goal)
             Section("Tägliche Ziele ab heute") {
                 RFLabeledNumber(label: "Kalorien (kcal)", text: $kcal)
                 RFLabeledNumber(label: "Protein (g)", text: $protein)
