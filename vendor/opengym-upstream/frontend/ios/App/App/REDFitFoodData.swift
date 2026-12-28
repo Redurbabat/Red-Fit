@@ -161,6 +161,7 @@ enum RFFoodPhoto {
     /// Dishes and products with a picture of their own, looked up before the plain foods. `x` must be the first word and stand
     /// alone (in "Joghurt Honig" the honey is only the flavour), `!x` counts anywhere ("Paprika Chips"), `x+y` needs all its words.
     private static let dishes: [Row] = [
+        r("chips", 30, 30, "Handvoll", "Handvoll", ["!*chips"]),
         r("bar", 35, 35, "Riegel", "Riegel", ["!*riegel"], single: true, not: ["kinder", "duplo", "glaceriegel", "schoko*", "chocolat*", "caramel*"]),
         r("ricecakes", 16, 8, "Waffel", "Waffeln", ["!*reiswaffel", "!*reiswaffeln", "!maiswaffel", "!maiswaffeln"]),
         r("cornflakes", 40, 40, "Schale", "Schalen", ["!cornflakes"], .bowl),
@@ -194,7 +195,7 @@ enum RFFoodPhoto {
         r("milkshake", 300, 300, "Glas", "Gläser", ["milchshake", "milkshake", "erdbeershake", "erdbeermilch"], .drink, single: true),
         r("sparkling", 250, 250, "Glas", "Gläser", ["mineralwasser+mit+kohlensaure", "sprudel"], .drink, single: true),
         r("cheese", 40, 40, "Stück", "Stücke", ["limburger", "freiburger"], single: true),
-        r("chips", 30, 30, "Handvoll", "Handvoll", ["!*chips"]), r("popcorn", 20, 10, "Handvoll", "Handvoll", ["!popcorn"]),
+        r("popcorn", 20, 10, "Handvoll", "Handvoll", ["!popcorn"]),
         r("pretzel", 85, 85, "Brezel", "Brezeln", ["!*brezel", "!*brezeln", "bretzel"], single: true), r("crispbread", 20, 10, "Scheibe", "Scheiben", ["!knackebrot"]),
         r("gummies", 30, 30, "Handvoll", "Handvoll", ["!gummibonbon*", "!gummibar*", "!goldbaren"]),
         r("waffle", 75, 75, "Waffel", "Waffeln", ["waffel", "waffeln"], single: true), r("tart", 120, 120, "Stück", "Stücke", ["!apfelwahe", "!apfelkuchen", "!apfeltarte"], single: true),

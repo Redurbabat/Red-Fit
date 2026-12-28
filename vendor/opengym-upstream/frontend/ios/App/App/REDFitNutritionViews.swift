@@ -786,8 +786,8 @@ struct RFGoalsView: View {
     @State private var water = ""
     @State private var message = ""
     var body: some View {
-        Form {
-            RFSceneHeader(pose: .goal)
+        Form { Group {
+            RFSceneHeader(pose: .goal, height: 260)
             Section("Tägliche Ziele ab heute") {
                 RFLabeledNumber(label: "Kalorien (kcal)", text: $kcal)
                 RFLabeledNumber(label: "Protein (g)", text: $protein)
@@ -801,7 +801,7 @@ struct RFGoalsView: View {
             }
             if !message.isEmpty { Text(message).foregroundStyle(.secondary) }
             Section { Text("Die App gibt keine Werte vor. Trage deine eigenen Ziele ein; bisherige Einträge bleiben unverändert.").font(.footnote).foregroundStyle(.secondary) }
-        }.rfScreen().navigationTitle("Ernährungsziele").onAppear { let goal = model.data.record("goal"); kcal = String(Int(goal.number("kcal"))); protein = String(Int(goal.number("protein"))); carbs = String(Int(goal.number("carbs"))); fat = String(Int(goal.number("fat"))); water = String(Int(goal.number("water"))) }
+        }.listRowBackground(RFTheme.card) }.rfScreen().navigationTitle("Ernährungsziele").onAppear { let goal = model.data.record("goal"); kcal = String(Int(goal.number("kcal"))); protein = String(Int(goal.number("protein"))); carbs = String(Int(goal.number("carbs"))); fat = String(Int(goal.number("fat"))); water = String(Int(goal.number("water"))) }
     }
 }
 

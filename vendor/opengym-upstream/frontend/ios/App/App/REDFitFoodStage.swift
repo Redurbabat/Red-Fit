@@ -208,7 +208,7 @@ struct RFFoodStage: View {
             }
             if !empty && results.isEmpty && searched == query {
                 VStack(spacing: 12) {
-                    if RFLook.current != .classic { RFGorillaPicture(pose: .search, height: 190) }
+                    if RFLook.current != .classic { RFGorillaPicture(pose: .search, height: 250) }
                     Text("Nichts gefunden").font(.headline)
                     Text("Scanne die Packung oder trage es selbst ein.").font(.subheadline).foregroundStyle(.secondary)
                     Button("Selbst eintragen") { sheet = .create("") }.buttonStyle(.glass)
@@ -524,13 +524,20 @@ struct RFPlateView: View {
                 let side = plate * spots.size * swell(item)
                 piece(item, side).offset(x: centre + spots.at[i].x * plate, y: spots.at[i].y * high - plate * 0.015).zIndex(1 + spots.at[i].y)
             }
-            let shown = Array(beside.prefix(3)), alone = on.isEmpty
+            // Bowls and drinks: a column of up to four beside the plate, or up to two rows of three without one.
+            let alone = on.isEmpty, shown = Array(beside.prefix(alone ? 6 : 4)), count = shown.count, rows = alone && count > 3 ? 2 : 1
             ForEach(Array(shown.enumerated()), id: \.element.id) { i, item in
-                let side = alone ? width * (shown.count == 1 ? 0.52 : 0.3) : width * (shown.count == 1 ? 0.27 : 0.21)
-                let slot = CGFloat(i) - CGFloat(shown.count - 1) / 2
+                let side = width * (alone ? (count == 1 ? 0.52 : rows == 1 ? 0.3 : 0.27) : (count == 1 ? 0.27 : count == 4 ? 0.165 : 0.21))
+                let inRow = alone ? (i < 3 ? min(3, count) : count - 3) : count, slot = CGFloat(alone ? i % 3 : i) - CGFloat(inRow - 1) / 2
                 piece(item, side)
-                    .offset(x: alone ? slot * width * 0.29 : width / 2 - side * 0.46, y: alone ? 0 : shown.count == 1 ? -height * 0.24 : slot * side * 1.05)
+                    .offset(x: alone ? slot * width * 0.29 : width / 2 - side * (count == 4 ? 0.52 : 0.46),
+                            y: alone ? (rows == 1 ? 0 : (i < 3 ? -0.135 : 0.135) * width) : count == 1 ? -height * 0.24 : slot * side * 1.05)
                     .zIndex(2 + Double(i))
+            }
+            if beside.count > count {
+                Text("+\(beside.count - count)").font(.footnote.weight(.bold)).foregroundStyle(.white).padding(.horizontal, 8).padding(.vertical, 3)
+                    .background(.black.opacity(0.72), in: .capsule).offset(x: width / 2 - 20, y: height / 2 - 8).zIndex(9)
+                    .accessibilityLabel("\(beside.count - count) weitere daneben")
             }
         }
         .frame(width: width, height: height)
