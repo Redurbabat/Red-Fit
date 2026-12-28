@@ -639,7 +639,7 @@ private struct RFPlateScene: View {
             LinearGradient(colors: [RFTheme.background, Color(hue: plate.hue / 360, saturation: scheme == .dark ? 0.85 : 0.22, brightness: scheme == .dark ? 0.3 : 0.94), RFTheme.background], startPoint: .top, endPoint: .bottom)
                 .animation(.easeInOut(duration: 0.6), value: current)
         }
-        .sheet(isPresented: $addMeal) { RFMealEditor(model: model, date: .now, planned: false, meal: plate.type) }
+        .sheet(isPresented: $addMeal) { RFFoodStage(model: model, date: .now, meal: plate.type) }
         .sheet(isPresented: $showWeek) {
             NavigationStack {
                 RFNutritionWeek(model: model).padding(20).navigationTitle("Deine Woche").navigationBarTitleDisplayMode(.inline)

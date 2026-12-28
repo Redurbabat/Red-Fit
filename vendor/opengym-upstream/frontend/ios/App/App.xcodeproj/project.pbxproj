@@ -18,8 +18,11 @@
 		1711DB6F0AB6EEE22E45A931 /* ru.lproj in Resources */ = {isa = PBXBuildFile; fileRef = 1BA3BC3E83F1397EE12A5DF4 /* ru.lproj */; };
 		A1F1700000000000000000E1 /* REDFitHealth.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F1700000000000000000E2 /* REDFitHealth.swift */; };
 		A1F1700000000000000000E3 /* HealthDayCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F1700000000000000000E4 /* HealthDayCore.swift */; };
+		5A7C11E0AA9E4B7D9F01BB05 /* FoodCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A7C11E0AA9E4B7D9F01BB06 /* FoodCore.swift */; };
 		1CCCBD3CCAA9E545EA5FFCC6 /* REDFitBodyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E392929A100979F72F98922 /* REDFitBodyView.swift */; };
 		5A7C11E0AA9E4B7D9F01AA01 /* REDFitAnalyzerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A7C11E0AA9E4B7D9F01AA02 /* REDFitAnalyzerView.swift */; };
+		5A7C11E0AA9E4B7D9F01BB03 /* REDFitFoodStage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A7C11E0AA9E4B7D9F01BB04 /* REDFitFoodStage.swift */; };
+		5A7C11E0AA9E4B7D9F01BB01 /* REDFitFoodData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A7C11E0AA9E4B7D9F01BB02 /* REDFitFoodData.swift */; };
 		A1F1700000000000000000A2 /* REDFitScenes.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F1700000000000000000B2 /* REDFitScenes.swift */; };
 		A1F1700000000000000000C1 /* REDFitMuscleFigure.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F1700000000000000000D1 /* REDFitMuscleFigure.swift */; };
 		A1F1700000000000000000A3 /* REDFitDemo.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F1700000000000000000B3 /* REDFitDemo.swift */; };
@@ -50,6 +53,7 @@
 		505B08531809844E3BA03B53 /* zh-Hans.lproj in Resources */ = {isa = PBXBuildFile; fileRef = 6EEE83865BAB8283B0D30377 /* zh-Hans.lproj */; };
 		50B271D11FEDC1A000F3C39B /* public in Resources */ = {isa = PBXBuildFile; fileRef = 50B271D01FEDC1A000F3C39B /* public */; };
 		A1F1700000000000000000C2 /* muscle-figure in Resources */ = {isa = PBXBuildFile; fileRef = A1F1700000000000000000D2 /* muscle-figure */; };
+		5A7C11E0AA9E4B7D9F01BB07 /* food in Resources */ = {isa = PBXBuildFile; fileRef = 5A7C11E0AA9E4B7D9F01BB08 /* food */; };
 		5567A0B5B034263ABCC265E2 /* tr.lproj in Resources */ = {isa = PBXBuildFile; fileRef = 552CED8148AC4F0AA93C4175 /* tr.lproj */; };
 		5B9B3771C8948C051048C6A9 /* zh-Hant.lproj in Resources */ = {isa = PBXBuildFile; fileRef = 1261FD5C44AA38F2B8C84A79 /* zh-Hant.lproj */; };
 		5EA5C55092F4EA6CC7524589 /* es.lproj in Resources */ = {isa = PBXBuildFile; fileRef = 84C165F69D0ACCE2153228F0 /* es.lproj */; };
@@ -253,8 +257,11 @@
 		2CFD324CCF4599092CA2C1C5 /* WidgetState.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WidgetState.swift; sourceTree = "<group>"; };
 		A1F1700000000000000000E2 /* REDFitHealth.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = REDFitHealth.swift; sourceTree = "<group>"; };
 		A1F1700000000000000000E4 /* HealthDayCore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HealthDayCore.swift; path = ../WatchCore/Sources/WatchCore/HealthDayCore.swift; sourceTree = "<group>"; };
+		5A7C11E0AA9E4B7D9F01BB06 /* FoodCore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = FoodCore.swift; path = ../WatchCore/Sources/WatchCore/FoodCore.swift; sourceTree = "<group>"; };
 		2E392929A100979F72F98922 /* REDFitBodyView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = REDFitBodyView.swift; sourceTree = "<group>"; };
 		5A7C11E0AA9E4B7D9F01AA02 /* REDFitAnalyzerView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = REDFitAnalyzerView.swift; sourceTree = "<group>"; };
+		5A7C11E0AA9E4B7D9F01BB04 /* REDFitFoodStage.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = REDFitFoodStage.swift; sourceTree = "<group>"; };
+		5A7C11E0AA9E4B7D9F01BB02 /* REDFitFoodData.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = REDFitFoodData.swift; sourceTree = "<group>"; };
 		A1F1700000000000000000B2 /* REDFitScenes.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = REDFitScenes.swift; sourceTree = "<group>"; };
 		A1F1700000000000000000D1 /* REDFitMuscleFigure.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = REDFitMuscleFigure.swift; sourceTree = "<group>"; };
 		A1F1700000000000000000B3 /* REDFitDemo.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = REDFitDemo.swift; sourceTree = "<group>"; };
@@ -275,6 +282,7 @@
 		504EC3131FED79650016851F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		50B271D01FEDC1A000F3C39B /* public */ = {isa = PBXFileReference; lastKnownFileType = folder; path = public; sourceTree = "<group>"; };
 		A1F1700000000000000000D2 /* muscle-figure */ = {isa = PBXFileReference; lastKnownFileType = folder; path = "muscle-figure"; sourceTree = "<group>"; };
+		5A7C11E0AA9E4B7D9F01BB08 /* food */ = {isa = PBXFileReference; lastKnownFileType = folder; path = food; sourceTree = "<group>"; };
 		516082791D48CDCBE60E43C7 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = Platforms/WatchOS.platform/Developer/SDKs/WatchOS11.0.sdk/System/Library/Frameworks/SwiftUI.framework; sourceTree = DEVELOPER_DIR; };
 		552CED8148AC4F0AA93C4175 /* tr.lproj */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder; path = tr.lproj; sourceTree = "<group>"; };
 		55581742EEFDD3D3BFD2A003 /* SessionCore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SessionCore.swift; sourceTree = "<group>"; };
@@ -595,6 +603,7 @@
 				2FAD9762203C412B000D30F8 /* config.xml */,
 				50B271D01FEDC1A000F3C39B /* public */,
 				A1F1700000000000000000D2 /* muscle-figure */,
+				5A7C11E0AA9E4B7D9F01BB08 /* food */,
 				FE7176FEE8D70B15134C0627 /* REDFitNativeApp.swift */,
 				9596E57D57BB4411186C728B /* REDFitNutritionViews.swift */,
 				4F5447FEC680D8F590073C87 /* REDFitRealityCoach.swift */,
@@ -603,8 +612,11 @@
 				A0FC736CECFE9301C89C3162 /* REDFitGarminLink.swift */,
 				2E392929A100979F72F98922 /* REDFitBodyView.swift */,
 				5A7C11E0AA9E4B7D9F01AA02 /* REDFitAnalyzerView.swift */,
+				5A7C11E0AA9E4B7D9F01BB04 /* REDFitFoodStage.swift */,
+				5A7C11E0AA9E4B7D9F01BB02 /* REDFitFoodData.swift */,
 				A1F1700000000000000000E2 /* REDFitHealth.swift */,
 				A1F1700000000000000000E4 /* HealthDayCore.swift */,
+				5A7C11E0AA9E4B7D9F01BB06 /* FoodCore.swift */,
 				A1F1700000000000000000B2 /* REDFitScenes.swift */,
 				A1F1700000000000000000D1 /* REDFitMuscleFigure.swift */,
 				A1F1700000000000000000B3 /* REDFitDemo.swift */,
@@ -935,6 +947,7 @@
 				504EC3121FED79650016851F /* LaunchScreen.storyboard in Resources */,
 				50B271D11FEDC1A000F3C39B /* public in Resources */,
 				A1F1700000000000000000C2 /* muscle-figure in Resources */,
+				5A7C11E0AA9E4B7D9F01BB07 /* food in Resources */,
 				504EC30F1FED79650016851F /* Assets.xcassets in Resources */,
 				50379B232058CBB4000EE86E /* capacitor.config.json in Resources */,
 				504EC30D1FED79650016851F /* Main.storyboard in Resources */,
@@ -1090,8 +1103,11 @@
 				4A885B196837001DBEF6C9A1 /* REDFitGarminLink.swift in Sources */,
 				1CCCBD3CCAA9E545EA5FFCC6 /* REDFitBodyView.swift in Sources */,
 				5A7C11E0AA9E4B7D9F01AA01 /* REDFitAnalyzerView.swift in Sources */,
+				5A7C11E0AA9E4B7D9F01BB03 /* REDFitFoodStage.swift in Sources */,
+				5A7C11E0AA9E4B7D9F01BB01 /* REDFitFoodData.swift in Sources */,
 				A1F1700000000000000000E1 /* REDFitHealth.swift in Sources */,
 				A1F1700000000000000000E3 /* HealthDayCore.swift in Sources */,
+				5A7C11E0AA9E4B7D9F01BB05 /* FoodCore.swift in Sources */,
 				A1F1700000000000000000A2 /* REDFitScenes.swift in Sources */,
 				A1F1700000000000000000C1 /* REDFitMuscleFigure.swift in Sources */,
 				A1F1700000000000000000A3 /* REDFitDemo.swift in Sources */,

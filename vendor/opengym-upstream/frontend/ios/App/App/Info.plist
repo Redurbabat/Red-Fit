@@ -101,7 +101,7 @@
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Used to reach your own RED Fit server or AI model on your home network, when you connect one.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Used to scan your gym membership QR code, to take a photo or video of an exercise you add yourself, and to film a set so you can check your form.</string>
+	<string>RED Fit liest damit Codes (Lebensmittel, Studio-Ausweis), macht Fotos von Essen und eigenen Übungen und filmt einen Satz zur Kontrolle. Alles bleibt auf dem iPhone.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Used to record the sound of a video you take of an exercise you add yourself or of a set you film.</string>
 	<key>BAAppGroupID</key>

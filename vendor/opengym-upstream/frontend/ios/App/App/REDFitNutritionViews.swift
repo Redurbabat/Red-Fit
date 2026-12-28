@@ -157,7 +157,7 @@ struct RFNutritionView: View {
                 if model.data.record("nutrition").records("foods").isEmpty { Text("Lege ein Lebensmittel mit den Nährwerten seiner Verpackung an.").foregroundStyle(.secondary) }
             }
         }.listRowBackground(RFTheme.card) }.rfScreen().navigationTitle("Ernährung").accessibilityIdentifier("redfit-native-nutrition")
-            .sheet(item: $addMeal) { RFMealEditor(model: model, date: day, planned: false, meal: $0.id) }
+            .sheet(item: $addMeal) { RFFoodStage(model: model, date: day, meal: $0.id) }
             .sheet(isPresented: $addFood) { RFFoodEditor(model: model) }
             .sheet(isPresented: $addRecipe) { RFRecipeEditor(model: model) }
     }
@@ -602,8 +602,11 @@ extension RFAppModel {
     }
 }
 
-private struct RFFoodEditor: View {
+struct RFFoodEditor: View {
     @ObservedObject var model: RFAppModel
+    /// The scanned number of a product the food list does not know.
+    var code = ""
+    var saved: ((RFStageFood) -> Void)?
     @Environment(\.dismiss) var dismiss
     @State private var name = ""
     @State private var kcal = ""
@@ -625,11 +628,11 @@ private struct RFFoodEditor: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button("Speichern") { save() }.disabled(model.pending > 0 || name.trimmingCharacters(in: .whitespaces).isEmpty) }
             }
-        }
+        }.onAppear { if barcode.isEmpty { barcode = code } }
     }
     private func save() {
         guard let k = RFNumber(kcal), let p = RFNumber(protein), let c = RFNumber(carbs), let f = RFNumber(fat) else { model.error = "Bitte alle Nährwerte als Zahlen eingeben."; return }
-        model.perform("food", ["food": ["id": UUID().uuidString, "name": name, "kcal100": k, "protein100": p, "carbs100": c, "fat100": f, "barcode": barcode]]) { dismiss() }
+        model.perform("food", ["food": ["id": UUID().uuidString, "name": name, "kcal100": k, "protein100": p, "carbs100": c, "fat100": f, "barcode": barcode]]) { dismiss(); saved?(RFStageFood(name: name.trimmingCharacters(in: .whitespaces), kcal: k, protein: p, carbs: c, fat: f, code: FoodCore.productNumber(barcode), grams: RFFoodPhoto.portion(name))) }
     }
 }
 
