@@ -662,6 +662,8 @@ struct RFWaterGoalSheet: View {
             }
         }
         .presentationDetents(RFLook.current == .classic ? [.height(320)] : [.height(540)])
+        // On glass the blue water shines through: the drawing turns muddy and the green amounts are hard to read.
+        .presentationBackground(RFTheme.background)
     }
 }
 

@@ -577,6 +577,8 @@ final class REDFitSwiftUIUITests: XCTestCase {
     }
     private func scroll(to element: XCUIElement) {
         for _ in 0..<16 where !(element.exists && element.isHittable && element.frame.maxY < app.frame.height - 110) {
+            // Far away: go fast. Close by: small steps, so it is not passed.
+            if !element.exists { app.swipeUp(velocity: .fast); continue }
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)))
         }
     }
@@ -627,6 +629,36 @@ final class REDFitSwiftUIUITests: XCTestCase {
             XCTAssertTrue(find.waitForExistence(timeout: 8)); sleep(1); if n % 2 == 1 { shot("redfit-scene-plate-\(n)") }
         }
         app.buttons["redfit-stage-close"].tap()
+    }
+    /// The drawings are made for black: in light mode they stand on their own dark stage.
+    func testNewScenesInLight() {
+        app.launchArguments.append("-REDFitEmptyPages")
+        start(); design("Hell")
+        app.tabBars.buttons["Mehr"].tap()
+        let backup = app.buttons["Backup & Datenübernahme"].firstMatch
+        scroll(to: backup); backup.tap(); XCTAssertTrue(app.buttons["Backup exportieren"].waitForExistence(timeout: 10)); sleep(1); shot("redfit-light-backup")
+        app.navigationBars.buttons.firstMatch.tap(); app.tabBars.buttons["Ernährung"].tap()
+        let goals = app.buttons["Ernährungsziele"].firstMatch
+        XCTAssertTrue(app.buttons["Woche vor"].waitForExistence(timeout: 10)); scroll(to: goals); goals.tap()
+        XCTAssertTrue(app.buttons["Ziele speichern"].waitForExistence(timeout: 10)); sleep(1); shot("redfit-light-goals"); app.navigationBars.buttons.firstMatch.tap()
+        let plan = app.buttons["Wochen-Essensplan"].firstMatch
+        XCTAssertTrue(plan.waitForExistence(timeout: 10)); scroll(to: plan); plan.tap()
+        XCTAssertTrue(app.staticTexts["Noch nichts geplant"].waitForExistence(timeout: 10)); sleep(1); shot("redfit-light-mealplan"); app.navigationBars.buttons.firstMatch.tap()
+        let add = app.buttons["redfit-add-Snack"]
+        for _ in 0..<16 where !(add.exists && add.isHittable) { app.swipeDown() }
+        add.tap()
+        let find = app.buttons["redfit-stage-find"], search = app.textFields["redfit-stage-search"]
+        for (n, food) in ["honig", "hummus", "risotto", "rivella", "sushi", "ketchup"].enumerated() {
+            XCTAssertTrue(find.waitForExistence(timeout: 10)); find.tap(); XCTAssertTrue(search.waitForExistence(timeout: 5)); search.tap(); search.typeText(food)
+            let hit = app.buttons.matching(NSPredicate(format: "identifier == %@ AND label CONTAINS[c] %@", "redfit-stage-result", food)).firstMatch
+            XCTAssertTrue(hit.waitForExistence(timeout: 8), food); hit.tap(); XCTAssertTrue(find.waitForExistence(timeout: 8)); sleep(1); if n > 2 { shot("redfit-light-plate-\(n)") }
+        }
+        app.buttons["redfit-stage-close"].tap(); app.terminate(); start(); design("Dunkel")
+    }
+    private func design(_ name: String) {
+        app.tabBars.buttons["Mehr"].tap()
+        let picker = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Design")).firstMatch
+        XCTAssertTrue(picker.waitForExistence(timeout: 10)); picker.tap(); app.buttons[name].firstMatch.tap(); sleep(1)
     }
     /// The scenes behind Mehr, on the body page, in the exercise search and on the water goal.
     func testNewScenesOnTheOtherPages() {
