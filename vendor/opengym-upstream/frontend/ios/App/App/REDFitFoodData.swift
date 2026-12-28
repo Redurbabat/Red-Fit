@@ -85,8 +85,11 @@ enum RFFoodPhoto {
     private static let table: [(file: String, grams: Double, words: [String])] = [
         ("oats", 60, ["haferfl*", "hafer", "haferbrei", "porridge", "oatmeal", "*haferflocken", "*muesli", "musli", "*musli", "granola"]),
         ("yogurt-berry", 180, ["erdbeerjoghurt", "beerenjoghurt", "fruchtjoghurt"]),
-        ("yogurt", 180, ["*joghurt", "*jogurt", "*yogurt", "*yoghurt", "yogourt", "yaourt", "skyr", "*quark", "seré", "sere"]),
+        ("yogurt", 180, ["*joghurt", "*jogurt", "*yogurt", "*yoghurt", "yogourt", "yaourt", "skyr"]),
+        ("cottage", 150, ["*quark", "sere", "huttenkase", "cottage", "frischkase"]),
+        ("milk", 200, ["milch", "vollmilch", "magermilch", "drinkmilch", "lait"]),
         ("salmon", 150, ["lachs", "lachsfilet", "saumon", "salmon", "*lachs"]),
+        ("tuna", 120, ["thunfisch", "thon", "tuna"]),
         ("rice", 200, ["reis", "riz", "rice", "basmatireis", "*reis", "risotto"]),
         ("broccoli", 150, ["broccoli", "brokkoli", "brocoli"]),
         ("omelette", 120, ["omelett*", "ruhrei", "ruhreier"]),
@@ -94,29 +97,33 @@ enum RFFoodPhoto {
         ("eggs", 60, ["ei", "eier", "huhnerei", "huhnereier", "oeuf", "oeufs", "eggs"]),
         ("steak", 180, ["steak", "*steak", "entrecote", "rindsfilet", "rindfleisch", "rind"]),
         ("spaghetti", 200, ["spaghetti", "bolognese"]),
-        ("pasta", 200, ["pasta", "teigwaren", "nudeln", "penne", "tagliatelle", "carbonara", "*nudeln"]),
-        ("drumsticks", 150, ["pouletschenkel", "pouletflugeli", "chicken wings"]),
-        ("chicken", 150, ["poulet", "pouletbrust*", "huhn", "hahnchen*", "pouletschnitzel", "chicken", "pouletgeschnetzeltes"]),
-        ("burger", 220, ["*burger"]), ("hotdog", 150, ["hotdog"]), ("taco", 150, ["taco", "tacos"]),
+        ("pasta", 200, ["pasta", "teigwaren", "nudeln", "penne", "tagliatelle", "*nudeln"]),
+        ("chicken", 150, ["poulet", "pouletbrust*", "huhn", "hahnchen*", "pouletschnitzel", "chicken", "pouletgeschnetzeltes", "truthahn", "trutenbrust"]),
+        ("burger", 220, ["*burger"]), ("hotdog", 150, ["hotdog"]), ("taco", 150, ["taco", "tacos"]), ("pizza", 350, ["pizza"]),
         ("mash", 200, ["kartoffelstock", "kartoffelpuree"]),
         ("potatoes", 200, ["kartoffel", "kartoffeln", "pellkartoffeln", "geschwellti"]),
         ("ham", 60, ["schinken", "*schinken", "jambon"]),
         ("cheese", 40, ["kase", "emmentaler", "gruyere", "appenzeller", "tilsiter", "fromage", "hartkase", "halbhartkase"]),
+        ("tofu", 120, ["tofu"]), ("lentils", 150, ["linse", "linsen", "lentilles"]), ("soup", 300, ["kurbissuppe", "karottensuppe", "gemusesuppe"]),
         ("carrot", 100, ["karotte", "karotten", "ruebli", "rubli", "mohre", "mohren", "carottes"]),
         ("pepper", 120, ["peperoni", "paprika"]), ("zucchini", 150, ["zucchini", "zucchetti", "courgette"]),
-        ("tomatoes", 120, ["tomate", "tomaten", "tomates", "cherrytomaten"]),
-        ("avocado", 80, ["avocado", "avocados"]), ("apple", 150, ["apfel", "pomme"]), ("mango", 150, ["mango"]),
+        ("tomatoes", 120, ["tomate", "tomaten", "tomates", "cherrytomaten"]), ("salad", 100, ["salat", "blattsalat", "kopfsalat", "*salat"]),
+        ("avocado", 80, ["avocado", "avocados"]), ("banana", 120, ["banane", "bananen", "banana", "bananes"]), ("apple", 150, ["apfel", "pomme"]), ("mango", 150, ["mango"]),
         ("orange", 150, ["orange", "orangen", "mandarine", "clementine"]), ("grapes", 120, ["traube", "trauben", "weintrauben"]),
-        ("strawberry", 125, ["erdbeere", "erdbeeren", "fraises"]), ("fruitsalad", 200, ["fruchtsalat"]),
-        ("juice", 250, ["orangensaft"]), ("coffee", 200, ["kaffee", "cappuccino", "latte", "milchkaffee"]), ("beer", 330, ["bier", "lagerbier"]),
-        ("shake", 300, ["milchshake", "erdbeermilch"]), ("cookie", 30, ["cookie", "cookies", "biscuit"]), ("donut", 60, ["donut", "donuts", "berliner"]),
-        ("icecream", 120, ["glace", "eis", "rahmglace", "vanilleglace"]),
+        ("strawberry", 125, ["erdbeere", "erdbeeren", "fraises"]), ("blueberries", 125, ["heidelbeere", "heidelbeeren", "blaubeeren", "myrtilles"]), ("fruitsalad", 200, ["fruchtsalat"]),
+        ("bread", 80, ["brot", "*brot", "pain", "toast"]), ("croissant", 60, ["croissant", "gipfeli", "buttergipfel"]),
+        ("nuts", 30, ["nusse", "mandel", "mandeln", "baumnuss", "baumnusse", "walnuss", "walnusse", "amandes"]), ("chocolate", 30, ["schokolade", "*schokolade", "chocolat"]),
+        ("juice", 250, ["orangensaft"]), ("coffee", 200, ["kaffee", "cappuccino", "latte", "milchkaffee"]),
+        ("shake", 300, ["proteinshake", "schokodrink", "schokoladenmilch", "schokomilch"]), ("cookie", 30, ["cookie", "cookies"]), ("donut", 60, ["donut", "donuts"]),
+        ("cake", 90, ["schokoladenkuchen", "brownie"]), ("icecream", 120, ["glace", "eis", "rahmglace", "vanilleglace"]),
     ]
-    private static let others = ["waffel", "getrank", "drink", "kuchen", "torte", "sauce", "chips", "pulver", "riegel", "ol", "essig", "mehl", "suppe", "aroma", "mix", "cracker", "schokolade", "konfiture", "starke", "schale", "wein", "nektar", "zucker", "sirup", "dressing", "gratin"]
+    private static let others = ["waffel", "getrank", "drink", "kuchen", "torte", "sauce", "chips", "pulver", "riegel", "ol", "essig", "mehl", "suppe", "aroma", "mix", "cracker", "konfiture", "starke", "schale", "wein", "nektar", "zucker", "sirup", "dressing", "gratin", "paniermehl", "aufstrich"]
 
     static func fold(_ text: String) -> String { text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "de_CH")).lowercased() }
     private static func row(_ name: String) -> (file: String, grams: Double, words: [String])? {
         let all = FoodCore.words(fold(name))
+        // The full name first: "Schokoladenkuchen" is a cake with its own picture, other cakes are not.
+        if let first = all.first, let row = table.first(where: { $0.words.contains(first) }), all.count == 1 { return row }
         guard !all.contains(where: { word in others.contains { $0.count < 4 ? word == $0 : word.hasSuffix($0) } }) else { return nil }
         for word in all.prefix(2) {
             for row in table where row.words.contains(where: { p in

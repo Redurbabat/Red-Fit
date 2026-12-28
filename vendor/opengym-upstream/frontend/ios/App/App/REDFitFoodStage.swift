@@ -41,7 +41,7 @@ struct RFFoodStage: View {
                 ScrollView {
                     VStack(spacing: 14) {
                         finder
-                        if showsResults { list } else { stage(min(geo.size.width * 0.72, max(150, geo.size.height * 0.36))) }
+                        if showsResults { list } else { stage(min(geo.size.width * 0.82, max(150, geo.size.height * 0.42))) }
                     }
                     .padding(.bottom, 12)
                 }
@@ -148,8 +148,8 @@ struct RFFoodStage: View {
                     HStack(spacing: 6) {
                         ForEach(foods) { f in
                             Button { if f.id == food?.id { plate(f) } else { withAnimation(reduceMotion ? nil : RFMotion.spring) { current = f.id } } } label: {
-                                RFFoodPicture(name: f.name, version: photos)
-                                    .scaleEffect(swell(f)).animation(reduceMotion ? nil : RFMotion.spring, value: amount(f))
+                                RFFoodPicture(name: f.name, version: photos, swell: swell(f))
+                                    .animation(reduceMotion ? nil : RFMotion.spring, value: amount(f))
                                     .frame(width: size, height: size).contentShape(.rect)
                             }
                             .buttonStyle(RFPressStyle())
@@ -170,7 +170,7 @@ struct RFFoodStage: View {
         }.padding(.top, 8)
     }
     /// The portion shows in the picture: more grams, more food.
-    private func swell(_ f: RFStageFood) -> CGFloat { min(1, max(0.5, 0.82 * CGFloat(pow(amount(f) / max(1, f.grams), 0.4)))) }
+    private func swell(_ f: RFStageFood) -> CGFloat { min(1.12, max(0.55, 0.9 * CGFloat(pow(amount(f) / max(1, f.grams), 0.3)))) }
     private func caption(_ f: RFStageFood) -> some View {
         let g = amount(f), top = max(f.grams * 3, g)
         return VStack(spacing: 10) {
@@ -263,11 +263,13 @@ struct RFFoodStage: View {
         Task { try? await Task.sleep(for: .milliseconds(60)); current = f.id }
     }
     private func scanned(_ text: String, _ photo: UIImage?) async {
-        guard let code = FoodCore.productNumber(text) else { note = "Das ist kein Lebensmittel-Code. Nimm den Strichcode auf der Packung."; return }
+        guard let code = FoodCore.productNumber(text) else {
+            // The sheet has to be gone before a note can show.
+            try? await Task.sleep(for: .milliseconds(500)); note = "Das ist kein gültiger Lebensmittel-Code. Prüfe die Nummer oder nimm den Strichcode auf der Packung."; return
+        }
         let found: RFStageFood?
         if let mine = own.first(where: { FoodCore.productNumber($0.string("barcode")) == code }) { found = .own(mine) } else { found = await RFFoodLibrary.shared.product(code) }
         guard let found else {
-            // The sheet has to be gone before the question can show.
             try? await Task.sleep(for: .milliseconds(500)); unknown = String(code); return
         }
         choose(found)
@@ -275,20 +277,48 @@ struct RFFoodStage: View {
     }
 }
 
-/// The cut-out food, or a quiet plate when there is no picture of it.
+/// The food on smoked glass. The pictures of the app carry their own plate; a photo of one's own, or no photo, gets it drawn.
 struct RFFoodPicture: View {
     let name: String
     /// Changes when the user takes or removes a photo.
     let version: Int
     var small = false
+    /// Grows with the portion.
+    var swell: CGFloat = 1
     var body: some View {
-        if let image = RFFoodPhoto.image(name) {
-            Image(uiImage: image).resizable().scaledToFit().shadow(color: .black.opacity(0.4), radius: small ? 4 : 22, y: small ? 2 : 16).accessibilityHidden(true)
+        if let image = RFFoodPhoto.image(name), small || !RFFoodPhoto.hasOwn(name) {
+            Image(uiImage: image).resizable().scaledToFit().scaleEffect(swell)
+                .shadow(color: .black.opacity(small ? 0 : 0.5), radius: 18, y: 14)
+                .frame(maxWidth: .infinity, maxHeight: .infinity).accessibilityHidden(true)
         } else {
-            Circle().fill(.clear).glassEffect(.regular, in: .circle)
-                .overlay { Image(systemName: "fork.knife").font(small ? .body : .system(size: 54, weight: .light)).foregroundStyle(.secondary) }
-                .padding(small ? 4 : 26).accessibilityHidden(true)
+            GeometryReader { geo in
+                let side = min(geo.size.width, geo.size.height)
+                ZStack {
+                    RFGlassPlate(rim: small ? 1 : 2).frame(width: side, height: side * 0.7)
+                    if let image = RFFoodPhoto.image(name) {
+                        Image(uiImage: image).resizable().scaledToFit().shadow(color: .black.opacity(0.55), radius: 14, y: 10).frame(width: side * 0.76, height: side * 0.72).offset(y: -side * 0.08)
+                    } else {
+                        Image(systemName: "fork.knife").font(.system(size: side * 0.24, weight: .light)).foregroundStyle(RFGlassPlate.gold)
+                    }
+                }.scaleEffect(swell).frame(width: geo.size.width, height: geo.size.height)
+            }.accessibilityHidden(true)
         }
+    }
+}
+/// Dark smoked glass with a fine champagne gold edge, seen from the angle of the photos.
+struct RFGlassPlate: View {
+    var rim: CGFloat = 2
+    static let gold = LinearGradient(colors: [Color(red: 0.98, green: 0.88, blue: 0.68), Color(red: 0.74, green: 0.56, blue: 0.33), Color(red: 1, green: 0.93, blue: 0.78), Color(red: 0.62, green: 0.45, blue: 0.25)], startPoint: .topLeading, endPoint: .bottomTrailing)
+    var body: some View {
+        ZStack {
+            Ellipse().fill(Color(white: 0.02)).offset(y: rim * 2)
+            Ellipse().stroke(Self.gold, lineWidth: rim * 0.75).opacity(0.45).offset(y: rim * 2)
+            Ellipse().fill(LinearGradient(colors: [Color(red: 0.17, green: 0.17, blue: 0.18), Color(red: 0.05, green: 0.05, blue: 0.055), Color(red: 0.1, green: 0.095, blue: 0.09)], startPoint: .topLeading, endPoint: .bottomTrailing))
+            // The light of a window lies across the glass.
+            Ellipse().fill(LinearGradient(stops: [.init(color: .clear, location: 0.16), .init(color: .white.opacity(0.13), location: 0.24), .init(color: .white.opacity(0.03), location: 0.4), .init(color: .clear, location: 0.41)], startPoint: .topLeading, endPoint: .bottomTrailing))
+            Ellipse().strokeBorder(Self.gold, lineWidth: rim)
+        }
+        .shadow(color: Color(red: 0.9, green: 0.7, blue: 0.4).opacity(0.16), radius: 18)
     }
 }
 

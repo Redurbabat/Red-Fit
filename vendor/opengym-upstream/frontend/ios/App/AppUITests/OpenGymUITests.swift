@@ -506,6 +506,49 @@ final class REDFitSwiftUIUITests: XCTestCase {
         let earlier = app.buttons["redfit-history-earlier"], range = app.staticTexts["redfit-history-range"].label
         if earlier.isEnabled { earlier.tap(); sleep(2); XCTAssertNotEqual(app.staticTexts["redfit-history-range"].label, range); shot("redfit-food-7-earlier") }
     }
+    func testMealIsLoggedFromTheFoodStage() {
+        start()
+        app.tabBars.buttons["Ernährung"].tap()
+        let add = app.buttons["redfit-add-Snack"]
+        _ = add.waitForExistence(timeout: 5); scroll(to: add); add.tap()
+        let plate = app.buttons["redfit-stage-plate"], kcal = app.staticTexts["redfit-stage-kcal"]
+        XCTAssertTrue(plate.waitForExistence(timeout: 10)); sleep(2); shot("redfit-stage-1-start")
+        let before = kcal.label
+        app.sliders["redfit-stage-amount"].adjust(toNormalizedSliderPosition: 0.8)
+        XCTAssertNotEqual(kcal.label, before, "the amount did not change the calories"); shot("redfit-stage-2-amount")
+        scroll(to: plate); plate.tap()
+        let log = app.buttons["redfit-stage-log"]
+        XCTAssertTrue(log.waitForExistence(timeout: 5)); sleep(1); shot("redfit-stage-3-tray")
+        // The search finds basic foods first and works without a network.
+        let search = app.textFields["redfit-stage-search"]
+        scroll(up: search); search.tap(); search.typeText("banane")
+        let hit = app.buttons.matching(identifier: "redfit-stage-result").firstMatch
+        XCTAssertTrue(hit.waitForExistence(timeout: 5)); shot("redfit-stage-4-search")
+        XCTAssertTrue(hit.label.hasPrefix("Banane, roh"), hit.label); hit.tap()
+        XCTAssertTrue(app.staticTexts["Banane, roh"].waitForExistence(timeout: 5)); sleep(1); shot("redfit-stage-5-found")
+        // A product by the number under its barcode, then one nobody knows.
+        scan("7610097111072"); XCTAssertTrue(app.staticTexts["Rivella"].firstMatch.waitForExistence(timeout: 8)); sleep(1); shot("redfit-stage-6-scanned")
+        scan("12345678"); let hint = app.alerts["Hinweis"]
+        XCTAssertTrue(hint.waitForExistence(timeout: 8)); hint.buttons["OK"].tap(); sleep(1)
+        scan("9999999999994"); let own = app.alerts.buttons["Selbst eintragen"]
+        XCTAssertTrue(own.waitForExistence(timeout: 8)); shot("redfit-stage-7-unknown"); own.tap()
+        XCTAssertTrue(app.textFields["redfit-food-name"].waitForExistence(timeout: 5)); app.buttons["Abbrechen"].firstMatch.tap(); sleep(1)
+        log.tap()
+        XCTAssertTrue(plate.waitForNonExistence(timeout: 10), "logging did not close the stage"); sleep(1); shot("redfit-stage-8-logged")
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+    }
+    private func scan(_ number: String) {
+        app.buttons["redfit-stage-scan"].tap()
+        let field = app.textFields["redfit-scan-number"]
+        XCTAssertTrue(field.waitForExistence(timeout: 8))
+        let system = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+        if system.waitForExistence(timeout: 2) { system.buttons.element(boundBy: 0).tap() }
+        field.tap(); field.typeText(number)
+        // A busy simulator can swallow a key.
+        if field.value as? String != number { field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: number.count)); field.typeText(number) }
+        app.buttons["redfit-scan-search"].tap()
+    }
+    private func scroll(up element: XCUIElement) { for _ in 0..<5 where !element.isHittable { app.swipeDown() } }
     /// The body page lives behind the Analyzer tab.
     private func openBody() {
         app.tabBars.buttons["Analyzer"].tap()

@@ -1,6 +1,7 @@
-# off.py: reads the Open Food Facts export from stdin and keeps products sold in CH/DE/AT/LI with all four values
+# usage: gunzip -c en.openfoodfacts.org.products.csv.gz | filter-openfoodfacts.py <out.tsv>
+# Keeps products sold in CH/DE/AT/LI that have all four values.
 import sys,re
-X='/private/tmp/claude-502/s/074165166854/scratchpad/daten/off.tsv'
+X=sys.argv[1]
 f=sys.stdin.buffer; head=f.readline().decode().rstrip('\n').split('\t')
 C={k:head.index(k) for k in ('code','product_name','brands','quantity','countries_tags','energy-kcal_100g','proteins_100g','carbohydrates_100g','fat_100g','unique_scans_n')}
 want=(b'en:switzerland',b'en:germany',b'en:austria',b'en:liechtenstein'); n=k=0
