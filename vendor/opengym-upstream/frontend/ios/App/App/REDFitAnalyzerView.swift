@@ -51,8 +51,13 @@ struct RFAnalyzerView: View {
     private func stretch(until last: Date) -> Int {
         if chosen > 0 { return chosen }
         let year = read(cal.date(byAdding: .day, value: -364, to: last) ?? last, last)
-        let used = Set(year.kcal.keys).union(year.minutes.keys).union(year.volume.keys)
-        return Self.spans.dropFirst().first { s in used.filter { (cal.dateComponents([.day], from: $0, to: last).day ?? 999) < s.days }.count >= Self.enough }?.days ?? (used.isEmpty ? 30 : 365)
+        // Every kind that has entries has to show some, so one busy kind does not leave the other card empty.
+        let kinds = [Set(year.kcal.keys), Set(year.minutes.keys).union(year.volume.keys)].filter { !$0.isEmpty }
+        guard !kinds.isEmpty else { return 30 }
+        func fits(_ days: Int) -> Bool {
+            kinds.allSatisfy { kind in kind.filter { (cal.dateComponents([.day], from: $0, to: last).day ?? 999) < days }.count >= min(Self.enough, kind.count) }
+        }
+        return Self.spans.dropFirst().first { fits($0.days) }?.days ?? 365
     }
 
     var body: some View {
@@ -67,7 +72,7 @@ struct RFAnalyzerView: View {
                     let change = now.workouts - before.workouts, volume = now.volume.values.reduce(0, +)
                     // Lifted weight when RED Fit logged any, else the minutes trained.
                     let lifted = volume > 0, minutes = now.minutes.values.reduce(0, +)
-                    card("Training", "dumbbell.fill", figure: now.workouts > 0 ? "\(now.workouts)" : nil, unit: now.workouts == 1 ? "Training" : "Trainings", empty: "Noch kein Training in diesem Zeitraum",
+                    card("Training", "dumbbell.fill", figure: now.workouts > 0 ? "\(now.workouts)" : nil, unit: now.workouts == 1 ? "Training" : "Trainings", empty: health.connected && !health.loaded ? "Apple Health wird gelesen …" : "Noch kein Training in diesem Zeitraum",
                          lines: [lifted ? "\(RFHealthText.whole(volume)) \(unit) bewegt" : (minutes >= 1 ? "\(RFHealthText.whole(minutes)) Minuten" : nil), now.watch > 0 ? "\(now.watch) aus Apple Health" : nil,
                                  span == 365 ? nil : (change == 0 ? "gleich oft wie davor" : "\(abs(change)) \(change > 0 ? "mehr" : "weniger") als davor")],
                          points: lifted ? now.volume : now.minutes, first, last, span, line: false)

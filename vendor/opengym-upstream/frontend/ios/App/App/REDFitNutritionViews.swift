@@ -278,15 +278,33 @@ struct RFNutritionHistory: View {
                         .accessibilityIdentifier("redfit-history-range")
                     move(-1, "chevron.right", "Später").disabled(span == 0 || page == 0)
                 }
-                ForEach(Self.kinds, id: \.key) { kind in
+                let dates = all["kcal"].map { Array($0.keys) } ?? []
+                if !dates.contains(where: { $0 >= first && $0 <= last }) {
+                    nothing(dates.filter { $0 <= last }.max(), today)
+                } else { ForEach(Self.kinds, id: \.key) { kind in
                     RFNutrientCard(title: kind.title, key: kind.key, unit: kind.unit, color: kind.color, all: all[kind.key] ?? [:], goal: model.data.record("goal").number(kind.key), first: first, last: last, span: span)
-                }
+                } }
             }
             .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 32)
         }
         .scrollIndicators(.hidden).background(RFTheme.background.ignoresSafeArea())
         .navigationTitle("Verlauf").navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("redfit-nutrition-history-page")
+    }
+    /// One card instead of four empty ones, with the way to the newest entries.
+    private func nothing(_ newest: Date?, _ today: Date) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Hier ist nichts eingetragen").font(.headline)
+            Text(newest.map { "Dein letzter Eintrag ist vom " + $0.formatted(.dateTime.day().month(.wide).year()) + "." } ?? "Sobald du Mahlzeiten einträgst, siehst du sie hier.")
+                .font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            if let newest, span > 0 {
+                Button("Letzte Einträge zeigen") {
+                    withAnimation(.easeOut(duration: 0.25)) { page = max(0, (Calendar.current.dateComponents([.day], from: newest, to: today).day ?? 0) / span) }
+                }
+                .buttonStyle(RFMainButtonStyle()).accessibilityIdentifier("redfit-history-newest")
+            }
+        }
+        .padding(18).frame(maxWidth: .infinity, alignment: .leading).background(RFTheme.card, in: .rect(cornerRadius: RFTheme.radius))
     }
     private func move(_ by: Int, _ icon: String, _ label: String) -> some View {
         Button { withAnimation(.easeOut(duration: 0.25)) { page = max(0, page + by) } } label: { Image(systemName: icon).frame(width: 44, height: 44).contentShape(.rect) }
@@ -468,7 +486,10 @@ private struct RFNutrientCard: View {
                     }
                 }
             } else {
-                ScrollView(.horizontal) {
+                // Opens at the newest week with a few days in it, not at an empty stretch after it.
+                let counts = Dictionary(grouping: days.keys) { (cal.dateComponents([.day], from: start, to: $0).day ?? 0) / 7 }.mapValues(\.count)
+                let newest = counts.filter { $0.value >= 3 }.keys.max() ?? counts.keys.max() ?? weeks - 1
+                ScrollViewReader { reader in ScrollView(.horizontal) {
                     LazyHStack(alignment: .top, spacing: 3) {
                         ForEach(0..<weeks, id: \.self) { week in
                             VStack(spacing: 3) {
@@ -484,7 +505,7 @@ private struct RFNutrientCard: View {
                     }
                     .frame(height: 7 * 20 + 16)
                 }
-                .scrollIndicators(.hidden).defaultScrollAnchor(.trailing)
+                .scrollIndicators(.hidden).onAppear { reader.scrollTo(min(newest + 1, weeks - 1), anchor: .trailing) } }
             }
             Text("Kräftige Farbe heisst nahe am Ziel").font(.caption).foregroundStyle(.secondary)
         }
