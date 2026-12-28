@@ -425,7 +425,6 @@ private struct RFNutrientCard: View {
                 }
                 if goal > 0 {
                     RuleMark(y: .value("Ziel", goal)).foregroundStyle(.secondary).lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
-                        .annotation(position: .top, alignment: .trailing, spacing: 2) { Text("Ziel \(RFHealthText.whole(goal))").font(.caption2.weight(.medium)).foregroundStyle(.secondary) }
                 }
             }
             .chartXScale(domain: start...end)
@@ -448,7 +447,9 @@ private struct RFNutrientCard: View {
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .frame(height: 170).modifier(RFChartReveal(bars: look == .bars))
             .accessibilityLabel("\(title) im Verlauf, \(look.name)")
-            if look == .line, step == .day { Text("Linie: Schnitt über 7 Einträge").font(.caption).foregroundStyle(.secondary) }
+            // Beneath the plot, so it never lies on the data.
+            let notes = [goal > 0 ? "Gestrichelt: Ziel \(amount(goal))" : nil, look == .line && step == .day ? "Linie: Schnitt über 7 Einträge" : nil].compactMap(\.self)
+            if !notes.isEmpty { Text(notes.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
         }
     }
 

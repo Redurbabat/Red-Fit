@@ -509,6 +509,8 @@ final class REDFitSwiftUIUITests: XCTestCase {
     /// The body page lives behind the Analyzer tab.
     private func openBody() {
         app.tabBars.buttons["Analyzer"].tap()
+        let year = app.buttons["1 Jahr"].firstMatch
+        if year.waitForExistence(timeout: 10) { year.tap(); sleep(2); shot("redfit-analyzer-year") }
         let body = app.buttons["redfit-analyzer-body"]
         XCTAssertTrue(body.waitForExistence(timeout: 10))
         scroll(to: body); shot("redfit-analyzer-end"); body.tap()

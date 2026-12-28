@@ -344,7 +344,7 @@ enum RFHealthText {
 
 /// Reads again whenever the page appears or the app comes back to the front. A task of its own:
 /// one tied to the view is cancelled halfway when the page moves off screen.
-private struct RFHealthRefresh: ViewModifier {
+struct RFHealthRefresh: ViewModifier {
     let health: RFHealthModel
     func body(content: Content) -> some View {
         content
