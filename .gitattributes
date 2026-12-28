@@ -1,0 +1,2 @@
+# Dateien bleiben Byte für Byte wie im Repo. Sonst wandelt Git auf Windows die Zeilenenden um, und Prüfsummen und Quelltext-Prüfungen schlagen fehl.
+* -text
