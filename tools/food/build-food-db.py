@@ -45,7 +45,8 @@ def main(xlsx, tsv, out):
     if os.path.exists(out): os.remove(out)
     db = sqlite3.connect(out)
     db.executescript('''PRAGMA page_size=4096;
-      CREATE TABLE food(id INTEGER PRIMARY KEY, code INTEGER, name TEXT NOT NULL, extra TEXT, kcal REAL NOT NULL, protein REAL NOT NULL, carbs REAL NOT NULL, fat REAL NOT NULL, rank INTEGER NOT NULL);''')
+      CREATE TABLE food(id INTEGER PRIMARY KEY, code INTEGER, name TEXT NOT NULL, extra TEXT, kcal REAL NOT NULL, protein REAL NOT NULL, carbs REAL NOT NULL, fat REAL NOT NULL, rank INTEGER NOT NULL,
+        sugar REAL, fibre REAL, saturated REAL, salt REAL);''')
     basics = 0
     for rows in sheets(xlsx):
         head = next(r for r in rows if 'Name' in r.values())
@@ -55,22 +56,26 @@ def main(xlsx, tsv, out):
             n = [value(get(k)) for k in ('Energie, Kilokalorien (kcal)', 'Protein (g)', 'Kohlenhydrate, verfügbar (g)', 'Fett, total (g)')]
             name, unit = clean(get('Name')), clean(get('Bezugseinheit'))
             if not name or None in n: continue
+            more = [value(get(k)) for k in ('Zucker (g)', 'Nahrungsfasern (g)', 'Fettsäuren, gesättigt (g)', 'Salz (NaCl) (g)')]
             if '100ml' in unit.replace(' ', ''):  # the app counts per 100 g
                 density = value(get('Dichte'))
                 if not density: continue
-                n = [round(x / float(get('Dichte')), 1) for x in n]
-            db.execute('INSERT INTO food(name,extra,kcal,protein,carbs,fat,rank) VALUES(?,?,?,?,?,?,?)', (name[:120], clean(get('Synonyme')) or None, *n, 1000000 - len(name)))
+                n = [round(x / density, 1) for x in n]
+                more = [None if x is None else round(x / density, 1) for x in more]
+            db.execute('INSERT INTO food(name,extra,kcal,protein,carbs,fat,rank,sugar,fibre,saturated,salt) VALUES(?,?,?,?,?,?,?,?,?,?,?)', (name[:120], clean(get('Synonyme')) or None, *n, 1000000 - len(name), *more))
             basics += 1
     seen, kept, dropped = set(), 0, 0
     for r in csv.reader(open(tsv, encoding='utf8'), delimiter='\t', quoting=csv.QUOTE_NONE):
-        code, name, brand, _, swiss, *n, scans = r
+        code, name, brand, _, swiss, *n, scans = r[:10]; more = [value(x) for x in r[10:]]
+        # Nobody can eat more sugar than carbohydrate: such a value is a typing mistake, so it counts as unknown.
+        if value(n[2]) is not None: more = [m if m is not None and m <= top + 0.5 else None for m, top in zip(more, (value(n[2]), 100, value(n[3]) or 0, 100))]
         scans = int(float(scans)); n = [value(x) for x in n]
         if swiss == '0' and scans <= 2: continue
         # 13 digits from 2 on are a shop's own scale label: next door the same number is something else.
         if len(code) == 13 and code[0] == '2': dropped += 1; continue
         if code.lstrip('0') in seen or not gtin_ok(code) or not plausible(*n) or len(clean(name)) < 2: dropped += 1; continue
         seen.add(code.lstrip('0')); brand = clean(brand.split(',')[0])[:40]
-        db.execute('INSERT INTO food(code,name,extra,kcal,protein,carbs,fat,rank) VALUES(?,?,?,?,?,?,?,?)', (int(code), clean(name)[:120], brand or None, *n, scans + (50 if swiss == '1' else 0)))
+        db.execute('INSERT INTO food(code,name,extra,kcal,protein,carbs,fat,rank,sugar,fibre,saturated,salt) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)', (int(code), clean(name)[:120], brand or None, *n, scans + (50 if swiss == '1' else 0), *more))
         kept += 1
     db.executescript('''CREATE INDEX food_code ON food(code) WHERE code IS NOT NULL;
       CREATE VIRTUAL TABLE words USING fts5(name, extra, content='food', content_rowid='id', tokenize='unicode61 remove_diacritics 2', prefix='2 3', detail=none);

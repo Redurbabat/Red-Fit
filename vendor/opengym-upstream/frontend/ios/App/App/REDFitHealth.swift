@@ -476,6 +476,7 @@ struct RFHealthView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 if !health.connected {
+                    if RFLook.current != .classic { RFGorillaPicture(pose: .sleep, height: 250) }
                     RFCard(title: "Apple Health", systemImage: "heart.text.square") { RFHealthConnect(health: health) }
                 } else if !health.loaded {
                     ProgressView("Apple Health wird gelesen …").frame(maxWidth: .infinity, minHeight: 200)

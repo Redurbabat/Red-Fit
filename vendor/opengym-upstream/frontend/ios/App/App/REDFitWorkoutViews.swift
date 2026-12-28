@@ -108,7 +108,7 @@ struct RFForgottenMuscles: View {
             List { Group {
                 if let failure { Label(failure, systemImage: "exclamationmark.triangle") }
                 if let items {
-                    if items.isEmpty { ContentUnavailableView("Alles frisch trainiert", systemImage: "checkmark.seal", description: Text("Kein Muskel wartet länger als einen Tag.")) }
+                    if items.isEmpty { RFEmptyScene(title: "Alles frisch trainiert", symbol: "checkmark.seal", text: "Kein Muskel wartet länger als einen Tag.", pose: .rest) }
                     ForEach(items) { item in
                         let on = !off.contains(item.id)
                         Button { if on { off.insert(item.id) } else { off.remove(item.id) } } label: {
@@ -236,6 +236,7 @@ struct RFFinishCelebration: View {
     /// Closes the celebration and the workout under it in one movement.
     let done: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var type
     @State private var shown = false
 
     private var sets: Int { workout.records("entries").reduce(0) { $0 + $1.records("sets").filter { $0.bool("done") }.count } }
@@ -246,8 +247,14 @@ struct RFFinishCelebration: View {
             ZStack {
                 if !reduceMotion { RFConfetti().allowsHitTesting(false).accessibilityHidden(true) }
                 VStack(spacing: 24) {
-                    Image(systemName: "trophy.fill").font(.system(size: 64)).foregroundStyle(.yellow)
-                        .symbolEffect(.bounce, value: shown)
+                    if RFLook.current == .classic {
+                        Image(systemName: "trophy.fill").font(.system(size: 64)).foregroundStyle(.yellow)
+                            .symbolEffect(.bounce, value: shown)
+                    } else {
+                        RFGorillaPicture(pose: .proud, height: type.isAccessibilitySize ? 130 : 280)
+                            .scaleEffect(shown || reduceMotion ? 1 : 0.9, anchor: .bottom).opacity(shown || reduceMotion ? 1 : 0)
+                            .animation(reduceMotion ? nil : .spring(response: 0.7, dampingFraction: 0.8), value: shown)
+                    }
                     Text("Stark gemacht!").font(.largeTitle.weight(.bold))
                     Text(workout.string("name", "Training")).font(.title3).foregroundStyle(.secondary)
                     HStack(spacing: 12) {

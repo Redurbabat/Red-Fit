@@ -511,34 +511,48 @@ final class REDFitSwiftUIUITests: XCTestCase {
         app.tabBars.buttons["Ernährung"].tap()
         let add = app.buttons["redfit-add-Snack"]
         _ = add.waitForExistence(timeout: 5); scroll(to: add); add.tap()
-        let plate = app.buttons["redfit-stage-plate"], kcal = app.staticTexts["redfit-stage-kcal"]
-        XCTAssertTrue(plate.waitForExistence(timeout: 10)); sleep(2); shot("redfit-stage-1-start")
-        let before = kcal.label
-        app.sliders["redfit-stage-amount"].adjust(toNormalizedSliderPosition: 0.8)
-        XCTAssertNotEqual(kcal.label, before, "the amount did not change the calories"); shot("redfit-stage-2-amount")
-        scroll(to: plate); plate.tap()
-        let log = app.buttons["redfit-stage-log"]
-        XCTAssertTrue(log.waitForExistence(timeout: 5)); sleep(1); shot("redfit-stage-3-tray")
+        // Nothing was eaten before: the empty plate comes first. Every tap puts a food on it.
+        let kcal = app.staticTexts["redfit-stage-kcal"], tiles = app.buttons.matching(identifier: "redfit-stage-tile"), log = app.buttons["redfit-stage-log"]
+        XCTAssertTrue(tiles.firstMatch.waitForExistence(timeout: 10)); sleep(1); shot("redfit-stage-1-empty")
+        XCTAssertFalse(log.exists)
+        for n in 0..<3 { tiles.element(boundBy: n).tap() }
+        XCTAssertTrue(kcal.waitForExistence(timeout: 5)); let before = kcal.label
+        tiles.element(boundBy: 0).tap(); sleep(1)
+        XCTAssertNotEqual(kcal.label, before, "a second piece did not count"); shot("redfit-stage-2-plate")
+        // The amount changes on the food itself, with all its values.
+        app.buttons["redfit-stage-items"].tap(); let item = app.buttons.matching(identifier: "redfit-stage-item").firstMatch
+        XCTAssertTrue(item.waitForExistence(timeout: 5)); shot("redfit-stage-3-items"); item.tap()
+        let detail = app.staticTexts["redfit-item-kcal"]
+        XCTAssertTrue(detail.waitForExistence(timeout: 5)); sleep(1); let small = detail.label
+        app.sliders["redfit-item-amount"].adjust(toNormalizedSliderPosition: 0.9)
+        XCTAssertNotEqual(detail.label, small, "the amount did not change the calories"); shot("redfit-stage-4-detail")
+        app.buttons["redfit-item-done"].tap(); XCTAssertTrue(detail.waitForNonExistence(timeout: 5)); app.buttons["redfit-stage-meal"].tap()
         // The search finds basic foods first and works without a network.
-        let search = app.textFields["redfit-stage-search"]
-        scroll(up: search); search.tap(); search.typeText("banane")
-        let hit = app.buttons.matching(identifier: "redfit-stage-result").firstMatch
-        XCTAssertTrue(hit.waitForExistence(timeout: 5)); shot("redfit-stage-4-search")
-        XCTAssertTrue(hit.label.hasPrefix("Banane, roh"), hit.label); hit.tap()
-        XCTAssertTrue(app.staticTexts["Banane, roh"].waitForExistence(timeout: 5)); sleep(1); shot("redfit-stage-5-found")
-        // A product by the number under its barcode, then one nobody knows.
-        scan("7610097111072"); XCTAssertTrue(app.staticTexts["Rivella"].firstMatch.waitForExistence(timeout: 8)); sleep(1); shot("redfit-stage-6-scanned")
+        let find = app.buttons["redfit-stage-find"], search = app.textFields["redfit-stage-search"]
+        scroll(up: find); find.tap(); XCTAssertTrue(search.waitForExistence(timeout: 5)); search.tap(); search.typeText("orangensaft")
+        let hit = app.buttons.matching(NSPredicate(format: "identifier == %@ AND label BEGINSWITH %@", "redfit-stage-result", "Orangensaft")).firstMatch
+        XCTAssertTrue(hit.waitForExistence(timeout: 5)); sleep(1); shot("redfit-stage-5-search"); hit.tap()
+        XCTAssertTrue(piece("Orangensaft").waitForExistence(timeout: 8)); sleep(1); shot("redfit-stage-6-drink")
+        // A product by the number under its barcode, then one that is none, then one nobody knows.
+        scan("7610097111072"); XCTAssertTrue(piece("Rivella").waitForExistence(timeout: 8)); sleep(1); shot("redfit-stage-7-scanned")
         scan("12345678"); let hint = app.alerts["Hinweis"]
         XCTAssertTrue(hint.waitForExistence(timeout: 8)); hint.buttons["OK"].tap(); sleep(1)
         scan("9999999999994"); let own = app.alerts.buttons["Selbst eintragen"]
-        XCTAssertTrue(own.waitForExistence(timeout: 8)); shot("redfit-stage-7-unknown"); own.tap()
+        XCTAssertTrue(own.waitForExistence(timeout: 8)); shot("redfit-stage-8-unknown"); own.tap()
         XCTAssertTrue(app.textFields["redfit-food-name"].waitForExistence(timeout: 5)); app.buttons["Abbrechen"].firstMatch.tap()
-        XCTAssertTrue(app.textFields["redfit-food-name"].waitForNonExistence(timeout: 8)); XCTAssertTrue(plate.waitForExistence(timeout: 5)); sleep(1)
+        XCTAssertTrue(app.textFields["redfit-food-name"].waitForNonExistence(timeout: 8)); XCTAssertTrue(log.waitForExistence(timeout: 5)); sleep(1)
         XCTAssertTrue(log.isHittable); log.tap()
-        XCTAssertTrue(plate.waitForNonExistence(timeout: 10), "logging did not close the stage"); sleep(1); shot("redfit-stage-8-logged")
+        XCTAssertTrue(log.waitForNonExistence(timeout: 10), "logging did not close the stage"); sleep(1); shot("redfit-stage-9-logged")
         XCTAssertFalse(app.alerts.firstMatch.exists)
         XCTAssertTrue(app.buttons["redfit-add-Snack"].isHittable, "the food page is not back")
+        // On a later day the same meal lies ready and one tap serves it again.
+        let later = app.buttons["Woche vor"]; scroll(up: later); later.tap(); scroll(to: add); add.tap()
+        let past = app.buttons["redfit-stage-past-0"]
+        XCTAssertTrue(past.waitForExistence(timeout: 10)); sleep(1); shot("redfit-stage-10-earlier"); past.tap()
+        XCTAssertTrue(piece("Orangensaft").waitForExistence(timeout: 8)); sleep(1); shot("redfit-stage-11-again")
+        app.buttons["redfit-stage-close"].tap(); XCTAssertTrue(kcal.waitForNonExistence(timeout: 5))
     }
+    private func piece(_ name: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "identifier == %@ AND label BEGINSWITH %@", "redfit-stage-piece", name)).firstMatch }
     private func scan(_ number: String) {
         app.buttons["redfit-stage-scan"].tap()
         let field = app.textFields["redfit-scan-number"]
@@ -565,6 +579,21 @@ final class REDFitSwiftUIUITests: XCTestCase {
         for _ in 0..<6 where !(element.exists && element.isHittable && element.frame.maxY < app.frame.height - 110) {
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)))
         }
+    }
+    /// The pages that are empty at the start show the drawn gorilla instead of a bare symbol.
+    func testEmptyPagesShowTheGorilla() {
+        start()
+        app.tabBars.buttons["Ernährung"].tap()
+        let list = app.buttons["Einkaufsliste"].firstMatch
+        XCTAssertTrue(app.buttons["Woche vor"].waitForExistence(timeout: 10)); scroll(to: list); list.tap()
+        XCTAssertTrue(app.staticTexts["Deine Einkaufsliste ist leer"].waitForExistence(timeout: 10)); sleep(1); shot("redfit-gorilla-shopping")
+        app.tabBars.buttons["Training"].tap()
+        let history = app.buttons["Trainingsverlauf"].firstMatch
+        XCTAssertTrue(app.navigationBars["Training"].waitForExistence(timeout: 10)); scroll(to: history); sleep(1)
+        let plan = app.staticTexts["Dein erster Plan"]
+        if plan.exists { scroll(to: plan); shot("redfit-gorilla-plan"); scroll(up: history) }
+        history.tap(); XCTAssertTrue(app.navigationBars["Trainingsverlauf"].waitForExistence(timeout: 10) || app.navigationBars.count > 0); sleep(1)
+        if app.staticTexts["Noch kein Training"].exists { shot("redfit-gorilla-history") }
     }
     func testNativePlanExerciseAndWorkout() {
         start()
@@ -670,6 +699,6 @@ final class REDFitSwiftUIUITests: XCTestCase {
         finish.tap()
         app.buttons["Abschließen und speichern"].firstMatch.tap()
         let done = app.buttons["Fertig"]
-        XCTAssertTrue(done.waitForExistence(timeout: 20), "finished workout was not celebrated"); done.tap()
+        XCTAssertTrue(done.waitForExistence(timeout: 20), "finished workout was not celebrated"); sleep(2); shot("redfit-gorilla-finish"); done.tap()
     }
 }

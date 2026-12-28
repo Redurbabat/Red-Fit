@@ -10,7 +10,11 @@ struct RFStageFood: Identifiable, Equatable, Sendable {
     var kcal: Double, protein: Double, carbs: Double, fat: Double
     var code: Int64?
     var grams: Double
+    /// Per 100 g; nil when the source does not say.
+    var sugar: Double?, fibre: Double?, saturated: Double?, salt: Double?
     var id: String { "\(name.lowercased())|\(detail.lowercased())" }
+    /// "Hühnerei" for "Hühnerei, ganz, festgekocht".
+    var short: String { String(name.prefix { $0 != "," && $0 != "(" }).trimmingCharacters(in: .whitespaces) }
     static func own(_ r: RFRecord) -> RFStageFood {
         let name = r.string("name")
         return .init(name: name, kcal: r.number("kcal100"), protein: r.number("protein100"), carbs: r.number("carbs100"), fat: r.number("fat100"),
@@ -38,7 +42,7 @@ actor RFFoodLibrary {
     private func rows(_ sql: String, _ bind: (OpaquePointer?) -> Void) -> [(food: RFStageFood, rank: Int64, extra: String)] {
         guard let db = open() else { return [] }
         var statement: OpaquePointer?
-        guard sqlite3_prepare_v2(db, "SELECT f.name,f.extra,f.kcal,f.protein,f.carbs,f.fat,f.code,f.rank " + sql, -1, &statement, nil) == SQLITE_OK else { return [] }
+        guard sqlite3_prepare_v2(db, "SELECT f.name,f.extra,f.kcal,f.protein,f.carbs,f.fat,f.code,f.rank,f.sugar,f.fibre,f.saturated,f.salt " + sql, -1, &statement, nil) == SQLITE_OK else { return [] }
         defer { sqlite3_finalize(statement) }
         bind(statement)
         var out: [(RFStageFood, Int64, String)] = []
@@ -47,7 +51,8 @@ actor RFFoodLibrary {
             let extra = sqlite3_column_text(statement, 1).map { String(cString: $0) } ?? ""
             let code = sqlite3_column_type(statement, 6) == SQLITE_NULL ? nil : sqlite3_column_int64(statement, 6)
             func n(_ i: Int32) -> Double { sqlite3_column_double(statement, i) }
-            out.append((RFStageFood(name: name, detail: code == nil ? "" : extra, kcal: n(2), protein: n(3), carbs: n(4), fat: n(5), code: code, grams: RFFoodPhoto.portion(name)), sqlite3_column_int64(statement, 7), extra))
+            func maybe(_ i: Int32) -> Double? { sqlite3_column_type(statement, i) == SQLITE_NULL ? nil : n(i) }
+            out.append((RFStageFood(name: name, detail: code == nil ? "" : extra, kcal: n(2), protein: n(3), carbs: n(4), fat: n(5), code: code, grams: RFFoodPhoto.portion(name), sugar: maybe(8), fibre: maybe(9), saturated: maybe(10), salt: maybe(11)), sqlite3_column_int64(statement, 7), extra))
         }
         return out
     }
@@ -81,69 +86,137 @@ let ranked = found.map { (row: $0, points: score($0)) }.sorted { a, b in a.point
 
 /// Which picture belongs to a food. A wrong picture is worse than none, so only clear names match.
 enum RFFoodPhoto {
-    /// File, usual portion in grams, words: `x` the word itself, `x*` its beginning, `*x` its end.
-    private static let table: [(file: String, grams: Double, words: [String])] = [
-        ("oats", 60, ["haferfl*", "hafer", "haferbrei", "porridge", "oatmeal", "*haferflocken", "*muesli", "musli", "*musli", "granola"]),
-        ("yogurt-berry", 180, ["erdbeerjoghurt", "beerenjoghurt", "fruchtjoghurt"]),
-        ("yogurt", 180, ["*joghurt", "*jogurt", "*yogurt", "*yoghurt", "yogourt", "yaourt", "skyr"]),
-        ("cottage", 150, ["*quark", "sere", "huttenkase", "cottage", "frischkase"]),
-        ("milk", 200, ["milch", "vollmilch", "magermilch", "drinkmilch", "lait"]),
-        ("salmon", 150, ["lachs", "lachsfilet", "saumon", "salmon", "*lachs"]),
-        ("tuna", 120, ["thunfisch", "thon", "tuna"]),
-        ("rice", 200, ["reis", "riz", "rice", "basmatireis", "*reis", "risotto"]),
-        ("broccoli", 150, ["broccoli", "brokkoli", "brocoli"]),
-        ("omelette", 120, ["omelett*", "ruhrei", "ruhreier"]),
-        ("egg-pan", 60, ["spiegelei", "spiegeleier"]),
-        ("eggs", 60, ["ei", "eier", "huhnerei", "huhnereier", "oeuf", "oeufs", "eggs"]),
-        ("steak", 180, ["steak", "*steak", "entrecote", "rindsfilet", "rindfleisch", "rind"]),
-        ("spaghetti", 200, ["spaghetti", "bolognese"]),
-        ("pasta", 200, ["pasta", "teigwaren", "nudeln", "penne", "tagliatelle", "*nudeln"]),
-        ("chicken", 150, ["poulet", "pouletbrust*", "huhn", "hahnchen*", "pouletschnitzel", "chicken", "pouletgeschnetzeltes", "truthahn", "trutenbrust"]),
-        ("burger", 220, ["*burger"]), ("hotdog", 150, ["hotdog"]), ("taco", 150, ["taco", "tacos"]), ("pizza", 350, ["pizza"]),
-        ("mash", 200, ["kartoffelstock", "kartoffelpuree"]),
-        ("potatoes", 200, ["kartoffel", "kartoffeln", "pellkartoffeln", "geschwellti"]),
-        ("ham", 60, ["schinken", "*schinken", "jambon"]),
-        ("cheese", 40, ["kase", "emmentaler", "gruyere", "appenzeller", "tilsiter", "fromage", "hartkase", "halbhartkase"]),
-        ("tofu", 120, ["tofu"]), ("lentils", 150, ["linse", "linsen", "lentilles"]), ("soup", 300, ["kurbissuppe", "karottensuppe", "gemusesuppe"]),
-        ("carrot", 100, ["karotte", "karotten", "ruebli", "rubli", "mohre", "mohren", "carottes"]),
-        ("pepper", 120, ["peperoni", "paprika"]), ("zucchini", 150, ["zucchini", "zucchetti", "courgette"]),
-        ("tomatoes", 120, ["tomate", "tomaten", "tomates", "cherrytomaten"]), ("salad", 100, ["salat", "blattsalat", "kopfsalat", "*salat"]),
-        ("avocado", 80, ["avocado", "avocados"]), ("banana", 120, ["banane", "bananen", "banana", "bananes"]), ("apple", 150, ["apfel", "pomme"]), ("mango", 150, ["mango"]),
-        ("orange", 150, ["orange", "orangen", "mandarine", "clementine"]), ("grapes", 120, ["traube", "trauben", "weintrauben"]),
-        ("strawberry", 125, ["erdbeere", "erdbeeren", "fraises"]), ("blueberries", 125, ["heidelbeere", "heidelbeeren", "blaubeeren", "myrtilles"]), ("fruitsalad", 200, ["fruchtsalat"]),
-        ("bread", 80, ["brot", "*brot", "pain", "toast"]), ("croissant", 60, ["croissant", "gipfeli", "buttergipfel"]),
-        ("nuts", 30, ["nusse", "mandel", "mandeln", "baumnuss", "baumnusse", "walnuss", "walnusse", "amandes"]), ("chocolate", 30, ["schokolade", "*schokolade", "chocolat"]),
-        ("juice", 250, ["orangensaft"]), ("coffee", 200, ["kaffee", "cappuccino", "latte", "milchkaffee"]),
-        ("shake", 300, ["proteinshake", "schokodrink", "schokoladenmilch", "schokomilch"]), ("cookie", 30, ["cookie", "cookies"]), ("donut", 60, ["donut", "donuts"]),
-        ("cake", 90, ["schokoladenkuchen", "brownie"]), ("icecream", 120, ["glace", "eis", "rahmglace", "vanilleglace"]),
+    enum Place { case plate, bowl, drink }
+    /// The usual portion and the kitchen measure of a food. `single`: the picture shows one piece, so two pieces show twice.
+    struct Row { let file: String, grams: Double, each: Double, one: String, many: String, place: Place, single: Bool, words: [String] }
+    private static func r(_ file: String, _ grams: Double, _ each: Double, _ one: String, _ many: String, _ words: [String], _ place: Place = .plate, single: Bool = false) -> Row {
+        Row(file: file, grams: grams, each: each, one: one, many: many, place: place, single: single, words: words)
+    }
+    /// Words: `x` the word itself, `x*` its beginning, `*x` its end.
+    private static let table: [Row] = [
+        r("oats", 60, 10, "Esslöffel", "Esslöffel", ["haferfl*", "hafer", "*haferflocken", "*muesli", "musli", "*musli", "granola"], .bowl),
+        r("oats", 300, 300, "Schale", "Schalen", ["haferbrei", "porridge", "oatmeal"], .bowl),
+        r("yogurt-berry", 180, 180, "Becher", "Becher", ["erdbeerjoghurt", "beerenjoghurt", "fruchtjoghurt"], .bowl, single: true),
+        r("yogurt", 180, 180, "Becher", "Becher", ["*joghurt", "*jogurt", "*yogurt", "*yoghurt", "yogourt", "yaourt", "skyr"], .bowl, single: true),
+        r("cottage", 150, 30, "Esslöffel", "Esslöffel", ["*quark", "sere", "huttenkase", "cottage", "frischkase"], .bowl),
+        r("soup", 300, 300, "Teller", "Teller", ["kurbissuppe", "karottensuppe", "gemusesuppe"], .bowl),
+        r("icecream", 120, 60, "Kugel", "Kugeln", ["glace", "eis", "rahmglace", "vanilleglace"], .bowl),
+        r("fruitsalad", 200, 200, "Schale", "Schalen", ["fruchtsalat"], .bowl),
+        r("water", 250, 250, "Glas", "Gläser", ["wasser", "trinkwasser", "mineralwasser"], .drink, single: true),
+        r("milk", 200, 200, "Glas", "Gläser", ["milch", "vollmilch", "magermilch", "drinkmilch", "lait"], .drink, single: true),
+        r("juice", 250, 250, "Glas", "Gläser", ["orangensaft", "*orangensaft", "multivitaminsaft"], .drink, single: true),
+        r("applejuice", 250, 250, "Glas", "Gläser", ["apfelsaft", "*apfelsaft", "apfelschorle", "apfelwein"], .drink, single: true),
+        r("cola", 330, 330, "Glas", "Gläser", ["cola", "colagetrank", "coca"], .drink, single: true),
+        r("icedtea", 330, 330, "Glas", "Gläser", ["eistee", "*eistee"], .drink, single: true),
+        r("beer", 330, 330, "Glas", "Gläser", ["bier", "lagerbier", "weissbier", "weizenbier", "*kornbier"], .drink, single: true),
+        r("wine", 100, 100, "Glas", "Gläser", ["rotwein"], .drink, single: true),
+        r("tea", 200, 200, "Tasse", "Tassen", ["tee", "schwarztee", "fruchtetee", "krautertee"], .drink, single: true),
+        r("espresso", 40, 40, "Tasse", "Tassen", ["espresso", "ristretto"], .drink, single: true),
+        r("coffee", 200, 200, "Tasse", "Tassen", ["kaffee", "cappuccino", "latte", "milchkaffee"], .drink, single: true),
+        r("smoothie", 250, 250, "Glas", "Gläser", ["smoothie"], .drink, single: true),
+        r("shake", 300, 300, "Glas", "Gläser", ["proteinshake", "schokodrink", "schokoladenmilch", "schokomilch"], .drink, single: true),
+        r("salmon", 150, 150, "Filet", "Filets", ["lachs", "lachsfilet", "saumon", "salmon", "*lachs"], single: true),
+        r("tuna", 120, 120, "Portion", "Portionen", ["thunfisch", "thon", "tuna"]),
+        r("prawns", 100, 100, "Portion", "Portionen", ["crevetten", "crevette", "garnele", "garnelen", "shrimps"]),
+        r("rice", 200, 60, "Kelle", "Kellen", ["reis", "riz", "rice", "basmatireis", "*reis", "risotto"]),
+        r("omelette", 120, 120, "Omelette", "Omeletten", ["omelett*", "ruhrei", "ruhreier"], single: true),
+        r("egg-pan", 60, 60, "Spiegelei", "Spiegeleier", ["spiegelei", "spiegeleier"], single: true),
+        r("eggs", 60, 60, "Ei", "Eier", ["ei", "eier", "huhnerei", "huhnereier", "oeuf", "oeufs", "eggs"], single: true),
+        r("steak", 180, 180, "Stück", "Stücke", ["steak", "*steak", "entrecote", "rindsfilet", "rindfleisch", "rind"], single: true),
+        r("meatballs", 120, 30, "Stück", "Stücke", ["hackballchen", "fleischballchen", "kottbullar", "hacktatschli"]),
+        r("sausage", 130, 130, "Wurst", "Würste", ["bratwurst", "*bratwurst", "cervelat", "wurst", "wienerli"]),
+        r("spaghetti", 200, 70, "Kelle", "Kellen", ["spaghetti", "bolognese"]),
+        r("pasta", 200, 70, "Kelle", "Kellen", ["pasta", "teigwaren", "nudeln", "penne", "tagliatelle", "*nudeln"]),
+        r("lasagna", 300, 300, "Stück", "Stücke", ["lasagne", "lasagna"], single: true),
+        r("chicken", 150, 150, "Stück", "Stücke", ["poulet", "pouletbrust*", "huhn", "hahnchen*", "pouletschnitzel", "chicken", "pouletgeschnetzeltes", "truthahn", "trutenbrust"], single: true),
+        r("burger", 220, 220, "Burger", "Burger", ["*burger"], single: true), r("hotdog", 150, 150, "Hotdog", "Hotdogs", ["hotdog"], single: true),
+        r("taco", 150, 150, "Taco", "Tacos", ["taco", "tacos"], single: true), r("pizza", 350, 350, "Pizza", "Pizzen", ["pizza"], single: true),
+        r("sandwich", 180, 180, "Sandwich", "Sandwiches", ["sandwich", "*sandwich"], single: true), r("wrap", 200, 200, "Wrap", "Wraps", ["wrap", "wraps"], single: true),
+        r("pancakes", 120, 40, "Stück", "Stücke", ["pancake", "pancakes", "pfannkuchen"]),
+        r("fries", 150, 150, "Portion", "Portionen", ["pommes", "frites"]),
+        r("mash", 200, 70, "Kelle", "Kellen", ["kartoffelstock", "kartoffelpuree"]),
+        r("potatoes", 200, 70, "Kartoffel", "Kartoffeln", ["kartoffel", "kartoffeln", "pellkartoffeln", "geschwellti"]),
+        r("ham", 60, 20, "Scheibe", "Scheiben", ["schinken", "*schinken", "jambon"]),
+        r("mozzarella", 60, 20, "Scheibe", "Scheiben", ["mozzarella"]),
+        r("cheese", 40, 40, "Stück", "Stücke", ["kase", "emmentaler", "gruyere", "appenzeller", "tilsiter", "fromage", "hartkase", "halbhartkase"], single: true),
+        r("tofu", 120, 120, "Portion", "Portionen", ["tofu"]), r("lentils", 150, 60, "Kelle", "Kellen", ["linse", "linsen", "lentilles"]),
+        r("broccoli", 150, 150, "Portion", "Portionen", ["broccoli", "brokkoli", "brocoli"]), r("cauliflower", 150, 150, "Portion", "Portionen", ["blumenkohl"]),
+        r("spinach", 150, 150, "Portion", "Portionen", ["spinat"]), r("peas", 100, 20, "Esslöffel", "Esslöffel", ["erbse", "erbsen"]), r("corn", 100, 20, "Esslöffel", "Esslöffel", ["mais", "zuckermais"]),
+        r("beans", 150, 150, "Portion", "Portionen", ["bohnen", "gartenbohne", "buschbohne"]), r("mushrooms", 100, 100, "Portion", "Portionen", ["champignon", "champignons", "pilze", "zuchtchampignon"]),
+        r("cucumber", 100, 100, "Portion", "Portionen", ["gurke", "gurken", "salatgurke"]),
+        r("carrot", 100, 70, "Karotte", "Karotten", ["karotte", "karotten", "ruebli", "rubli", "mohre", "mohren", "carottes"]),
+        r("pepper", 120, 120, "Peperoni", "Peperoni", ["peperoni", "paprika"]), r("zucchini", 150, 150, "Portion", "Portionen", ["zucchini", "zucchetti", "courgette"]),
+        r("tomatoes", 120, 100, "Tomate", "Tomaten", ["tomate", "tomaten", "tomates", "cherrytomaten"]), r("salad", 100, 50, "Handvoll", "Handvoll", ["salat", "blattsalat", "kopfsalat", "*salat"]),
+        r("avocado", 80, 80, "Hälfte", "Hälften", ["avocado", "avocados"], single: true), r("banana", 120, 120, "Banane", "Bananen", ["banane", "bananen", "banana", "bananes"], single: true),
+        r("apple", 150, 150, "Apfel", "Äpfel", ["apfel", "pomme"], single: true), r("pear", 160, 160, "Birne", "Birnen", ["birne", "birnen"], single: true), r("mango", 150, 150, "Hälfte", "Hälften", ["mango"], single: true),
+        r("kiwi", 75, 75, "Kiwi", "Kiwis", ["kiwi", "kiwis"], single: true), r("pineapple", 120, 40, "Stück", "Stücke", ["ananas"]), r("watermelon", 200, 200, "Schnitz", "Schnitze", ["wassermelone"], single: true),
+        r("orange", 150, 150, "Orange", "Orangen", ["orange", "orangen", "mandarine", "clementine"], single: true), r("grapes", 120, 80, "Handvoll", "Handvoll", ["traube", "trauben", "weintrauben", "tafeltraube"]),
+        r("strawberry", 125, 125, "Handvoll", "Handvoll", ["erdbeere", "erdbeeren", "fraises"]), r("raspberries", 125, 125, "Handvoll", "Handvoll", ["himbeere", "himbeeren"]),
+        r("blueberries", 125, 125, "Handvoll", "Handvoll", ["heidelbeere", "heidelbeeren", "blaubeeren", "myrtilles"]),
+        r("bread", 40, 40, "Scheibe", "Scheiben", ["brot", "*brot", "pain", "toast"], single: true), r("croissant", 60, 60, "Gipfeli", "Gipfeli", ["croissant", "gipfeli", "buttergipfel"], single: true),
+        r("nuts", 30, 30, "Handvoll", "Handvoll", ["nusse", "mandel", "mandeln", "baumnuss", "baumnusse", "walnuss", "walnusse", "amandes"]), r("chocolate", 30, 10, "Stück", "Stücke", ["schokolade", "*schokolade", "chocolat"]),
+        r("cookie", 30, 30, "Cookie", "Cookies", ["cookie", "cookies"], single: true), r("donut", 60, 60, "Donut", "Donuts", ["donut", "donuts"], single: true),
+        r("cake", 90, 90, "Stück", "Stücke", ["schokoladenkuchen", "brownie"], single: true),
     ]
-    private static let others = ["waffel", "getrank", "drink", "kuchen", "torte", "sauce", "chips", "pulver", "riegel", "ol", "essig", "mehl", "suppe", "aroma", "mix", "cracker", "konfiture", "starke", "schale", "wein", "nektar", "zucker", "sirup", "dressing", "gratin", "paniermehl", "aufstrich"]
+    private static let others = ["waffel", "getrank", "drink", "kuchen", "torte", "sauce", "chips", "pulver", "riegel", "ol", "essig", "mehl", "suppe", "aroma", "mix", "cracker", "konfiture", "starke", "schale", "wein", "nektar", "zucker", "sirup", "dressing", "gratin", "paniermehl", "aufstrich", "cocktail", "hefe", "auflauf"]
+    /// In "Banane Joghurt" the banana is only the flavour.
+    private static let bases: Set = ["yogurt", "cottage", "icecream", "smoothie"]
 
     static func fold(_ text: String) -> String { text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "de_CH")).lowercased() }
-    private static func row(_ name: String) -> (file: String, grams: Double, words: [String])? {
+    private static func row(_ name: String) -> Row? {
         let all = FoodCore.words(fold(name))
         // The full name first: "Schokoladenkuchen" is a cake with its own picture, other cakes are not.
-        if let first = all.first, let row = table.first(where: { $0.words.contains(first) }), all.count == 1 { return row }
+        if let first = all.first, let row = table.first(where: { $0.words.contains(first) }), all.count == 1 || first == "colagetrank" { return row }
+        if all.prefix(2) == ["wein", "rot"] { return table.first { $0.file == "wine" } }
         guard !all.contains(where: { word in others.contains { $0.count < 4 ? word == $0 : word.hasSuffix($0) } }) else { return nil }
-        for word in all.prefix(2) {
-            for row in table where row.words.contains(where: { p in
-                p.hasPrefix("*") ? word.hasSuffix(p.dropFirst()) : p.hasSuffix("*") ? word.hasPrefix(p.dropLast()) : word == p
-            }) { return row }
+        let hits = all.prefix(2).compactMap { word in
+            table.first { $0.words.contains { p in p.hasPrefix("*") ? word.hasSuffix(p.dropFirst()) : p.hasSuffix("*") ? word.hasPrefix(p.dropLast()) : word == p } }
         }
-        return nil
+        return hits.first { bases.contains($0.file) } ?? hits.first
     }
-    static func portion(_ name: String) -> Double { row(name)?.grams ?? 100 }
+    /// Drinks without a picture stand beside the plate all the same.
+    private static let glass = r("", 250, 250, "Glas", "Gläser", [], .drink)
+    private static func drink(_ name: String) -> Bool {
+        let all = FoodCore.words(fold(name)), drinks = ["rivella", "fanta", "sprite", "pepsi", "limonade", "getrank", "schorle", "nektar", "eistee", "bier", "wein", "saft", "bull"]
+        return !dry(name) && !all.contains { $0.hasSuffix("pulver") || $0.hasSuffix("sauce") } && all.contains { word in drinks.contains { $0.count > 4 ? word.hasSuffix($0) : word == $0 } }
+    }
+    private static func dry(_ name: String) -> Bool { FoodCore.words(fold(name)).contains { ["trocken", "getrocknet", "gedorrt"].contains($0) } }
+    /// Dry rice triples in the pot and dried fruit is light: their own measures, not those of the picture.
+    static func info(_ name: String) -> Row? {
+        guard let row = row(name) else { return drink(name) ? glass : nil }
+        guard row.place != .bowl, dry(name) else { return row }
+        let cooks = ["rice", "pasta", "spaghetti", "lentils"].contains(row.file)
+        return Row(file: row.file, grams: cooks ? 75 : 30, each: cooks ? 75 : 30, one: cooks ? "Portion" : "Handvoll", many: cooks ? "Portionen" : "Handvoll", place: row.place, single: false, words: [])
+    }
+    static func portion(_ name: String) -> Double { info(name)?.grams ?? 100 }
+    static func place(_ name: String) -> Place { info(name)?.place ?? .plate }
+    /// How often the picture is shown: two eggs are two eggs, more rice is a bigger heap.
+    static func copies(_ name: String, _ grams: Double) -> Int {
+        guard let row = info(name), row.single else { return 1 }
+        return min(4, max(1, Int((grams / row.each).rounded())))
+    }
+    static func amount(_ name: String, _ grams: Double) -> String {
+        let row = info(name)
+        return FoodCore.amount(grams, each: row?.each ?? 0, one: row?.one ?? "", many: row?.many ?? "", liquid: row?.place == .drink)
+    }
 
     // Pictures the user took: cut out on the phone, kept on the phone.
     private static let folder = URL.applicationSupportDirectory.appending(path: "food-photos")
     private static func file(_ name: String) -> URL {
         folder.appending(path: SHA256.hash(data: Data(fold(name).utf8)).prefix(12).map { String(format: "%02x", $0) }.joined() + ".png")
     }
-    @MainActor private static let cache: NSCache<NSString, UIImage> = { let c = NSCache<NSString, UIImage>(); c.countLimit = 40; return c }()
+    @MainActor private static let cache: NSCache<NSString, UIImage> = { let c = NSCache<NSString, UIImage>(); c.countLimit = 60; return c }()
     static func hasOwn(_ name: String) -> Bool { FileManager.default.fileExists(atPath: file(name).path) }
-    @MainActor static func image(_ name: String) -> UIImage? {
-        let own = hasOwn(name)
-        guard let url = own ? file(name) : row(name).flatMap({ Bundle.main.url(forResource: $0.file, withExtension: "heic", subdirectory: "food") }) else { return nil }
+    /// The plate itself, empty.
+    @MainActor static var plate: UIImage? { picture("plate") }
+    @MainActor private static func picture(_ file: String) -> UIImage? { Bundle.main.url(forResource: file, withExtension: "heic", subdirectory: "food").flatMap(load) }
+    /// `copy`: the second egg lies there cut open.
+    @MainActor static func image(_ name: String, copy: Int = 0) -> UIImage? {
+        if hasOwn(name) { return load(file(name)) }
+        guard let row = row(name) else { return nil }
+        return copy % 2 == 1 && row.file == "eggs" ? picture("eggs-2") : picture(row.file)
+    }
+    @MainActor private static func load(_ url: URL) -> UIImage? {
         if let hit = cache.object(forKey: url.path as NSString) { return hit }
         guard let image = UIImage(contentsOfFile: url.path) else { return nil }
         cache.setObject(image, forKey: url.path as NSString); return image

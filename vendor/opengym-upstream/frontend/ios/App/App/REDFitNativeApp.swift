@@ -329,7 +329,7 @@ private struct RFTrainingView: View {
                 NavigationLink { RFHistoryView(model: model) } label: { Label("Trainingsverlauf", systemImage: "clock.arrow.circlepath") }
             }
             Section {
-                if model.data.records("routines").isEmpty { ContentUnavailableView("Dein erster Plan", systemImage: "list.bullet.clipboard", description: Text("Stelle deine Übungen zusammen oder starte ein freies Training.")) }
+                if model.data.records("routines").isEmpty { RFEmptyScene(title: "Dein erster Plan", symbol: "list.bullet.clipboard", text: "Stelle deine Übungen zusammen oder starte ein freies Training.", pose: .plan) }
                 ForEach(model.data.records("routines")) { routine in
                     if model.look != .classic {
                         RFPlanPoster(model: model, routine: routine, edit: { edit = routine }) { source = routine.id; model.perform("start", ["routineIds": [routine.id]]) { workout = true } }
@@ -429,7 +429,7 @@ struct RFWorkoutView: View {
                     Button("Training abschließen", systemImage: "checkmark.circle") { finish = true }.frame(minHeight: 44).accessibilityIdentifier("redfit-finish-workout")
                     Button("Alle Trainingswerkzeuge", systemImage: "slider.horizontal.3") { model.showOriginal("/workout", title: "Training") }
                 }
-            } else { ContentUnavailableView("Training gespeichert", systemImage: "checkmark.circle", description: Text("Du findest es im Trainingsverlauf.")); Button("Schließen") { dismiss() } }
+            } else { RFEmptyScene(title: "Training gespeichert", symbol: "checkmark.circle", text: "Du findest es im Trainingsverlauf.", pose: .proud); Button("Schließen") { dismiss() } }
         }.listRowBackground(RFTheme.card) }.rfScreen().navigationTitle(model.active.string("name", "Training")).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Minimieren", systemImage: "chevron.down") { dismiss() } } }
             .confirmationDialog("Training abschließen und alle erfassten Sätze speichern?", isPresented: $finish, titleVisibility: .visible) {
@@ -583,7 +583,7 @@ struct RFHistoryView: View {
     var body: some View {
         List { Group {
             ForEach(model.data.records("workouts")) { w in NavigationLink { RFWorkoutSummary(workout: w, unit: model.data.string("unit")) } label: { VStack(alignment: .leading, spacing: 5) { Text(w.string("name")).font(.headline); Text(w.string("d") + " · " + w.number("volume").formatted() + " " + model.data.string("unit")).font(.subheadline).foregroundStyle(.secondary) } } }
-            if model.data.records("workouts").isEmpty { ContentUnavailableView("Noch kein Training", systemImage: "clock", description: Text("Dein nächstes abgeschlossenes Training erscheint hier.")) }
+            if model.data.records("workouts").isEmpty { RFEmptyScene(title: "Noch kein Training", symbol: "clock", text: "Dein nächstes abgeschlossenes Training erscheint hier.", pose: .train) }
             Button("Vollständiger Verlauf & Bearbeiten") { model.showOriginal("/history", title: "Verlauf") }
         }.listRowBackground(RFTheme.card) }.rfScreen().navigationTitle("Verlauf")
     }

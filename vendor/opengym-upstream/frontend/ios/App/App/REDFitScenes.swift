@@ -27,6 +27,35 @@ extension View {
 }
 
 /// Round and glass buttons give way under the finger and spring back.
+/// The drawn gorilla of an empty or finished page. He is drawn on black, so light mode gives him a dark stage.
+struct RFGorillaPicture: View {
+    enum Pose: String { case plan, train, proud, food, rest, sleep }
+    let pose: Pose
+    var height: CGFloat = 260
+    @Environment(\.colorScheme) private var scheme
+    var body: some View {
+        Image("RFGorilla-" + pose.rawValue).resizable().scaledToFit().frame(maxWidth: .infinity).frame(height: height)
+            .padding(.vertical, scheme == .dark ? 0 : 14)
+            .background { if scheme != .dark { RoundedRectangle(cornerRadius: 24).fill(Color(red: 0.008, green: 0.035, blue: 0.012)) } }
+            .accessibilityHidden(true)
+    }
+}
+struct RFEmptyScene: View {
+    let title: String, symbol: String, text: String
+    let pose: RFGorillaPicture.Pose
+    var body: some View {
+        if RFLook.current == .classic { ContentUnavailableView(title, systemImage: symbol, description: Text(text)) }
+        else {
+            VStack(spacing: 14) {
+                RFGorillaPicture(pose: pose)
+                VStack(spacing: 6) {
+                    Text(title).font(.title2.weight(.bold))
+                    Text(text).font(.subheadline).foregroundStyle(.secondary)
+                }.multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            }.frame(maxWidth: .infinity).padding(.vertical, 16)
+        }
+    }
+}
 struct RFTapStyle: ButtonStyle {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     func makeBody(configuration: Configuration) -> some View {

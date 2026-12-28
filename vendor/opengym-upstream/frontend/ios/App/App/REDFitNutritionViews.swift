@@ -764,7 +764,7 @@ private struct RFShoppingView: View {
                         HStack { Image(systemName: checked ? "checkmark.circle.fill" : "circle"); Text(row.string("name")).strikethrough(checked).foregroundStyle(.primary); Spacer(); Text(row.number("grams").formatted(.number.precision(.fractionLength(0...1))) + " g").font(.subheadline).foregroundStyle(.secondary) }.frame(minHeight: 44)
                     }.accessibilityValue(checked ? "Eingekauft" : "Offen")
                 }
-                if rows.isEmpty { ContentUnavailableView("Deine Einkaufsliste ist leer", systemImage: "basket", description: Text("Plane Mahlzeiten für diese Woche. Die benötigten Zutaten erscheinen automatisch hier.")) }
+                if rows.isEmpty { RFEmptyScene(title: "Deine Einkaufsliste ist leer", symbol: "basket", text: "Plane Mahlzeiten für diese Woche. Die benötigten Zutaten erscheinen automatisch hier.", pose: .food) }
             }
         }.listRowBackground(RFTheme.card) }.rfScreen().navigationTitle("Einkaufsliste").onAppear { from = initialDate }
     }
