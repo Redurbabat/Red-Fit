@@ -553,6 +553,18 @@ final class REDFitSwiftUIUITests: XCTestCase {
         XCTAssertTrue(piece("Orangensaft").waitForExistence(timeout: 8)); sleep(1); shot("redfit-stage-11-again")
         app.buttons["redfit-stage-close"].tap(); XCTAssertTrue(kcal.waitForNonExistence(timeout: 5))
     }
+    /// One product each from Migros, Coop and Aldi, found by the number under its barcode.
+    func testScannedShopProducts() {
+        start()
+        app.tabBars.buttons["Ernährung"].tap()
+        let add = app.buttons["redfit-add-Snack"]
+        _ = add.waitForExistence(timeout: 5); scroll(to: add); add.tap()
+        XCTAssertTrue(app.buttons["redfit-stage-scan"].waitForExistence(timeout: 10))
+        for (code, name) in [("7613269872290", "Yogos"), ("7624841842280", "Skyr"), ("4061458278928", "Grießpudding")] {
+            scan(code); XCTAssertTrue(piece(name).waitForExistence(timeout: 8), "\(code) is not \(name)"); sleep(1)
+        }
+        shot("redfit-shops")
+    }
     private func piece(_ name: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "identifier == %@ AND label BEGINSWITH %@", "redfit-stage-piece", name)).firstMatch }
     private func scan(_ number: String) {
         app.buttons["redfit-stage-scan"].tap()
