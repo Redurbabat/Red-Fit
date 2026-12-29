@@ -96,12 +96,13 @@
   --fit-glass-lowlight: rgba(24, 27, 35, 0.08);
   --fit-glass-shadow: rgba(22, 26, 40, 0.16);
 
-  /* Semantic colors one step darker for contrast on white surfaces. */
-  --accent: #dc2626;
-  --danger: #dc2626;
-  --success: #16a34a;
-  --warning: #d97706;
-  --info: #0284c7;
+  /* Semantic colors darkened for >= 4.5:1 text contrast on white surfaces
+     (also used as text color, e.g. rest-timer "Pause vorbei!", warnings). */
+  --accent: #dc2626;  /* ~4.8:1 */
+  --danger: #dc2626;  /* ~4.8:1 */
+  --success: #15803d; /* ~5.0:1 */
+  --warning: #b45309; /* ~5.0:1 */
+  --info: #0369a1;    /* ~5.9:1 */
 
   color-scheme: light;
 }
