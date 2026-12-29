@@ -10,13 +10,18 @@ import {
   decide,
   diffDependencies,
   diffScripts,
+  missingInCone,
   parseArgs,
   parseDiffStatSummary,
   parseStatusPorcelain,
   parseTestSummary,
   renderMarkdown,
   scriptRunsVitest,
+  selftestExternalPaths,
   SPARSE_DIRS,
+  splitEolChanges,
+  VENDOR_ALLOWED_PREFIXES,
+  vendorOutsideCone,
 } from "./pr-gitattributes-massendiff.mjs";
 
 test("parseArgs: defaults, flags, errors", () => {
@@ -80,17 +85,70 @@ test("countEol: index lf / work crlf counted, vendor separated", () => {
 });
 
 test("parseStatusPorcelain / parseDiffStatSummary", () => {
-  assert.deepEqual(parseStatusPorcelain(""), { total: 0, untracked: 0, tracked: 0 });
+  assert.deepEqual(parseStatusPorcelain(""), { total: 0, untracked: 0, tracked: 0, trackedPaths: [] });
   const s = parseStatusPorcelain(" M src/a.ts\n?? artifacts/\n M src/b.ts\n");
   assert.equal(s.total, 3);
   assert.equal(s.untracked, 1);
   assert.equal(s.tracked, 2);
+  assert.deepEqual(s.trackedPaths, ["src/a.ts", "src/b.ts"]);
   const d = parseDiffStatSummary(" src/a.ts | 2 +-\n 8908 files changed, 10 insertions(+), 10 deletions(-)\n");
   assert.equal(d.files, 8908);
   assert.equal(d.insertions, 10);
   assert.equal(d.deletions, 10);
   assert.deepEqual(parseDiffStatSummary(""), { files: 0, insertions: 0, deletions: 0, summary: "" });
   assert.equal(parseDiffStatSummary(" 1 file changed, 1 insertion(+)\n").files, 1);
+});
+
+test("splitEolChanges: line-ending-only vs other causes, per path", () => {
+  const eol = [
+    "i/lf    w/crlf  attr/-text \tsrc/a.ts",
+    "i/lf    w/lf    attr/-text \tsrc/b.ts",
+    "i/crlf  w/lf    attr/-text \tpublic/c.txt",
+  ].join("\n");
+  const r = splitEolChanges(["src/a.ts", "src/b.ts", "public/c.txt"], eol);
+  assert.equal(r.eol, 2);
+  assert.equal(r.other, 1);
+  assert.deepEqual(r.otherPaths, ["src/b.ts"]);
+  assert.deepEqual(splitEolChanges([], eol), { eol: 0, other: 0, otherPaths: [] });
+  // an untracked-only status has no tracked paths → nothing to split
+  assert.equal(splitEolChanges(undefined, "").other, 0);
+});
+
+test("vendorOutsideCone: only the progression subtree may be present", () => {
+  assert.equal(VENDOR_ALLOWED_PREFIXES.length, 1);
+  assert.equal(SPARSE_DIRS.includes("vendor"), false);
+  const inside = "vendor/opengym-upstream/frontend/src/lib/progression.js\nvendor/opengym-upstream/frontend/src/lib/x/y.js\n";
+  assert.deepEqual(vendorOutsideCone(inside), { total: 2, outside: 0, sample: [] });
+  const leak = `${inside}vendor/opengym-upstream/api/server.js\nvendor/opengym-upstream/frontend/src/App.jsx\n`;
+  const v = vendorOutsideCone(leak);
+  assert.equal(v.total, 4);
+  assert.equal(v.outside, 2);
+  assert.deepEqual(v.sample, ["vendor/opengym-upstream/api/server.js", "vendor/opengym-upstream/frontend/src/App.jsx"]);
+  assert.equal(vendorOutsideCone("").total, 0);
+});
+
+test("selftestExternalPaths / missingInCone: what the selftests read must be in the cone", () => {
+  const src = `
+    import { x } from "../vendor/opengym-upstream/frontend/src/lib/progression.js";
+    import { test } from "node:test";
+    const a = readFileSync(resolve(root, "docs/CLOUDFLARE-DEPLOY.md"), "utf8");
+    const b = JSON.parse(readFileSync(resolve(repoRoot, "src-tauri/tauri.conf.json"), "utf8"));
+    const c = readFileSync(new URL("../src/services/workout/workoutService.ts", import.meta.url), "utf8");
+    const d = readFileSync(resolve(root, "tools/opengym-progression-source.lock.json"), "utf8");
+  `;
+  const paths = selftestExternalPaths(src);
+  assert.deepEqual(paths.sort(), [
+    "docs/CLOUDFLARE-DEPLOY.md",
+    "src-tauri/tauri.conf.json",
+    "src/services/workout/workoutService.ts",
+    "vendor/opengym-upstream/frontend/src/lib/progression.js",
+  ]);
+  // every path the real selftests read is covered by a cone dir or is a root file
+  const covered = (p) => SPARSE_DIRS.some((d) => p.startsWith(`${d}/`)) || !p.includes("/");
+  for (const p of paths) assert.ok(covered(p), `cone misses ${p}`);
+  assert.deepEqual(missingInCone(paths, (p) => p !== "docs/CLOUDFLARE-DEPLOY.md"), ["docs/CLOUDFLARE-DEPLOY.md"]);
+  assert.deepEqual(missingInCone([], () => false), []);
+  assert.deepEqual(selftestExternalPaths(""), []);
 });
 
 test("diffScripts / diffDependencies / scriptRunsVitest", () => {
@@ -158,6 +216,25 @@ test("decide: übernehmen only with -text + 0 fresh + green; umbauen; offen", ()
   assert.equal(decide({ normalizes: false, present: true, freshChanged: 0, freshStatus: "worktree-failed", selftests: { status: "not-run" } }).verdict, "offen");
   // measured negative beats open measurement
   assert.equal(decide({ normalizes: true, present: true, freshChanged: 0, freshStatus: "worktree-failed", selftests: { status: "not-run" } }).verdict, "umbauen");
+  // tester cases: .gitattributes missing in the worktree → measurement invalid → offen, not übernehmen
+  const noFile = decide({ normalizes: false, present: true, freshChanged: 0, gitattributesPresent: false, selftests: green });
+  assert.equal(noFile.verdict, "offen");
+  assert.match(noFile.reasons[0], /ohne \.gitattributes gemessen/);
+  // changed files not explained by line endings → offen with a pointer to diff --stat
+  const other = decide({ normalizes: false, present: true, freshChanged: 0, freshOther: 3, selftests: green });
+  assert.equal(other.verdict, "offen");
+  assert.match(other.reasons[0], /3 geänderte Dateien .* nicht durch Zeilenenden/);
+  // vendor/ leaked into the cone → offen
+  assert.equal(decide({ normalizes: false, present: true, freshChanged: 0, vendorOutside: 8000, selftests: green }).verdict, "offen");
+  // selftests red only because cone paths are missing → offen (tooling), not umbauen
+  const toolingRed = decide({
+    normalizes: false, present: true, freshChanged: 0,
+    selftests: { ...red, missingPaths: ["docs/CLOUDFLARE-DEPLOY.md"] },
+  });
+  assert.equal(toolingRed.verdict, "offen");
+  assert.match(toolingRed.reasons[0], /Werkzeuggrund/);
+  // selftests red with nothing missing → still umbauen
+  assert.equal(decide({ normalizes: false, present: true, freshChanged: 0, selftests: { ...red, missingPaths: [] } }).verdict, "umbauen");
 });
 
 test("renderMarkdown: complete report without crashing, pipes escaped, no git checkout advice", () => {
@@ -170,10 +247,17 @@ test("renderMarkdown: complete report without crashing, pipes escaped, no git ch
       scripts: { added: [{ name: "test:selftests", command: "node tools/offline-regressions.mjs" }], changed: [], removed: [] },
       dependencies: [], runsVitest: false, scriptCommand: "node tools/offline-regressions.mjs",
     },
-    existing: { autocrlf: "true", eol: countEol("i/lf w/crlf attr/ \tsrc/a.ts\ni/lf w/crlf attr/ \tvendor/b.js\n") },
+    existing: {
+      autocrlf: "true", autocrlfOrigin: "file:C:/Users/x/.gitconfig\ttrue",
+      eol: countEol("i/lf w/crlf attr/ \tsrc/a.ts\ni/lf w/crlf attr/ \tvendor/b.js\n"),
+    },
     fresh: {
-      status: "ok", note: "", vendorPresent: false, gitattributesPresent: true,
+      status: "ok", note: "", vendorPresent: false, gitattributesPresent: true, gitattributesMatches: true,
+      autocrlfOrigin: "file:C:/Users/x/.gitconfig\ttrue",
+      vendor: { total: 70, outside: 0, sample: [] },
       status_: parseStatusPorcelain(""), diffStat: parseDiffStatSummary(""), eol: countEol(""),
+      split: { eol: 0, other: 0, otherPaths: [] },
+      requiredPaths: ["docs/CLOUDFLARE-DEPLOY.md", "src-tauri/tauri.conf.json"], missingPaths: [],
     },
     selftests: { status: "ran", green: true, pass: 201, fail: 0, exitCode: 0, durationMs: 4200, install: "root node_modules verlinkt (Junction)", tail: ["# pass 201", "# fail 0"], script: "test:selftests" },
     cleanup: { removed: true, note: "", listAfter: ["C:/Users/x/Developer/Red-Fit  abc1234 [main]"] },
@@ -185,6 +269,11 @@ test("renderMarkdown: complete report without crashing, pipes escaped, no git ch
   assert.match(md, /Entscheidung: \*\*übernehmen\*\*/);
   assert.match(md, /\| davon ohne vendor\/ \| \*\*1\*\* \|/);
   assert.match(md, /GRÜN, 201 grün \/ 0 rot/);
+  assert.match(md, /core\.autocrlf Herkunft \(--show-origin\) \| file:C:\/Users\/x\/\.gitconfig/);
+  assert.match(md, /davon allein durch Zeilenenden \| \*\*0\*\*/);
+  assert.match(md, /ausserhalb des erlaubten Teilbaums: 0/);
+  assert.match(md, /Inhalt = git show/);
+  assert.match(md, /2 geprüft, fehlend: 0/);
   assert.match(md, /a \\\| b/);
   assert.match(md, /Red-Fit-fuenfzig/);
   assert.doesNotMatch(md, /git checkout origin/);
