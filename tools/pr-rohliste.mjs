@@ -6,6 +6,8 @@
  *      node tools/pr-rohliste.mjs
  *      node tools/pr-rohliste.mjs --no-fetch --no-build --no-build-base --no-status
  *      node tools/pr-rohliste.mjs --base origin/main --out .red-loop-anhang/pr-rohliste.md
+ *      node tools/pr-rohliste.mjs --no-build-base --only 18,11,20 --build-timeout 5
+ *                                               (builds only the PRs rated «übernehmen»)
  *
  * What it does (read-only against GitHub, never merges/pushes/comments/deletes):
  *   1. git worktree list   → reports leftovers from earlier runs, removes only its own.
@@ -18,18 +20,23 @@
  *      .gitattributes), and whether another PR already contains all its commits.
  *      With --no-build the Prüflauf column says "nicht geprüft" or shows a foreign
  *      measurement from .red-loop-anhang/pr-build-messung.json with its source.
- *   5. for conflict-free PRs touching src/: sparse worktree without vendor/ and
- *      node tools/verify-local.mjs (typecheck → lint → test → build).
+ *   5. for conflict-free PRs touching src/ (or exactly the ones named via --only,
+ *      e.g. the PRs rated «übernehmen»): sparse cone worktree (src, public, tools
+ *      + root config files, never vendor/) and node tools/verify-local.mjs
+ *      (typecheck → lint → test → build), bounded by --build-timeout (minutes,
+ *      default 5). A timeout or a failed npm ci is reported as «nicht geprüft»,
+ *      never as a build failure. The worktree is removed afterwards.
  *   6. same verification for the base (origin/main) unless --no-build-base.
  *   7. writes .red-loop-anhang/pr-rohliste.md + .json and appends a block to
  *      obsidian/08-STATUS-UND-TESTS.md unless --no-status.
  *
  * Builds reuse the root node_modules via junction/symlink when the PR does not
  * touch package.json / package-lock.json; otherwise npm ci runs in the worktree.
+ * Always the branch head is built, never a file subset of a mixed PR.
  */
 import { spawnSync } from "node:child_process";
 import {
-  appendFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, rmdirSync,
+  appendFileSync, copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, rmdirSync,
   symlinkSync, unlinkSync, writeFileSync,
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -45,6 +52,16 @@ const STATUS_FILE = join(root, "obsidian", "08-STATUS-UND-TESTS.md");
  * Format: { "source": "Messung Besitzer 2026-12-29", "builds": { "<branch>": "<text>" } }
  */
 const KNOWN_BUILDS_FILE = join(root, ".red-loop-anhang", "pr-build-messung.json");
+/**
+ * Cone-mode sparse set for build worktrees. Root files (package.json,
+ * package-lock.json, tsconfig*.json, vite.config.ts, eslint.config.js,
+ * index.html, vitest.setup.ts) are always part of a cone; vendor/, sources/
+ * and docs/ are not. public/ is needed by bundledWgerCatalog.test.ts, tools/
+ * by verify-local.mjs.
+ */
+export const SPARSE_DIRS = ["src", "public", "tools"];
+/** verify statuses that mean «nicht geprüft» (tooling/time), not a build verdict. */
+export const UNCHECKED_STATUSES = new Set(["timeout", "install-failed", "worktree-failed", "checkout-failed", "no-report"]);
 
 // ---------------------------------------------------------------- helpers
 
@@ -52,8 +69,9 @@ export function parseArgs(argv) {
   const opts = {
     fetch: true, build: true, buildBase: true, status: true, check: false,
     base: "origin/main", out: DEFAULT_OUT, maxBuild: 20, maxFiles: 80,
+    only: null, buildTimeoutMin: 5,
   };
-  const usage = () => new Error("Usage: node tools/pr-rohliste.mjs [--check] [--no-fetch] [--no-build] [--no-build-base] [--no-status] [--base <ref>] [--out <file>] [--max-build <n>]");
+  const usage = () => new Error("Usage: node tools/pr-rohliste.mjs [--check] [--no-fetch] [--no-build] [--no-build-base] [--no-status] [--base <ref>] [--out <file>] [--max-build <n>] [--only <nr|branch>[,…]] [--build-timeout <min>]");
   // Returns the value after a flag; a missing value yields the usage error, not a TypeError.
   const value = (i) => {
     const v = argv[i + 1];
@@ -71,12 +89,63 @@ export function parseArgs(argv) {
       case "--base": opts.base = value(i); i += 1; break;
       case "--out": opts.out = resolve(root, value(i)); i += 1; break;
       case "--max-build": opts.maxBuild = Number(value(i)); i += 1; break;
+      case "--only": opts.only = parseOnly(value(i)); i += 1; break;
+      case "--build-timeout": opts.buildTimeoutMin = Number(value(i)); i += 1; break;
       default:
         throw new Error(`Unknown argument: ${arg}`);
     }
   }
   if (!opts.base || !opts.out || !Number.isFinite(opts.maxBuild)) throw usage();
+  if (!Number.isFinite(opts.buildTimeoutMin) || opts.buildTimeoutMin <= 0) throw usage();
+  if (opts.only && opts.only.length === 0) throw usage();
   return opts;
+}
+
+/** "18, #11,feat/x" → ["18", "11", "feat/x"]. Pure, tested. */
+export function parseOnly(text) {
+  return String(text ?? "")
+    .split(",")
+    .map((t) => t.trim().replace(/^#/, ""))
+    .filter(Boolean);
+}
+
+/** True when the item is named in --only by PR number, branch or origin/branch. Pure, tested. */
+export function matchesOnly(item, only) {
+  if (!only || !only.length) return false;
+  return only.some((t) => t === String(item.number) || t === item.branch || t === `origin/${item.branch}`);
+}
+
+/**
+ * Decides whether one PR/branch gets a sparse build. Hard stops first (branch
+ * missing, no own commits, conflict with main); then `--only` overrides the
+ * «kein src/» and «in Sammel-PR enthalten» filters so a package.json-only PR
+ * like #20 or a PR contained in #17 can still be built on request; last the
+ * --max-build cap. Returns { build, reason?, selection? }. Pure, tested.
+ */
+export function shouldBuild(item, opts, builtSoFar = 0) {
+  if (item.missing) return { build: false, reason: "Branch fehlt" };
+  if (!item.commits?.length) return { build: false, reason: "keine eigenen Commits" };
+  if (item.conflict !== false) {
+    return {
+      build: false,
+      reason: item.conflict ? "Konflikt" : `Konflikt unbekannt: ${item.conflictNote || "ohne Grund"}`,
+    };
+  }
+  if (opts.only) {
+    if (!matchesOnly(item, opts.only)) return { build: false, reason: "nicht in --only" };
+  } else {
+    if (!item.classification?.src) return { build: false, reason: "kein src/" };
+    if (item.containedIn?.length) return { build: false, reason: `in #${item.containedIn[0]} enthalten` };
+  }
+  if (builtSoFar >= (opts.maxBuild ?? Infinity)) return { build: false, reason: "max-build erreicht" };
+  return { build: true, selection: opts.only ? "--only" : "auto" };
+}
+
+/** 42000 → "42 s", 192000 → "3,2 min". Pure, tested. */
+export function formatDuration(ms) {
+  if (!Number.isFinite(ms) || ms <= 0) return "0 s";
+  if (ms < 60_000) return `${Math.round(ms / 1000)} s`;
+  return `${(ms / 60_000).toFixed(1).replace(".", ",")} min`;
 }
 
 /**
@@ -98,6 +167,9 @@ function run(cmd, args, options = {}) {
     maxBuffer: 64 * 1024 * 1024,
     stdio: options.inherit ? "inherit" : "pipe",
     shell: false,
+    // spawnSync kills the direct child (SIGTERM) after `timeout` ms. On Windows
+    // grandchildren (npm.cmd → node) may survive; the caller notes that.
+    ...(options.timeout ? { timeout: options.timeout } : {}),
   });
   return {
     ok: result.status === 0,
@@ -105,6 +177,8 @@ function run(cmd, args, options = {}) {
     stdout: (result.stdout ?? "").toString(),
     stderr: (result.stderr ?? "").toString(),
     error: result.error,
+    signal: result.signal ?? null,
+    timedOut: result.error?.code === "ETIMEDOUT",
   };
 }
 
@@ -210,15 +284,39 @@ export function overlappingFiles(prFiles, baseFiles) {
 
 /**
  * Text for the "Prüflauf" column. Order: own verify run → measurement from
- * KNOWN_BUILDS_FILE (with its source) → skip reason. A --no-build run says
- * "nicht geprüft" instead of leaking the flag name. Pure, tested.
+ * KNOWN_BUILDS_FILE (with its source) → «nicht geprüft (<Grund>)». Every skip
+ * reason, including --no-build, is wrapped the same way. Pure, tested.
  */
 export function buildColumn(item, known = null) {
-  if (item.verify) return stageSummary(item.verify);
+  if (item.verify) return verifySummary(item.verify);
   const measured = known?.builds?.[item.branch];
   if (measured) return `${measured} (${known.source ?? "Messung"})`;
-  if (item.buildSkipReason === "--no-build") return "nicht geprüft (--no-build)";
-  return item.buildSkipReason ?? "–";
+  if (item.buildSkipReason) return `nicht geprüft (${item.buildSkipReason})`;
+  return "–";
+}
+
+/**
+ * One-line result of a verify run. Timeout and failed npm ci are «nicht
+ * geprüft», never «Fehler» or ✗: the stages did not get a fair run. Tool
+ * errors (worktree/checkout/no report) stay visible as «Fehler: …». A real run
+ * shows stages, duration, install mode and, for --only builds, the reminder
+ * that the branch head was built rather than a file subset. Pure, tested.
+ */
+export function verifySummary(v) {
+  if (!v) return "nicht gebaut";
+  if (v.status === "timeout") {
+    const after = v.durationMs ? `, abgebrochen nach ${formatDuration(v.durationMs)}` : "";
+    return `nicht geprüft (Zeitlimit ${v.timeoutMin ?? "?"} min${after})`;
+  }
+  if (v.status === "install-failed") return "nicht geprüft (npm ci fehlgeschlagen)";
+  if (v.status === "worktree-failed" || v.status === "checkout-failed" || v.status === "no-report") {
+    return `Fehler: ${v.status}`;
+  }
+  const parts = [stageSummary(v)];
+  if (v.durationMs) parts.push(formatDuration(v.durationMs));
+  if (v.install) parts.push(v.install);
+  if (v.selection === "--only") parts.push("Branch-Head gebaut, nicht nur Teil-Dateien");
+  return parts.join(" · ");
 }
 
 /** Text for the "Konflikt mit main" column. Pure, tested. */
@@ -454,11 +552,23 @@ function unlinkNodeModules(worktreePath) {
   } catch { /* already gone */ }
 }
 
-/** Sparse worktree (no vendor/) + verify-local.mjs. Returns stage results. */
-function verifyRef(label, ref, needsInstall, log) {
+/**
+ * Sparse cone worktree (src, public, tools + root files; never vendor/) and
+ * verify-local.mjs under a time limit. Sequence per Auftrag:
+ *   git worktree add --no-checkout <path> <ref>
+ *   git sparse-checkout init --cone · git sparse-checkout set src public tools
+ *   git checkout
+ * Returns stage results; status «timeout» / «install-failed» mean «nicht
+ * geprüft». The worktree is always removed in `finally`.
+ */
+function verifyRef(label, ref, needsInstall, log, opts = {}, selection = "auto") {
   mkdirSync(WORKTREE_DIR, { recursive: true });
   const path = join(WORKTREE_DIR, label.replace(/[^a-zA-Z0-9._-]/g, "_"));
-  const result = { label, ref, worktree: path, stages: {}, status: "not-run", note: "" };
+  const timeoutMin = opts.buildTimeoutMin ?? 5;
+  const result = {
+    label, ref, worktree: path, stages: {}, status: "not-run", note: "",
+    selection, timeoutMin, durationMs: 0, sparse: SPARSE_DIRS.join(" "),
+  };
   const add = git(["worktree", "add", "--no-checkout", "--detach", path, ref]);
   if (!add.ok) {
     result.status = "worktree-failed";
@@ -467,26 +577,68 @@ function verifyRef(label, ref, needsInstall, log) {
     return result;
   }
   try {
-    const sparse = git(["sparse-checkout", "set", "--no-cone", "/*", "!/vendor/"], { cwd: path });
-    if (!sparse.ok) result.note += `sparse-checkout: ${sparse.stderr.trim()}; `;
-    const reset = git(["reset", "--hard", "--quiet"], { cwd: path });
-    if (!reset.ok) {
+    const init = git(["sparse-checkout", "init", "--cone"], { cwd: path });
+    if (!init.ok) result.note += `sparse-checkout init: ${init.stderr.trim()}; `;
+    // --cone also on `set`: newer git deprecates `init`, so this line alone suffices there.
+    const set = git(["sparse-checkout", "set", "--cone", ...SPARSE_DIRS], { cwd: path });
+    if (!set.ok) {
       result.status = "checkout-failed";
-      result.note += reset.stderr.trim();
+      result.note += `sparse-checkout set: ${set.stderr.trim()}`;
       return result;
     }
+    // Populates the sparse working tree from the already set HEAD (detached).
+    const checkout = git(["checkout", "--quiet", "--detach", ref], { cwd: path });
+    if (!checkout.ok) {
+      result.status = "checkout-failed";
+      result.note += `checkout: ${checkout.stderr.trim()}`;
+      return result;
+    }
+    if (!existsSync(join(path, "package.json"))) {
+      // HEAD was already at <ref>, so some git versions treat the checkout as a
+      // no-op on an empty index. Populate the sparse tree explicitly instead.
+      const populate = git(["read-tree", "-mu", "HEAD"], { cwd: path });
+      result.note += `checkout füllte den Baum nicht, read-tree -mu HEAD ${populate.ok ? "nachgeholt" : `fehlgeschlagen: ${populate.stderr.trim()}`}; `;
+      if (!populate.ok || !existsSync(join(path, "package.json"))) {
+        result.status = "checkout-failed";
+        result.note += "kein package.json im Worktree (Cone leer?)";
+        return result;
+      }
+    }
+    const vendorPresent = existsSync(join(path, "vendor"));
+    log.push(`Sparse-Checkout ${label}: Cone ${SPARSE_DIRS.join(", ")} + Root-Dateien${vendorPresent ? " — ACHTUNG: vendor/ trotzdem vorhanden" : ", ohne vendor/"}`);
+    if (vendorPresent) result.note += "vendor/ trotz Cone vorhanden; ";
+
+    // Older branches may predate tools/verify-local.mjs; use the root copy inside
+    // the disposable worktree so its `root` resolves to the worktree, not to main.
+    const verifyScript = join(path, "tools", "verify-local.mjs");
+    if (!existsSync(verifyScript)) {
+      mkdirSync(dirname(verifyScript), { recursive: true });
+      copyFileSync(join(root, "tools", "verify-local.mjs"), verifyScript);
+      result.note += "verify-local.mjs aus Root kopiert (fehlt im Branch); ";
+      log.push(`Prüflauf ${label}: tools/verify-local.mjs fehlt im Branch, Root-Kopie verwendet`);
+    }
+
     const linked = !needsInstall && linkNodeModules(path);
     const flags = linked ? ["--skip-install"] : [];
     result.install = linked ? "root node_modules verlinkt" : "npm ci";
-    log.push(`Prüflauf ${label} (${ref}): ${result.install}`);
-    const verify = run(process.execPath, [join(path, "tools", "verify-local.mjs"), ...flags],
-      { cwd: path, inherit: true });
+    log.push(`Prüflauf ${label} (${ref}): ${result.install}, Zeitlimit ${timeoutMin} min`);
+    const started = Date.now();
+    const verify = run(process.execPath, [verifyScript, ...flags],
+      { cwd: path, inherit: true, timeout: timeoutMin * 60_000 });
+    result.durationMs = Date.now() - started;
+    if (verify.timedOut) {
+      result.status = "timeout";
+      result.note += `Zeitlimit ${timeoutMin} min erreicht nach ${formatDuration(result.durationMs)}; auf Windows laufen npm-Kindprozesse evtl. weiter (Task-Manager prüfen)`;
+      log.push(`Prüflauf ${label}: ${result.note}`);
+      return result;
+    }
     const reportPath = join(path, "artifacts", "verify-local.json");
     if (existsSync(reportPath)) {
       const report = JSON.parse(readFileSync(reportPath, "utf8"));
       for (const stage of report.stages) result.stages[stage.name] = stage.status;
-      result.status = report.status;
+      result.status = result.stages.install === "failed" ? "install-failed" : report.status;
       result.node = report.node;
+      log.push(`Prüflauf ${label}: ${result.status} nach ${formatDuration(result.durationMs)}`);
     } else {
       result.status = "no-report";
       result.note += `verify-local exit ${verify.status}`;
@@ -495,6 +647,7 @@ function verifyRef(label, ref, needsInstall, log) {
     unlinkNodeModules(path);
     const removed = git(["worktree", "remove", "--force", path]);
     if (!removed.ok) log.push(`Worktree ${path} konnte nicht entfernt werden: ${removed.stderr.trim()}`);
+    else log.push(`Worktree ${label} entfernt`);
   }
   return result;
 }
@@ -525,7 +678,7 @@ export function renderMarkdown(data) {
   out.push("## Basis (Root-PWA auf main)");
   out.push("");
   out.push(baseVerify
-    ? `- Prüflauf auf \`${base}\`: **${baseVerify.status}** — ${stageSummary(baseVerify)} (${baseVerify.install ?? ""})${baseVerify.note ? ` · ${baseVerify.note}` : ""}`
+    ? `- Prüflauf auf \`${base}\`: **${baseVerify.status}** — ${verifySummary(baseVerify)}${baseVerify.note ? ` · ${baseVerify.note}` : ""}`
     : "- Prüflauf auf der Basis nicht ausgeführt (--no-build-base).");
   out.push("");
   out.push("## Übersicht");
@@ -537,7 +690,7 @@ export function renderMarkdown(data) {
     out.push(`| ${it.number} | \`${it.branch}\` | ${it.title.replace(/\|/g, "\\|")}${it.isDraft ? " (Draft)" : ""} | ${it.ageDays ?? "?"} | ${it.commits.length} | ${conflictColumn(it)} | ${it.shortstat.files} (+${it.shortstat.insertions}/−${it.shortstat.deletions}) | ${yesNo(c.src)} | ${yesNo(c.storage)} | ${yesNo(c.vendor)} | ${yesNo(c.packageFiles)} | ${yesNo(c.gitattributes)} | ${it.containedIn?.length ? it.containedIn.map((n) => `#${n}`).join(", ") : "–"} | ${buildColumn(it, knownBuilds)} |`);
   }
   out.push("");
-  out.push("Legende: Alter = Tage seit dem ersten eigenen Commit. «enthalten in» = alle Commits dieser PR stecken schon in der genannten PR (Sammel-PR, nur diese bauen). storage/Migration = `src/services/storage/` oder Dateiname mit «migrat». «möglicher Konflikt» = Fallback ohne merge-tree, nur gleiche Dateipfade, kein echter Merge-Test. Prüflauf «(Messung …)» = fremder Messwert aus `.red-loop-anhang/pr-build-messung.json`, in diesem Lauf nicht neu gebaut.");
+  out.push("Legende: Alter = Tage seit dem ersten eigenen Commit. «enthalten in» = alle Commits dieser PR stecken schon in der genannten PR (Sammel-PR, nur diese bauen). storage/Migration = `src/services/storage/` oder Dateiname mit «migrat». «möglicher Konflikt» = Fallback ohne merge-tree, nur gleiche Dateipfade, kein echter Merge-Test. Prüflauf «(Messung …)» = fremder Messwert aus `.red-loop-anhang/pr-build-messung.json`, in diesem Lauf nicht neu gebaut. Prüflauf läuft im Sparse-Cone-Worktree (`src`, `public`, `tools` + Root-Dateien, ohne `vendor/`) mit Zeitlimit; «nicht geprüft (Zeitlimit …)» und «nicht geprüft (npm ci fehlgeschlagen)» sind kein Urteil über den Code. Gebaut wird immer der Branch-Head, nie nur die Teil-Dateien einer gemischten PR.");
   out.push("");
   out.push("## Details je PR/Branch");
   for (const it of items) {
@@ -568,7 +721,8 @@ export function renderMarkdown(data) {
       out.push("  ```");
     }
     if (it.verify) {
-      out.push(`- Prüflauf: **${it.verify.status}** — ${stageSummary(it.verify)} (${it.verify.install ?? ""})${it.verify.note ? ` · ${it.verify.note}` : ""}`);
+      out.push(`- Prüflauf: **${it.verify.status}** — ${verifySummary(it.verify)}${it.verify.note ? ` · ${it.verify.note}` : ""}`);
+      if (it.verify.selection === "--only") out.push("  - Hinweis: über `--only` angefordert; geprüft wurde der komplette Branch-Head, nicht nur die in der Bewertung ausgewählten Dateien.");
     } else if (knownBuilds?.builds?.[it.branch]) {
       out.push(`- Prüflauf: in diesem Lauf nicht ausgeführt (${it.buildSkipReason ?? "–"}); Messwert: ${buildColumn(it, knownBuilds)}`);
     } else if (it.buildSkipReason) {
@@ -586,19 +740,37 @@ export function renderMarkdown(data) {
 export function renderStatusBlock(data) {
   const { mode, base, baseHead, generatedAt, items, baseVerify, opts } = data;
   const built = items.filter((i) => i.verify);
+  const checked = built.filter((i) => !UNCHECKED_STATUSES.has(i.verify.status));
+  const unchecked = built.filter((i) => UNCHECKED_STATUSES.has(i.verify.status));
+  const skipped = items.filter((i) => !i.verify && i.buildSkipReason);
   const conflicts = items.filter((i) => i.conflict === true);
   const out = [];
   out.push("");
   out.push(`## ${generatedAt.slice(0, 10)} — PR-Rohliste automatisch erzeugt (tools/pr-rohliste.mjs)`);
   out.push("");
   out.push(`- **Quelle:** ${mode === "pr" ? "GitHub-PR-Liste über gh" : "Branch-Liste statt PR-Liste (gh fehlt/nicht angemeldet)"} · Basis \`${base}\` @ \`${baseHead.slice(0, 10)}\` · Node ${process.version}.`);
-  out.push(`- **Root-PWA auf main:** ${baseVerify ? `${baseVerify.status} — ${stageSummary(baseVerify)}` : "nicht gebaut"}.`);
+  out.push(`- **Root-PWA auf main:** ${baseVerify ? `${baseVerify.status} — ${verifySummary(baseVerify)}` : "nicht gebaut"}.`);
   out.push(`- **Offen:** ${items.length} ${mode === "pr" ? "PRs" : "Branches"}; ${conflicts.length} mit Konflikt gegen main; ${items.filter((i) => i.classification.src).length} berühren src/; ${items.filter((i) => i.classification.storage).length} berühren storage/Migrationen; ${items.filter((i) => i.containedIn?.length).length} sind in einer Sammel-PR enthalten.`);
-  out.push(`- **Prüfläufe (Sparse-Worktree ohne vendor/):** ${built.length ? built.map((i) => `#${i.number} ${i.verify.status}`).join(", ") : `keine${opts.build === false ? " (--no-build, Build-Spalte = nicht geprüft bzw. fremder Messwert)" : ""}`}.`);
+  if (opts.only) {
+    out.push(`- **Auswahl:** \`--only ${opts.only.join(",")}\` (nur PRs mit Empfehlung «übernehmen»). Gebaut wird immer der Branch-Head; bei Teil-PRs (z. B. #18 Fix-Teil, #11 src/-Teil) ist das mehr als die ausgewählten Dateien.`);
+  }
+  out.push(`- **Prüfläufe (Sparse-Cone-Worktree \`${SPARSE_DIRS.join(" ")}\` + Root-Dateien, ohne vendor/, Zeitlimit ${opts.buildTimeoutMin ?? 5} min je PR):** ${built.length ? `${checked.length} geprüft, ${unchecked.length} nicht geprüft` : `keine${opts.build === false ? " (--no-build, Build-Spalte = nicht geprüft bzw. fremder Messwert)" : ""}`}.`);
+  for (const i of checked) {
+    out.push(`  - #${i.number} · \`${i.branch}\` · ${stageSummary(i.verify)} · ${formatDuration(i.verify.durationMs)} · ${i.verify.install ?? "?"}`);
+  }
+  for (const i of unchecked) {
+    out.push(`  - #${i.number} · \`${i.branch}\` · ${verifySummary(i.verify)}${i.verify.note ? ` · ${i.verify.note}` : ""}`);
+  }
+  if (skipped.length) {
+    out.push(`- **Nicht gebaut:** ${skipped.map((i) => `#${i.number} (${i.buildSkipReason})`).join(", ")}.`);
+  }
+  if (built.some((i) => i.verify.status === "timeout")) {
+    out.push("- **Zeitlimit-Hinweis:** spawnSync beendet auf Windows nur den Node-Prozess von verify-local; npm.cmd-Kindprozesse (tsc, vitest, vite) laufen evtl. weiter. Nach dem Lauf Task-Manager prüfen. Der Worktree wurde trotzdem entfernt.");
+  }
   const fallback = items.filter((i) => i.conflictMode === "fallback");
   if (fallback.length) out.push(`- **Konfliktprüfung nur als Fallback** (merge-tree --write-tree fehlt): ${fallback.filter((i) => i.conflictFiles.length).length} von ${fallback.length} mit gemeinsam geänderten Dateien («möglicher Konflikt»).`);
-  out.push(`- **Rohliste:** \`${opts.out.replace(root, "").replace(/\\/g, "/").replace(/^\//, "")}\` (Übergabe an Teil 3).`);
-  out.push("- **Nicht geprüft:** PRs mit Konflikt, ohne src/-Änderung oder in Sammel-PR enthalten wurden nicht gebaut; keine Geräte-/UI-Prüfung; nichts gemergt, geschlossen, kommentiert, gepusht oder gelöscht.");
+  out.push(`- **Rohliste:** \`${opts.out.replace(root, "").replace(/\\/g, "/").replace(/^\//, "")}\` (Übergabe an Teil 3). Prüfzeilen oben in die PR-Tabelle, Spalte «Build», übertragen.`);
+  out.push(`- **Nicht geprüft:** ${opts.only ? "alle PRs ausserhalb von --only" : "PRs mit Konflikt, ohne src/-Änderung oder in Sammel-PR enthalten"} wurden nicht gebaut; «nicht geprüft (Zeitlimit/npm ci)» ist kein Urteil über den Code; keine Geräte-/UI-Prüfung; nichts gemergt, geschlossen, kommentiert, gepusht oder gelöscht.`);
   out.push("");
   return out.join("\n");
 }
@@ -658,19 +830,22 @@ export function main(argv = process.argv.slice(2)) {
   markContained(items);
 
   let baseVerify = null;
-  if (opts.buildBase) baseVerify = verifyRef("base", opts.base, false, log);
+  if (opts.buildBase) baseVerify = verifyRef("base", opts.base, false, log, opts);
 
   if (opts.build) {
+    if (opts.only) {
+      log.push(`--only ${opts.only.join(", ")}: nur diese werden gebaut (Konflikt und fehlender Branch bleiben Ausschluss; Filter «kein src/» und «in Sammel-PR» übersteuert)`);
+      const unmatched = opts.only.filter((t) => !items.some((it) => matchesOnly(it, [t])));
+      if (unmatched.length) {
+        log.push(`--only ohne Treffer: ${unmatched.join(", ")}${mode !== "pr" ? " (Branch-Liste: Nummern sind Laufnummern, Branchnamen verwenden)" : ""}`);
+      }
+    }
     let built = 0;
     for (const it of items) {
-      if (it.missing) { it.buildSkipReason = "Branch fehlt"; continue; }
-      if (it.commits.length === 0) { it.buildSkipReason = "keine eigenen Commits"; continue; }
-      if (!it.classification.src) { it.buildSkipReason = "kein src/"; continue; }
-      if (it.conflict !== false) { it.buildSkipReason = it.conflict ? "Konflikt" : `Konflikt unbekannt: ${it.conflictNote || "ohne Grund"}`; continue; }
-      if (it.containedIn?.length) { it.buildSkipReason = `in #${it.containedIn[0]} enthalten`; continue; }
-      if (built >= opts.maxBuild) { it.buildSkipReason = "max-build erreicht"; continue; }
+      const decision = shouldBuild(it, opts, built);
+      if (!decision.build) { it.buildSkipReason = decision.reason; continue; }
       built += 1;
-      it.verify = verifyRef(`pr-${it.number}`, it.ref, it.classification.packageFiles, log);
+      it.verify = verifyRef(`pr-${it.number}`, it.ref, it.classification.packageFiles, log, opts, decision.selection);
     }
   } else {
     for (const it of items) it.buildSkipReason = "--no-build";
