@@ -58,7 +58,7 @@ function ToggleRow({
           display: "inline-flex",
           alignItems: "center",
           justifyContent: "center",
-          color: "#fff",
+          color: "var(--on-accent)",
           transition: "background 140ms var(--ease)",
         }}
       >

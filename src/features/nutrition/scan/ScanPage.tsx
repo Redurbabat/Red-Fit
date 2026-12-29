@@ -261,7 +261,7 @@ export default function ScanPage() {
                     height: 300,
                     objectFit: "cover",
                     borderRadius: "var(--radius-sm)",
-                    background: "#000",
+                    background: "var(--media-bg)",
                     display: "block",
                   }}
                 />

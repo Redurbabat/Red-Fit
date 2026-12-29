@@ -74,7 +74,7 @@ function WeekOverview() {
                   fontSize: 14,
                   fontWeight: 700,
                   background: trained ? "var(--accent)" : "var(--surface-3)",
-                  color: trained ? "#fff" : "var(--text-soft)",
+                  color: trained ? "var(--on-accent)" : "var(--text-soft)",
                   border: isToday ? "2px solid var(--accent-2)" : "1px solid var(--border)",
                 }}
               >
@@ -94,7 +94,7 @@ function ActiveBadge() {
     <span
       className="chip"
       style={{
-        background: "rgba(239, 68, 68, 0.14)",
+        background: "var(--accent-soft)",
         borderColor: "var(--accent)",
         color: "var(--text)",
         minHeight: 28,

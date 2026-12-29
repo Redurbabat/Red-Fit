@@ -127,8 +127,13 @@
       Mit laufender App messen, Hell + Dunkel, Bottom Nav normal/kompakt, gewählt, Tastatur-Fokus.
 - [ ] typecheck/lint/build für diese Runde wirklich ausführen und Zahlen melden.
       Erst danach ChatGPT «Tokens stehen, Build grün» melden.
-- [ ] Rot-Hardcodes in Seiten-TSX auf Tokens (`--accent-soft`, `--danger-soft`, `--accent-shadow`):
-      `TrainingPage.tsx:97`, `PlanListPage.tsx:30`, `OnboardingPage.tsx:106`/`:296`,
-      `WorkoutPage.tsx:80-81` (Keyframes, braucht `color-mix` oder eigenen Token).
+- [x] Rot-Hardcodes in Seiten-TSX auf Tokens: `TrainingPage.tsx:97`, `PlanListPage.tsx:30`,
+      `OnboardingPage.tsx:106`/`:296` erledigt. Weiss/Schwarz-Hex auf `--on-accent`/`--media-bg`.
+- [ ] `WorkoutPage.tsx:80-81` Puls-Keyframe noch mit festem `rgba(239,68,68,…)`
+      (braucht `color-mix` oder eigenen Token).
+- [ ] Weiss auf orangem Verlaufsende (`--accent-2` #f97316) nur ca. 2,8:1 im Hellmodus
+      (Onboarding-Icons, `.btn--primary`, FAB). Am Bild prüfen, sonst Light-Wert z. B. `#ea580c`.
+- [ ] Später optional `--media-scrim` für Foto-Schleier (`PhotosPage.tsx:76`,
+      `ExerciseDetailPage.tsx:356`).
 - [ ] Kontrast im Bild bestätigen: `--accent-text`/`--danger-text` (#b91c1c hell, #f87171 dunkel)
       bei Sektions-Aktion, Toast-Aktion, Danger-Button, Feldfehler, Desktop-Nav aktiv.

@@ -30,7 +30,7 @@
 
 .btn--primary {
   background: linear-gradient(135deg, var(--accent), var(--accent-2));
-  color: #ffffff;
+  color: var(--on-accent);
 }
 
 .btn--secondary {
@@ -641,7 +641,7 @@ textarea.input {
   align-items: center;
   justify-content: center;
   background: linear-gradient(135deg, var(--accent), var(--accent-2));
-  color: #fff;
+  color: var(--on-accent);
   box-shadow: 0 6px 20px var(--accent-shadow);
   z-index: 70;
   transition: transform 160ms var(--ease), box-shadow 160ms var(--ease);

@@ -27,7 +27,7 @@ function ActiveBadge() {
     <span
       className="chip"
       style={{
-        background: "rgba(239, 68, 68, 0.14)",
+        background: "var(--accent-soft)",
         borderColor: "var(--accent)",
         color: "var(--text)",
         minHeight: 28,
