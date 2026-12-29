@@ -11,11 +11,16 @@
  * Sequence (per Auftrag «#20 gegen rote Tests auf main abgleichen»):
  *   1. git fetch --all --prune            (unless --no-fetch)
  *   2. vitest run --reporter=json          in THIS worktree; red cases + file names
- *      are taken from the JSON, never from reading test sources. The worktree
- *      must not differ from the base under src/ for the numbers to count as
- *      "rot auf main"; the script measures that with git diff and says so.
+ *      are taken from the JSON, never from reading test sources. A JSON left by
+ *      an earlier run is deleted first, so a crashed vitest reads as "Nicht
+ *      gelaufen", never as stale numbers. The WORKING TREE (incl. uncommitted and
+ *      untracked files) must not differ from the base under src/, vitest.setup.ts,
+ *      vite.config.ts or package.json for the numbers to count as "rot auf main";
+ *      the script measures that with git diff + ls-files --others and says so.
  *   3. git diff --stat base...origin/<branch>, git diff --name-only, and
- *      git diff base...origin/<branch> -- <files of the red tests>
+ *      git diff base...origin/<branch> -- <files of the red tests + source +
+ *      vitest.setup.ts + vite.config.ts> (package.json excluded: it can only
+ *      bundle, never fix)
  *   4. git show origin/<branch>:package.json → does any new/changed script run
  *      vitest ("bündelt nur")? New dependencies?
  *   5. Same name-only/stat view for the fix branch (#18), so the hand-over to
@@ -28,7 +33,7 @@
  * Pure helpers are exported and covered by tools/pr-abgleich-rote-tests.selftest.mjs.
  */
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -139,6 +144,36 @@ export function relevantFilesFor(redCases) {
   return [...set].sort();
 }
 
+/**
+ * Files for the "Diff an den Dateien der roten Tests" measurement. Same as
+ * relevantFilesFor() minus package.json: a changed package.json can only bundle
+ * (new npm script), never fix a case, so counting its diff lines would make the
+ * number non-zero for every PR that adds a script.
+ */
+export function diffFilesFor(redCases) {
+  return relevantFilesFor(redCases).filter((f) => f !== "package.json");
+}
+
+/** Paths whose working-tree state changes what vitest measures (src, setup, config, package.json). */
+export function isTestRelevantPath(file) {
+  return file.startsWith("src/") || TEST_INFRA_FILES.includes(file);
+}
+
+/**
+ * Deletes a report file left by an earlier run so a crashed/aborted vitest can
+ * never be mistaken for a fresh measurement. Returns true if something was removed.
+ */
+export function removeStaleFile(path) {
+  const existed = existsSync(path);
+  rmSync(path, { force: true });
+  return existed;
+}
+
+/** Escapes a value for a Markdown table cell (pipes and line breaks). */
+export function cell(value) {
+  return String(value ?? "").replace(/\r?\n/g, " ").replace(/\|/g, "\\|");
+}
+
 /** Which npm scripts of a package.json text invoke vitest? Returns {scripts, vitestScripts}. */
 export function scriptsRunningVitest(packageJsonText) {
   let pkg;
@@ -208,12 +243,12 @@ export function renderMarkdown(r) {
   if (r.test.status === "ran") {
     out.push(`\`vitest run --reporter=json\`: **${r.test.passed} grün / ${r.test.failed} rot** von ${r.test.total} Tests in ${r.test.files} Dateien, Dauer ${r.test.durationSec} s, Exit ${r.test.exitCode}.`);
     out.push(r.srcDiffersFromBase.length === 0
-      ? `Worktree unter \`src/\`, \`vitest.setup.ts\` und \`vite.config.ts\` **identisch mit ${r.base}** bis auf: ${r.nonSrcDiff.length ? r.nonSrcDiff.map((f) => `\`${f}\``).join(", ") : "nichts"}. Die Zahlen gelten damit als «rot auf main».`
-      : `**Achtung:** Worktree weicht von ${r.base} ab in: ${r.srcDiffersFromBase.map((f) => `\`${f}\``).join(", ")}. Die Zahlen gelten für HEAD, nicht zwingend für main.`);
+      ? `Arbeitsbaum (inkl. uncommitteter und untracked Dateien) unter \`src/\`, \`vitest.setup.ts\`, \`vite.config.ts\` und \`package.json\` **identisch mit ${r.base}** bis auf: ${r.nonSrcDiff.length ? r.nonSrcDiff.map((f) => `\`${f}\``).join(", ") : "nichts"}. Die Zahlen gelten damit als «rot auf main».`
+      : `**Achtung:** Arbeitsbaum weicht von ${r.base} ab in: ${r.srcDiffersFromBase.map((f) => `\`${f}\``).join(", ")}. Die Zahlen gelten für diesen Arbeitsbaum, nicht zwingend für main.`);
     out.push("");
     out.push("| Nr | Datei | Test | Fehler (erste Zeile) |");
     out.push("|---|---|---|---|");
-    r.test.red.forEach((c, i) => out.push(`| T${i + 1} | \`${c.file}\` | ${c.title} | ${c.error.replace(/\|/g, "\\|")} |`));
+    r.test.red.forEach((c, i) => out.push(`| T${i + 1} | \`${cell(c.file)}\` | ${cell(c.title)} | ${cell(c.error)} |`));
     if (r.test.red.length === 0) out.push("| – | – | keine roten Tests | – |");
   } else {
     out.push(`**Nicht gelaufen:** ${r.test.note}`);
@@ -226,7 +261,7 @@ export function renderMarkdown(r) {
   out.push("```");
   out.push("");
   out.push(`Dateien: ${r.branchFiles.length ? r.branchFiles.map((f) => `\`${f}\``).join(", ") : "keine"}.`);
-  out.push(`Diff an den Dateien der roten Tests (\`git diff ${r.base}...origin/${r.branch} -- ${r.relevantFiles.join(" ")}\`): **${r.branchRelevantDiff.length === 0 ? "leer" : `${r.branchRelevantDiff.length} Zeilen`}**.`);
+  out.push(`Diff an den Dateien der roten Tests ohne \`package.json\` (\`git diff ${r.base}...origin/${r.branch} -- ${r.diffFiles.join(" ")}\`): **${r.branchRelevantDiff.length === 0 ? "leer" : `${r.branchRelevantDiff.length} Zeilen`}**.`);
   out.push("");
   if (r.branchPackage) {
     const p = r.branchPackage;
@@ -247,7 +282,7 @@ export function renderMarkdown(r) {
   out.push("");
   out.push("| Nr | Test | behebt #" + r.pr + " | bündelt nur | lässt rot | Grund |");
   out.push("|---|---|---|---|---|---|");
-  r.classification.forEach((c, i) => out.push(`| T${i + 1} | \`${c.file}\` › ${c.title} | ${c.fixes} | ${c.bundles} | ${c.leavesRed} | ${c.reason} |`));
+  r.classification.forEach((c, i) => out.push(`| T${i + 1} | \`${cell(c.file)}\` › ${cell(c.title)} | ${c.fixes} | ${c.bundles} | ${c.leavesRed} | ${cell(c.reason)} |`));
   if (r.classification.length === 0) out.push("| – | keine roten Tests | – | – | – | – |");
   out.push("");
   out.push(`**Abgedeckt von #${r.pr} (möglich, Lauf im Branch offen): ${r.summary.covered}. Nicht abgedeckt: ${r.summary.uncovered}.** Nur die nicht abgedeckten dürfen im Teil «Root-PWA Build grün machen» selbst behoben werden.`);
@@ -291,6 +326,7 @@ function run(cmd, args, options = {}) {
   });
   return {
     ok: result.status === 0,
+    pid: result.pid,
     status: result.status ?? -1,
     stdout: (result.stdout ?? "").toString(),
     stderr: (result.stderr ?? "").toString(),
@@ -324,6 +360,9 @@ function runVitest(args, log) {
   }
   mkdirSync(join(root, "artifacts"), { recursive: true });
   const outFile = join(root, "artifacts", "vitest-rote-tests.json");
+  // A JSON left by an earlier run must never be read as this run's result
+  // (vitest crash, config error, timeout → no file written → "Nicht gelaufen").
+  if (removeStaleFile(outFile)) log.push("vitest: alte artifacts/vitest-rote-tests.json gelöscht");
   const started = Date.now();
   const res = run(process.execPath, [vitestBin, "run", "--reporter=json", `--outputFile=${outFile}`], {
     timeout: args.testTimeoutMin * 60_000,
@@ -331,13 +370,25 @@ function runVitest(args, log) {
   const durationSec = Math.round((Date.now() - started) / 100) / 10;
   log.push(`vitest run --reporter=json: exit ${res.status}, ${durationSec} s${res.timedOut ? ", ZEITLIMIT" : ""}`);
   if (res.timedOut) {
-    return { status: "skipped", note: `Zeitlimit ${args.testTimeoutMin} min erreicht. Prüfen, ob \`vendor/\` im Lauf ist (vite.config.ts test.exclude).` };
+    // spawnSync only kills the direct child; on Windows vitest worker processes
+    // would keep running. Best effort: kill the whole tree by parent PID.
+    if (process.platform === "win32" && res.pid) {
+      const tk = run("taskkill", ["/PID", String(res.pid), "/T", "/F"]);
+      log.push(`taskkill /PID ${res.pid} /T /F: exit ${tk.status}`);
+    }
+    return { status: "skipped", note: `Zeitlimit ${args.testTimeoutMin} min erreicht. Prüfen, ob \`vendor/\` im Lauf ist (vite.config.ts test.exclude) und ob im Task-Manager noch node-Prozesse von vitest laufen.` };
   }
   if (!existsSync(outFile)) {
     log.push(`vitest: keine JSON-Ausgabe. stderr: ${lines(res.stderr).slice(0, 5).join(" | ")}`);
     return { status: "skipped", note: `Vitest schrieb keine JSON-Datei (exit ${res.status}). Erste stderr-Zeilen stehen im Protokoll.` };
   }
-  const parsed = parseVitestJson(readFileSync(outFile, "utf8"));
+  let parsed;
+  try {
+    parsed = parseVitestJson(readFileSync(outFile, "utf8"));
+  } catch (err) {
+    log.push(`vitest: JSON nicht lesbar: ${err instanceof Error ? err.message : String(err)}`);
+    return { status: "skipped", note: `Vitest-JSON unvollständig oder nicht lesbar (exit ${res.status}); Lauf vermutlich abgebrochen. Protokoll beachten.` };
+  }
   return { status: "ran", exitCode: res.status, durationSec, ...parsed };
 }
 
@@ -378,22 +429,27 @@ function main() {
     log.push(`${ref}: ${ok ? "vorhanden" : "FEHLT"}`);
   }
 
-  // Where does this worktree differ from the base? Only then are red tests "rot auf main".
-  const worktreeDiff = lines(git(["diff", "--name-only", args.base, "HEAD"]).stdout);
-  const srcDiffersFromBase = worktreeDiff.filter((f) => f.startsWith("src/") || f === "vitest.setup.ts" || f === "vite.config.ts" || f === "package.json");
+  // Where does the WORKING TREE differ from the base? Vitest runs on the working
+  // tree, so uncommitted edits and untracked files count too, not only HEAD.
+  const worktreeDiff = [...new Set([
+    ...lines(git(["diff", "--name-only", args.base]).stdout), // tracked: working tree vs base
+    ...lines(git(["ls-files", "--others", "--exclude-standard"]).stdout), // untracked, not ignored
+  ])].sort();
+  const srcDiffersFromBase = worktreeDiff.filter(isTestRelevantPath);
   const nonSrcDiff = worktreeDiff.filter((f) => !srcDiffersFromBase.includes(f));
-  log.push(`Worktree gegen ${args.base}: ${worktreeDiff.length} Dateien, davon testrelevant ${srcDiffersFromBase.length}`);
+  log.push(`Arbeitsbaum gegen ${args.base}: ${worktreeDiff.length} Dateien, davon testrelevant ${srcDiffersFromBase.length}`);
 
   const test = args.runTests ? runVitest(args, log) : { status: "skipped", note: "übersprungen (--skip-test)" };
   const red = test.status === "ran" ? test.red : [];
   const relevantFiles = relevantFilesFor(red);
+  const diffFiles = diffFilesFor(red);
 
   // PR branch
   const branchRef = `origin/${branch}`;
   const branchStat = lines(git(["diff", "--stat=400,300", `${args.base}...${branchRef}`]).stdout);
   const branchFiles = nameOnly(args.base, branchRef);
-  const branchRelevantDiff = relevantFiles.length ? lines(git(["diff", `${args.base}...${branchRef}`, "--", ...relevantFiles]).stdout) : [];
-  log.push(`#${args.pr}: ${branchFiles.length} Dateien, Diff an relevanten Dateien ${branchRelevantDiff.length} Zeilen`);
+  const branchRelevantDiff = diffFiles.length ? lines(git(["diff", `${args.base}...${branchRef}`, "--", ...diffFiles]).stdout) : [];
+  log.push(`#${args.pr}: ${branchFiles.length} Dateien, Diff an relevanten Dateien ohne package.json ${branchRelevantDiff.length} Zeilen`);
 
   let branchPackage = null;
   let bundles = false;
@@ -435,7 +491,7 @@ function main() {
     date: new Date().toISOString().slice(0, 10),
     cwd: root.replace(/\\/g, "/"),
     head, base: args.base, baseSha, pr: args.pr, branch, branchSource, fixBranch: args.fixBranch,
-    test, srcDiffersFromBase, nonSrcDiff, relevantFiles,
+    test, srcDiffersFromBase, nonSrcDiff, relevantFiles, diffFiles,
     branchStat, branchFiles, branchRelevantDiff, branchPackage,
     classification, summary,
     fixStat, fixFiles, fixRelevantFiles, fixTouchesPhotoService, fixSetNotesEslintDisable,
