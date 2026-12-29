@@ -13,6 +13,7 @@ import {
   missingInCone,
   parseArgs,
   parseDiffStatSummary,
+  parseEolLine,
   parseStatusPorcelain,
   parseTestSummary,
   renderMarkdown,
@@ -20,9 +21,25 @@ import {
   selftestExternalPaths,
   SPARSE_DIRS,
   splitEolChanges,
+  treeKillCommand,
   VENDOR_ALLOWED_PREFIXES,
   vendorOutsideCone,
 } from "./pr-gitattributes-massendiff.mjs";
+
+test("parseEolLine: attr with spaces, empty w/ (skip-worktree), path with spaces, split at last tab", () => {
+  // git-ls-files(1): eolattr is e.g. «text eol=lf» — a whitespace regex would put «eol=lf» into the path
+  const a = parseEolLine("i/lf    w/crlf  attr/text eol=lf    \tsrc/App.tsx");
+  assert.deepEqual(a, { index: "lf", work: "crlf", attr: "text eol=lf", file: "src/App.tsx", onDisk: true });
+  const b = parseEolLine("i/lf    w/      attr/                \tvendor/opengym-upstream/api/server.js");
+  assert.equal(b.work, "");
+  assert.equal(b.onDisk, false);
+  assert.equal(b.file, "vendor/opengym-upstream/api/server.js");
+  const c = parseEolLine("i/lf    w/crlf  attr/-text           \tsrc/mit leerzeichen/a b.ts\r");
+  assert.equal(c.file, "src/mit leerzeichen/a b.ts");
+  assert.equal(parseEolLine("i/lf w/lf attr/ src/no-tab.ts"), null);
+  assert.equal(parseEolLine(""), null);
+  assert.equal(parseEolLine(undefined), null);
+});
 
 test("parseArgs: defaults, flags, errors", () => {
   const d = parseArgs([]);
@@ -70,16 +87,23 @@ test("countEol: index lf / work crlf counted, vendor separated", () => {
     "i/crlf  w/lf    attr/                 \tpublic/c.txt",
     "i/-text w/-text attr/-text            \tpublic/icon.png",
     "i/mixed w/mixed attr/                 \tREADME.md",
+    // skip-worktree (sparse, not on disk): w/ is empty — must still count towards total
+    "i/lf    w/      attr/                 \tvendor/opengym-upstream/api/server.js",
+    // text=auto eol=lf branch: attr column contains a space; top dir must be «src», not «eol=lf»
+    "i/lf    w/crlf  attr/text eol=lf      \tsrc/pages/Home.tsx",
   ].join("\n");
   const c = countEol(out);
-  assert.equal(c.total, 6);
-  assert.equal(c.indexLfWorkCrlf, 2);
-  assert.equal(c.withoutVendor, 1);
+  assert.equal(c.total, 8);
+  assert.equal(c.skipWorktree, 1);
+  assert.equal(c.indexLfWorkCrlf, 3);
+  assert.equal(c.withoutVendor, 2);
   assert.equal(c.indexCrlfWorkLf, 1);
-  assert.equal(c.workCrlf, 2);
+  assert.equal(c.workCrlf, 3);
   assert.equal(c.mixed, 1);
-  assert.equal(c.wouldChange, 3);
+  assert.equal(c.wouldChange, 4);
   assert.equal(c.byTopDir.vendor.indexLfWorkCrlf, 1);
+  assert.equal(c.byTopDir.src.indexLfWorkCrlf, 2);
+  assert.equal(c.byTopDir["eol=lf"], undefined);
   assert.equal(c.byTopDir["(root)"].mixed, 1);
   assert.equal(countEol("").total, 0);
 });
@@ -112,18 +136,46 @@ test("splitEolChanges: line-ending-only vs other causes, per path", () => {
   assert.deepEqual(splitEolChanges([], eol), { eol: 0, other: 0, otherPaths: [] });
   // an untracked-only status has no tracked paths → nothing to split
   assert.equal(splitEolChanges(undefined, "").other, 0);
+  // the Auftrag case: `* text=auto eol=lf` → attr column «text eol=lf» (with space). All status
+  // paths must be recognised as line-ending-only → verdict umbauen, never «offen» through other>0
+  const normalising = [
+    "i/lf    w/crlf  attr/text eol=lf \tsrc/a.ts",
+    "i/lf    w/crlf  attr/text eol=lf \tsrc/mit leerzeichen/a b.ts",
+    "i/lf    w/crlf  attr/text eol=crlf\tpublic/c.txt",
+  ].join("\n");
+  const status = parseStatusPorcelain(" M src/a.ts\n M src/mit leerzeichen/a b.ts\n M public/c.txt\n");
+  const n = splitEolChanges(status.trackedPaths, normalising);
+  assert.equal(n.eol, 3);
+  assert.equal(n.other, 0);
+  assert.equal(decide({ normalizes: true, present: true, freshChanged: n.eol, freshOther: n.other, selftests: { status: "ran", green: true, pass: 1, fail: 0, exitCode: 0, script: "t" } }).verdict, "umbauen");
+});
+
+test("treeKillCommand: live tree kill, not a dead-pid taskkill", () => {
+  assert.deepEqual(treeKillCommand(4242, "win32"), { cmd: "taskkill", args: ["/PID", "4242", "/T", "/F"] });
+  assert.deepEqual(treeKillCommand(4242, "linux"), { signal: "SIGKILL", target: -4242 });
 });
 
 test("vendorOutsideCone: only the progression subtree may be present", () => {
   assert.equal(VENDOR_ALLOWED_PREFIXES.length, 1);
   assert.equal(SPARSE_DIRS.includes("vendor"), false);
-  const inside = "vendor/opengym-upstream/frontend/src/lib/progression.js\nvendor/opengym-upstream/frontend/src/lib/x/y.js\n";
-  assert.deepEqual(vendorOutsideCone(inside), { total: 2, outside: 0, sample: [] });
-  const leak = `${inside}vendor/opengym-upstream/api/server.js\nvendor/opengym-upstream/frontend/src/App.jsx\n`;
+  // `git ls-files -t`: H = on disk, S = skip-worktree (sparse, not on disk)
+  const inside = "H vendor/opengym-upstream/frontend/src/lib/progression.js\nH vendor/opengym-upstream/frontend/src/lib/x/y.js\n";
+  assert.deepEqual(vendorOutsideCone(inside), { total: 2, skipped: 0, onDisk: 2, outside: 0, sample: [] });
+  // the real sparse worktree: ~8.8k S entries outside the cone must NOT count (that made every run «offen»)
+  const sparse = `${inside}S vendor/opengym-upstream/api/server.js\nS vendor/opengym-upstream/frontend/src/App.jsx\n`;
+  const s = vendorOutsideCone(sparse);
+  assert.equal(s.total, 4);
+  assert.equal(s.skipped, 2);
+  assert.equal(s.onDisk, 2);
+  assert.equal(s.outside, 0);
+  // a real leak (H outside the cone) still counts
+  const leak = `${inside}H vendor/opengym-upstream/api/server.js\nH vendor/opengym-upstream/frontend/src/App.jsx\n`;
   const v = vendorOutsideCone(leak);
   assert.equal(v.total, 4);
   assert.equal(v.outside, 2);
   assert.deepEqual(v.sample, ["vendor/opengym-upstream/api/server.js", "vendor/opengym-upstream/frontend/src/App.jsx"]);
+  // untagged output (plain ls-files) is treated as present → never hides a leak
+  assert.equal(vendorOutsideCone("vendor/opengym-upstream/api/server.js\n").outside, 1);
   assert.equal(vendorOutsideCone("").total, 0);
 });
 
@@ -254,7 +306,7 @@ test("renderMarkdown: complete report without crashing, pipes escaped, no git ch
     fresh: {
       status: "ok", note: "", vendorPresent: false, gitattributesPresent: true, gitattributesMatches: true,
       autocrlfOrigin: "file:C:/Users/x/.gitconfig\ttrue",
-      vendor: { total: 70, outside: 0, sample: [] },
+      vendor: { total: 8908, skipped: 8838, onDisk: 70, outside: 0, sample: [] },
       status_: parseStatusPorcelain(""), diffStat: parseDiffStatSummary(""), eol: countEol(""),
       split: { eol: 0, other: 0, otherPaths: [] },
       requiredPaths: ["docs/CLOUDFLARE-DEPLOY.md", "src-tauri/tauri.conf.json"], missingPaths: [],
@@ -271,7 +323,8 @@ test("renderMarkdown: complete report without crashing, pipes escaped, no git ch
   assert.match(md, /GRÜN, 201 grün \/ 0 rot/);
   assert.match(md, /core\.autocrlf Herkunft \(--show-origin\) \| file:C:\/Users\/x\/\.gitconfig/);
   assert.match(md, /davon allein durch Zeilenenden \| \*\*0\*\*/);
-  assert.match(md, /ausserhalb des erlaubten Teilbaums: 0/);
+  assert.match(md, /8908, davon Sparse\/nicht auf Platte \(S\): 8838, auf Platte \(H\): 70/);
+  assert.match(md, /auf Platte ausserhalb des erlaubten Teilbaums \| 0 \|/);
   assert.match(md, /Inhalt = git show/);
   assert.match(md, /2 geprüft, fehlend: 0/);
   assert.match(md, /a \\\| b/);
