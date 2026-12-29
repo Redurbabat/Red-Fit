@@ -3,8 +3,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  ageInDays, classifyFiles, interpretMergeTree, parseArgs, parseMergeTreeConflicts, parseShortstat,
-  renderMarkdown, renderStatusBlock,
+  ageInDays, classifyFiles, interpretMergeTree, isOwnWorktreePath, parseArgs, parseMergeTreeConflicts,
+  parseShortstat, renderMarkdown, renderStatusBlock,
 } from "./pr-rohliste.mjs";
 
 test("classifyFiles flags src, storage, migrations, vendor, package and gitattributes", () => {
@@ -78,6 +78,23 @@ test("parseArgs handles flags and rejects unknown ones", () => {
   assert.equal(opts.buildBase, true);
   assert.equal(opts.maxBuild, 3);
   assert.throws(() => parseArgs(["--merge"]), /Unknown argument/);
+});
+
+test("parseArgs reports usage when a flag value is missing", () => {
+  assert.throws(() => parseArgs(["--out"]), /^Error: Usage:/);
+  assert.throws(() => parseArgs(["--base"]), /^Error: Usage:/);
+  assert.throws(() => parseArgs(["--out", "--no-fetch"]), /^Error: Usage:/);
+  assert.throws(() => parseArgs(["--max-build", "abc"]), /^Error: Usage:/);
+  assert.match(parseArgs(["--out", "x/y.md"]).out.replace(/\\/g, "/"), /x\/y\.md$/);
+});
+
+test("isOwnWorktreePath ignores casing on Windows but not on Linux", () => {
+  const dir = "C:\\Users\\redur\\Red-Fit\\artifacts\\pr-worktrees";
+  assert.equal(isOwnWorktreePath("C:/users/REDUR/red-fit/artifacts/pr-worktrees/pr-11", dir, "win32"), true);
+  assert.equal(isOwnWorktreePath("C:/Users/redur/Red-Fit/artifacts/pr-worktrees-old/x", dir, "win32"), false);
+  assert.equal(isOwnWorktreePath("C:/Users/redur/Red-Fit", dir, "win32"), false);
+  assert.equal(isOwnWorktreePath("/home/red/fit/artifacts/pr-worktrees/base", "/home/red/fit/artifacts/pr-worktrees", "linux"), true);
+  assert.equal(isOwnWorktreePath("/home/red/fit/artifacts/PR-Worktrees/base", "/home/red/fit/artifacts/pr-worktrees", "linux"), false);
 });
 
 function sampleData(mode) {
