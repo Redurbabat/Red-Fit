@@ -657,11 +657,13 @@ Der Lauf schreibt `.red-loop-anhang/pr11-src-abgleich.gemessen.md` (+ `.json`) u
 
 ```text
 Datum: 2026-12-30
-Branch/Commit: red-loop/aafa96b3f7, HEAD 5b72fb2f
+Branch/Commit: red-loop/aafa96b3f7, HEAD e9b21522 (Basis dieses Eintrags; früher hier falsch als 5b72fb2f angegeben)
 Ziel: typecheck, lint, build wirklich laufen lassen; RED-UI-Sichtprüfung der Bottom Nav (hell/dunkel, normal/kompakt, 320/390 px).
-Dateien: .red-loop-anhang/nav-pruefung.mjs (neu, Prüfskript für fahren.mjs), dieser Eintrag. Keine Änderung an src/.
-Tatsächlich ausgeführte Befehle: keine. Dieser Programmierer-Schritt hatte keine Befehlsausführung.
+Dateien: tools/nav-pruefung.mjs (Prüfskript für fahren.mjs, versioniert; ersetzt die untrackte Kopie in .red-loop-anhang/), dieser Eintrag. Keine Änderung an src/.
+Tatsächlich ausgeführte Befehle: keine. Auch die Fehlerbehebung (2. Runde) hatte keine Befehlsausführung.
 ```
+
+**Warum nicht gelaufen:** Weder der Programmierer- noch der Fehlerbehebungs-Schritt konnte Befehle ausführen. Das ist eine Grenze der Werkzeuge, kein Versäumnis beim Versuch, aber das Ergebnis bleibt gleich: Es gibt keine Messwerte. Den Lauf muss jemand mit Shell machen (Besitzer oder ein Schritt mit Befehlsausführung). Die genaue Reihenfolge steht unten unter «Lauf-Anleitung».
 
 **Status Schritt 2: geprüft, nicht gelaufen.** Keine Meldung «Tokens stehen, Build grün» an ChatGPT. Grund: Kein Befehl ist gelaufen, und Lint wäre nach Codelage ohnehin rot (siehe unten).
 
@@ -681,11 +683,22 @@ Letzter echter Messwert (Besitzer, main `0154d7b5`, nicht dieser Worktree): type
 
 Bilder: **keine**. RED UI gibt ohne Bilder kein OK. Das Prüfskript steht bereit:
 
+### Lauf-Anleitung (im Worktree, in dieser Reihenfolge)
+
 ```
-npm run build && npm run preview
-node .red-loop-anhang/skills/red-ui/scripts/fahren.mjs --url http://localhost:4173/today --aus .red-loop-anhang/nav-bilder --projekt . --vorher .red-loop-anhang/nav-pruefung.mjs --fenster 320x568@2,390x844@3
-(gleich mit --ruhig und --aus .red-loop-anhang/nav-bilder-ruhig; dann mit --url …/nutrition)
+git rev-parse --short HEAD                                         # in den Kopf oben eintragen
+npm run typecheck ; echo "exit $LASTEXITCODE"                      # Exit-Code, Zahl der TS-Fehler
+npm run lint      ; echo "exit $LASTEXITCODE"                      # Exit-Code, «N problems (E errors, W warnings)»
+npm run build     ; echo "exit $LASTEXITCODE"                      # Exit-Code, Vite-Tabelle: index-*.js, index-*.css, Three-Chunk (kB und gzip)
+git log --oneline main..HEAD -- src/services/workout/setNotes.ts   # muss leer sein = Altbestand
+git diff --stat main..HEAD -- src/                                 # zeigt, welche src-Dateien der Branch berührt
+npm run preview                                                    # zweites Fenster, Port merken
+node .red-loop-anhang/skills/red-ui/scripts/fahren.mjs --url http://localhost:4173/today --aus .red-loop-anhang/nav-bilder --projekt . --vorher tools/nav-pruefung.mjs --fenster 320x568@2,390x844@3
+node .red-loop-anhang/skills/red-ui/scripts/fahren.mjs --url http://localhost:4173/today --aus .red-loop-anhang/nav-bilder-ruhig --projekt . --vorher tools/nav-pruefung.mjs --fenster 320x568@2,390x844@3 --ruhig
+(beide fahren-Zeilen noch einmal mit --url http://localhost:4173/nutrition und eigenem --aus-Ordner)
 ```
+
+Lint-Altbestand gilt als belegt, wenn (a) die Lint-Ausgabe genau 1 Fehler zeigt, (b) dieser in `src/services/workout/setNotes.ts` steht (`no-control-regex`) und (c) der `git log`-Befehl leer ist. Zeigt Lint mehr Fehler oder einen in einer Design-Datei, ist es kein Altbestand.
 
 Es fährt 6 Varianten (hell/dunkel × normal/kompakt/gedrückt) je Fenster und schreibt `nav-messung.json` mit: Radius Dock und Selektion, Abstand Selektion zur Aussenkante, Label `scrollWidth > clientWidth`, Platz und Textbreite je Label bei Ist-Grösse und bei 12 px, `transform` und `:active` beim Drücken, Dock ausserhalb des Fensters, letzter Inhalt hinter der Nav. Kompakt wird echt durch Scrollen erreicht; ist die Seite zu kurz, hängt es einen 2000-px-Platzhalter an und vermerkt `mitPlatzhalter: true`.
 
@@ -698,7 +711,7 @@ Es fährt 6 Varianten (hell/dunkel × normal/kompakt/gedrückt) je Fenster und s
 | Druck-Zustand | nur `transform: scale(0.96)` (`:104`), bei `prefers-reduced-motion` auf `none` (`:189`) | Bei «weniger Bewegung» per System gibt es **keinen sichtbaren Druck-Zustand**. «stört». Für Schritt 3: Hintergrund-Wechsel statt Skalieren. Die App-Einstellung `data-reduced-motion="true"` schaltet nur Übergänge ab, das Skalieren bleibt. |
 | Labels umbrechen | `white-space: nowrap`, `text-overflow: ellipsis`, `max-height: 16px` | Kein Umbruch möglich. Zu lange Labels werden mit «…» gekürzt, das ist der Fall, der gemessen werden muss. |
 | Selektion kompakt | 60 − 2 − 12 = 46 px hoch | Tap-Fläche ≥ 44 px bleibt. |
-| Label-Grösse | 10,5 px, unter 360 px 10 px (`:98`, `:170`) | Unter der 13-px-Lesegrenze von RED UI; schon bekannt, Schritt 3. |
+| Label-Grösse | 10,5 px, unter 360 px 10 px (`:98`, `:170`) | Unter «Schrift ab 13 px» aus der RED-UI-Kontrolle (Skill, keine Projektregel; Regel 9 nennt 16 px nur für Eingabefelder); schon bekannt, Schritt 3. |
 
 **Platz fürs Label (gerechnet, nicht gemessen):**
 
@@ -741,4 +754,4 @@ Eine frühere Meldung nannte für das helle Thema falsche Werte. Gültig sind la
 
 Absichtlich dunkler als die Vorgabe `#16a34a` / `#d97706` / `#0284c7`, weil diese auf Weiss nur ≈ 3,3 / 3,2 / 4,1 : 1 erreichen und die Farben auch als Text dienen. Die Stelle der falschen Meldung wurde in diesem Ordner nicht gefunden (wohl nur im Chat).
 
-**Nächster Schritt:** Schritt mit Befehlsausführung: `npm run typecheck`, `npm run lint`, `npm run build` (Exit-Codes, Fehler, Warnungen, Vite-Grössen hier eintragen), `git log --oneline main..HEAD -- src/services/workout/setNotes.ts`, dann das Prüfskript oben. Schritt 3 erst, wenn alle drei Befehle grün sind; dafür braucht es zuerst den #18-Fix für `setNotes.ts`.
+**Nächster Schritt:** Schritt mit Befehlsausführung: die «Lauf-Anleitung» oben abarbeiten und alle Zahlen in die Tabelle «Befehle» eintragen; die Vorhersagen in «Aus dem CSS abgeleitet» danach durch Messwerte aus `nav-messung.json` ersetzen und jedes Bild ansehen. Zusätzlich als Testfälle: Tastatur offen und wieder zu (Nav weg und zurück), Browser-Zoom 200 % (Unterlängen bei `max-height: 16px`), CPU 4× gedrosselt (Blur beim Wechsel normal ↔ kompakt). Schritt 3 erst, wenn alle drei Befehle grün sind; dafür braucht es zuerst den #18-Fix für `setNotes.ts`.
