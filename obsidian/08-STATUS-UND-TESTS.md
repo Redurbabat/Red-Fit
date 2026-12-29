@@ -246,3 +246,58 @@ Nächster konkreter Schritt:
 - **Zahlen:** Vendor-Testdateien, die bisher mitliefen: 760. Eigene Vitest-Dateien unter `src/`: 36. Einzeltests, Fehler vorher/nachher: **nicht messbar ohne Lauf**.
 - **Tabu eingehalten:** `src/components/layout/BottomNav.tsx`, `src/styles/tokens.css`, `src/services/storage/database.ts`, `package.json`, `package-lock.json` unverändert; keine neue Dependency (`vitest/config` gehört zu Vitest).
 - **Übergabe an Teil 5 (unverändert, jetzt mit Erwartung):** `npm ci`, dann `node tools/verify-local.mjs --skip-install`. Erwartung: Vitest meldet nur «Test Files 36», kein Pfad `vendor/` in der Ausgabe. Zum Gegenbeweis einmal `npx vitest run --reporter=verbose vendor` ausführen; das muss «No test files found» liefern. Zahlen (Test Files, Tests, tsc-/eslint-Fehler, Build-Exit) hier eintragen.
+
+## PR-Prüfung 2026-12-29, gemessen
+
+Gemessen von Claude Code auf Windows im Auftrag des Besitzers am 2026-12-29. Diese Zahlen ersetzen die fehlende Rohliste aus Schritt 1; die nächsten Aufträge lesen sie hier.
+
+### Rohliste (Messung)
+
+Basis `main` = `0154d7b5`. Alle 8 PRs: kein Konflikt mit `main`, nichts unter `src/services/storage/`, keine Migration.
+
+| PR | Status | Branch | Dateien | davon `vendor/` | davon `src/` | Hinweis |
+|---|---|---|---|---|---|---|
+| #20 | bereit | `claude/fuenfzig` | 2 (`.gitattributes`, `package.json`) | 0 | 0 | `test:selftests` 201/201 grün |
+| #14 | bereit | `agent/redfit-05-windows-quality` | 8 | – | 0 | |
+| #11 | Entwurf | `agent/redfit-02-red-morph-ui` | 29 | 19 | 6 | |
+| #12 | Entwurf | `agent/redfit-01-opengym-training` | 14 | 13 | 0 | openGym-Store `useUI.js` |
+| #13 | Entwurf | `agent/redfit-04-ios-android` | 36 | 21 | 5 | |
+| #15 | Entwurf | `agent/redfit-03-nutrition` | 17 | 14 | 0 | Ernährung in openGym |
+| #17 | Entwurf | `integration/red-fit-opengym-iphone-20261110` | 790 | 728 | 14 | openGym-Stores `useStore.js`, `useUI.js` |
+| #18 | Entwurf | `feat/red-id-home-web` | 9 | – | 5 | |
+
+#17 enthält #11, #12, #13, #14, #15 und #18 vollständig. Unabhängig sind nur #17 und #20.
+
+**Build (typecheck / lint / test / build):** main grün / rot / rot / grün · #11 grün / rot / rot / grün (gleiche Fehler wie main) · #13 alles grün, 263 Tests · #17 alles grün, 268 Tests · #18 alles grün, 262 Tests · #12, #14, #15, #20 nicht geprüft (kein `src/`).
+
+**Rot auf main:** lint in `src/services/workout/setNotes.ts` Zeile 10 (`no-control-regex`). Tests: `vendor/` läuft mit und hängt, dazu 6 rote in `src/services/backup/photoBackupService.test.ts`. PR #18 behebt alles davon in 4 Dateien: `setNotes.ts`, `vite.config.ts`, `vitest.setup.ts`, `photoBackupService.test.ts`. #20 behebt nichts davon.
+
+**#20 `.gitattributes`:** `* -text`. Frisch ausgecheckt 0 geänderte Dateien. Ein vorhandener Windows-Ordner mit CRLF kann danach bis zu 8908 Dateien als geändert zeigen (an einem Test-Repo nachgestellt, nicht an Red-Fit). Abhilfe: danach frisch auschecken.
+
+**#11 gegen #10:** keine der 6 `src/`-Dateien steckt schon in `main`. `components.css` und `mobile.css` auf `main` enthalten wörtlich `\n` in den Selektoren von `.btn:active`, `.icon-btn:active` und `.bottom-nav__item:active`; diese Regeln sind kaputt, #11 behebt sie. Dazu `Modal.tsx` (`role as const`), neue Tests für Modal und Button, BottomNav-Test erweitert.
+
+**Worktrees:** Der hängende Rest ist weg. `Red-Fit-fuenfzig` gehört zu #20 und bleibt.
+
+### Bewertung Teil 3 (Agent Technik, statisch)
+
+Am Code dieses Worktrees bestätigt: `src/styles/components.css:20` und `:76` sowie `src/styles/mobile.css:104` enthalten `\n` im Selektor; `src/services/workout/setNotes.ts:10` hat die Steuerzeichen-Regex; `src/components/feedback/Modal.tsx:145` hat `role: "dialog"` ohne `as const`. `docs/OPEN-GYM-IS-RED-FIT.md` weist alle fünf Agenten-Branches (#11 bis #15) openGym als Produkt zu; das widerspricht dem neuen Entscheid, darum keine dieser PRs als Ganzes mergen, sondern nur `src/`-Dateien per Datei-Checkout holen.
+
+| Nr / Branch | Raster | Nutzerdaten / Migration / Stores | Sicher übernehmbar | Bemerkung |
+|---|---|---|---|---|
+| #18 Fix-Teil (4 Dateien) | **übernehmen** | nein (Backup nur Testdatei) | ja | Macht main grün. Zuerst. |
+| #18 Feature-Teil (5 Dateien, 3 `src/`) | **warten** | nein laut Messung | nein, ungelesen | «RED ID» könnte Konto/Dienst sein; Dateiliste nötig. |
+| #11 `src/`-Teil (6 Dateien) | **übernehmen** | nein | ja | Repariert kaputte `:active`-Regeln; `mobile.css` berührt nur den Gedrückt-Zustand des Dock-Items, kein Layout- oder Farbwechsel. Lint/Test erst zusammen mit #18 grün. |
+| #11 `vendor/`-Teil (19 Dateien) | **warten** | nein | nein | openGym-Produktpfad. |
+| #12 | **umbauen** | nein (openGym-Store) | nein | Quelle für Übernahmeliste Training; in `src/services/calculations/` neu bauen. |
+| #13 (Agent 04) | **warten** | nein | nein, 5 `src/`-Dateien ungelesen | openGym-iPhone-Pfad; Root hat schon `capacitor.config.json` und `src-tauri/`. Dateiliste `src/` ziehen, dann nachbewerten. |
+| #14 | **warten** | nein | nein | Kein `src/`; CI-/Testteile allenfalls nach `tools/` umbauen. |
+| #15 | **umbauen** | nein | nein | Ernährung gibt es in `src/` schon; nur Lücken in Übernahmeliste. |
+| #17 Integrationsbranch | **warten**, nicht mergen | nein für RED-Fit-Dexie | nein als Ganzes | Enthält alle anderen; nützliche Teile über #11 und #18. 14 `src/`-Dateien vermutlich Summe aus #11, #13, #18, bestätigen per `git diff --name-only`. |
+| #20 `package.json` | **übernehmen, nach Lesen** | nein | ja, falls nur Skript | Neue Dependency wäre «warten». |
+| #20 `.gitattributes` | **warten** (Besitzerentscheid) | nein | nein ohne frischen Checkout | Massen-Diff-Risiko gemessen. |
+| #8, #9, #10 | erledigt auf main | nein | entfällt | |
+| `red-loop/*` | übernehmen nach Lauf | nein | ja | Doppelarbeit: Vitest-Exclude in `vite.config.ts` steht in #18 **und** im Loop-Branch. Version aus #18 nehmen. |
+
+**Reihenfolge für Teil 5 (nur mit Ja des Besitzers):** #18 Fix-Teil → #11 `src/`-Teil → #20 `package.json` lesen → Dateilisten für #13, #14, #17, #18-Feature ziehen → #12 und #15 nur als Quelle. Mechanik: `git checkout origin/<branch> -- <datei>`, kein `git merge`.
+
+**Nicht geprüft:** Inhalt der ungelesenen Dateien (siehe Tabelle); ob #18 den Lint-Fehler per Umbau oder `eslint-disable` behebt; keine Befehle ausgeführt, alle Build-Werte aus der Messung des Besitzers. Volltext: `.red-loop-anhang/pr-bewertung.md`.
