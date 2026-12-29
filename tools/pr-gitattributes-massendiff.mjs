@@ -20,24 +20,35 @@
  *      counting files stored LF in the index but CRLF in the working tree — in total
  *      and without vendor/. That is the number that shows up as «geändert» after the
  *      .gitattributes is adopted into an existing Windows folder.
- *   6. Sparse cone worktree (src, public, tools + root files, never vendor/) of
- *      origin/<branch>: `git status --porcelain` count, `git diff --stat` summary,
- *      `git ls-files --eol` w/crlf count. That is the «frisch ausgecheckt» number.
+ *   6. Sparse cone worktree (SPARSE_DIRS + root files, never vendor/ as a whole) of
+ *      origin/<branch>: `git status --porcelain`, split into «allein durch Zeilenenden»
+ *      (path also listed i/lf w/crlf by `git ls-files --eol`) and «andere Ursache»;
+ *      `git diff --stat` summary; .gitattributes present in the worktree and identical to
+ *      `git show`; core.autocrlf with --show-origin; vendor/ files outside the allowed
+ *      subtree; paths the branch's selftests read outside tools/ that are missing in
+ *      the cone. That is the «frisch ausgecheckt» number.
  *   7. `npm run test:selftests` in the worktree (node_modules via junction when the
  *      dependencies did not change, otherwise npm ci), bounded by --test-timeout.
  *      Pass/fail counts are parsed from the node --test / vitest output.
- *   8. node_modules link removed, `git worktree remove --force`, `git worktree prune`,
+ *   8. node_modules link removed (link only, never a real directory; if the link is
+ *      stuck the worktree is left standing instead of `remove --force` recursing into
+ *      the real node_modules), `git worktree remove --force`, `git worktree prune`,
  *      `git worktree list` again. Never merge, never push, never checkout here.
  *
- * Decision: rule does not normalise + 0 changed files fresh + selftests green
+ *   --check additionally proves junction create/detect/remove on this machine.
+ *
+ * Decision: rule does not normalise + 0 line-ending changes fresh + selftests green
  *   → «übernehmen» (with the hint: check out fresh once after adopting);
- *   anything else measured → «umbauen»; selftests not run → «offen».
+ *   anything else measured → «umbauen»; selftests not run, .gitattributes missing in
+ *   the worktree, changes not explained by line endings, vendor/ leaking into the
+ *   cone, or selftests red only because cone paths are missing → «offen».
  *
  * Pure helpers are exported and covered by tools/pr-gitattributes-massendiff.selftest.mjs.
  */
 import { spawnSync } from "node:child_process";
 import {
-  existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, rmdirSync, symlinkSync, unlinkSync, writeFileSync,
+  existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, realpathSync, rmdirSync, rmSync, symlinkSync,
+  unlinkSync, writeFileSync,
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -53,8 +64,25 @@ export const DEFAULTS = Object.freeze({
   script: "test:selftests",
 });
 
-/** Cone for the disposable worktree; vendor/, sources/, docs/ are never inside. */
-export const SPARSE_DIRS = Object.freeze(["src", "public", "tools"]);
+/**
+ * Cone for the disposable worktree. `vendor/` as a whole (8.8k files) and `sources/`
+ * are never inside. The selftests under tools/ read a few paths outside src/public/tools,
+ * so those are part of the cone — otherwise `test:selftests` is red for a tooling
+ * reason, not because of #20:
+ *   docs/      → cloudflare-deploy.selftest.mjs reads docs/CLOUDFLARE-DEPLOY.md
+ *   src-tauri/ → native-shell.selftest.mjs reads src-tauri/tauri.conf.json
+ *   vendor/opengym-upstream/frontend/src/lib → opengym-progression.selftest.mjs imports
+ *              the 70 staged progression files (cone mode includes only this subtree and
+ *              the direct files of its parents, not the rest of vendor/).
+ */
+export const SPARSE_DIRS = Object.freeze([
+  "src", "public", "tools", "docs", "src-tauri", "vendor/opengym-upstream/frontend/src/lib",
+]);
+
+/** vendor/ files are allowed in the fresh checkout only under these prefixes. */
+export const VENDOR_ALLOWED_PREFIXES = Object.freeze(
+  SPARSE_DIRS.filter((d) => d.startsWith("vendor/")).map((d) => `${d}/`),
+);
 
 // ---------------------------------------------------------------- pure helpers
 
@@ -160,11 +188,56 @@ export function countEol(text) {
   return result;
 }
 
-/** `git status --porcelain` → count of modified / untracked entries. */
+/** `git status --porcelain` → count of modified / untracked entries plus the tracked paths. */
 export function parseStatusPorcelain(text) {
   const entries = (text ?? "").split(/\r?\n/).filter((l) => l.length >= 3);
   const untracked = entries.filter((l) => l.startsWith("??")).length;
-  return { total: entries.length, untracked, tracked: entries.length - untracked };
+  const trackedPaths = entries.filter((l) => !l.startsWith("??")).map((l) => l.slice(3).trim());
+  return { total: entries.length, untracked, tracked: entries.length - untracked, trackedPaths };
+}
+
+/**
+ * Splits the modified tracked files of a fresh checkout into «allein durch Zeilenenden»
+ * and «andere Ursache». A file counts as line-ending-only when `git ls-files --eol`
+ * reports index lf / work crlf (or the reverse) for exactly that path.
+ */
+export function splitEolChanges(statusPaths, eolText) {
+  const eolOnly = new Set();
+  for (const line of lines(eolText)) {
+    const m = line.match(/^i\/(\S+)\s+w\/(\S+)\s+attr\/(\S*)\s+(.+)$/);
+    if (!m) continue;
+    const [, index, work, , file] = m;
+    if ((index === "lf" && work === "crlf") || (index === "crlf" && work === "lf")) eolOnly.add(file.trim());
+  }
+  const eol = [];
+  const other = [];
+  for (const p of statusPaths ?? []) (eolOnly.has(p) ? eol : other).push(p);
+  return { eol: eol.length, other: other.length, otherPaths: other.slice(0, 20) };
+}
+
+/** `git ls-files -- vendor` of the fresh checkout → files outside the allowed vendor subtree. */
+export function vendorOutsideCone(lsFilesText, allowed = VENDOR_ALLOWED_PREFIXES) {
+  const files = lines(lsFilesText);
+  const outside = files.filter((f) => !allowed.some((p) => f.startsWith(p)));
+  return { total: files.length, outside: outside.length, sample: outside.slice(0, 5) };
+}
+
+/**
+ * Paths a selftest reads outside its own file: `resolve(root|repoRoot, "<path>")`,
+ * `new URL("../<path>", import.meta.url)` and relative imports that leave tools/.
+ * Returned relative to the repo root, so the fresh cone can be checked against them.
+ */
+export function selftestExternalPaths(source) {
+  const out = new Set();
+  for (const m of (source ?? "").matchAll(/resolve\(\s*(?:root|repoRoot)\s*,\s*["']([^"']+)["']/g)) out.add(m[1]);
+  for (const m of (source ?? "").matchAll(/new URL\(\s*["']\.\.\/([^"']+)["']\s*,\s*import\.meta\.url/g)) out.add(m[1]);
+  for (const m of (source ?? "").matchAll(/from\s+["']\.\.\/([^"']+)["']/g)) out.add(m[1]);
+  return [...out].filter((p) => !p.startsWith("tools/"));
+}
+
+/** Which of the required paths are missing in the fresh worktree (by `existsSync`). */
+export function missingInCone(required, exists) {
+  return (required ?? []).filter((p) => !exists(p));
 }
 
 /** Last line of `git diff --stat` → { files, insertions, deletions }. Empty → zeros. */
@@ -239,16 +312,28 @@ export function parseTestSummary(output, exitCode = 0) {
  * «übernehmen» only when all three measured facts are clean; «offen» when the
  * selftests did not run (timeout, missing script, skipped); otherwise «umbauen».
  */
-export function decide({ normalizes, present, freshChanged, freshStatus = "ok", selftests }) {
+export function decide({
+  normalizes, present, freshChanged, freshOther = 0, freshStatus = "ok", gitattributesPresent = true,
+  vendorOutside = 0, selftests,
+}) {
   const measured = []; // facts against adoption
   const open = [];     // measurements that did not happen (tooling, time)
   if (!present) measured.push(".gitattributes im Branch nicht vorhanden");
   if (normalizes) measured.push("Regel normalisiert Zeilenenden (text/eol)");
   if (freshStatus !== "ok") open.push(`frischer Checkout nicht gemessen (${freshStatus})`);
-  else if (freshChanged > 0) measured.push(`frischer Checkout zeigt ${freshChanged} geänderte Dateien`);
+  else {
+    if (!gitattributesPresent) open.push("frischer Checkout ohne .gitattributes gemessen (Datei fehlt im Worktree, Messung ungültig)");
+    else if (freshChanged > 0) measured.push(`frischer Checkout zeigt ${freshChanged} Dateien allein durch Zeilenenden geändert`);
+    if (freshOther > 0) open.push(`${freshOther} geänderte Dateien im frischen Checkout nicht durch Zeilenenden erklärt (git diff --stat prüfen)`);
+    if (vendorOutside > 0) open.push(`${vendorOutside} vendor/-Dateien ausserhalb des Cone im Worktree (Sparse-Checkout nicht gegriffen)`);
+  }
   const status = selftests?.status ?? "not-run";
   if (status === "ran") {
-    if (!selftests.green) measured.push(`${selftests.script} rot (${selftests.pass} grün / ${selftests.fail} rot, exit ${selftests.exitCode})`);
+    if (!selftests.green && selftests.missingPaths?.length) {
+      open.push(`${selftests.script} rot, aber ${selftests.missingPaths.length} von Selbsttests gelesene Pfade fehlen im Cone (Werkzeuggrund, nicht #20): ${selftests.missingPaths.slice(0, 3).join(", ")}`);
+    } else if (!selftests.green) {
+      measured.push(`${selftests.script} rot (${selftests.pass} grün / ${selftests.fail} rot, exit ${selftests.exitCode})`);
+    }
   } else if (status === "missing-script") {
     measured.push(`Skript ${selftests?.script ?? "test:selftests"} fehlt im Branch`);
   } else {
@@ -295,6 +380,7 @@ export function renderMarkdown(d) {
   const ex = d.existing;
   out.push("| Messung | Wert |", "|---|---|");
   out.push(`| core.autocrlf | ${cell(ex.autocrlf || "(nicht gesetzt)")} |`);
+  out.push(`| core.autocrlf Herkunft (--show-origin) | ${cell(ex.autocrlfOrigin || "(nicht gesetzt)")} |`);
   out.push(`| Dateien gesamt (ls-files --eol) | ${ex.eol.total} |`);
   out.push(`| Index lf, Arbeitsbaum crlf (würden als geändert erscheinen) | **${ex.eol.indexLfWorkCrlf}** |`);
   out.push(`| davon ohne vendor/ | **${ex.eol.withoutVendor}** |`);
@@ -307,10 +393,18 @@ export function renderMarkdown(d) {
   if (fr.status !== "ok") out.push(`Nicht gemessen: ${fr.status} — ${cell(fr.note)}`);
   else {
     out.push("| Messung | Wert |", "|---|---|");
-    out.push(`| Cone | ${SPARSE_DIRS.join(", ")} + Root-Dateien · vendor/ vorhanden: ${fr.vendorPresent ? "JA (Fehler)" : "nein"} · .gitattributes vorhanden: ${fr.gitattributesPresent ? "ja" : "nein"} |`);
-    out.push(`| git status --porcelain Einträge | **${fr.status_.total}** (davon untracked ${fr.status_.untracked}) |`);
+    out.push(`| Cone | ${SPARSE_DIRS.join(", ")} + Root-Dateien |`);
+    out.push(`| vendor/-Dateien im Worktree | ${fr.vendor?.total ?? 0} (ausserhalb des erlaubten Teilbaums: ${fr.vendor?.outside ?? 0}${fr.vendor?.outside ? ` — FEHLER, z. B. ${fr.vendor.sample.join(", ")}` : ""}) |`);
+    out.push(`| .gitattributes im Worktree | ${fr.gitattributesPresent ? (fr.gitattributesMatches ? "ja, Inhalt = git show" : "ja, Inhalt WEICHT AB") : "NEIN (Messung ungültig)"} |`);
+    out.push(`| core.autocrlf im Worktree (--show-origin) | ${cell(fr.autocrlfOrigin || "(nicht gesetzt)")} |`);
+    out.push(`| git status --porcelain Einträge | **${fr.status_.total}** (davon untracked ${fr.status_.untracked}, tracked ${fr.status_.tracked}) |`);
+    out.push(`| davon allein durch Zeilenenden | **${fr.split?.eol ?? 0}** |`);
+    out.push(`| davon andere Ursache | ${fr.split?.other ?? 0}${fr.split?.other ? ` (${fr.split.otherPaths.join(", ")})` : ""} |`);
     out.push(`| git diff --stat | ${cell(fr.diffStat.summary || "(leer)")} |`);
     out.push(`| ls-files --eol: Arbeitsbaum crlf | ${fr.eol.workCrlf} · Index lf / Arbeitsbaum crlf: ${fr.eol.indexLfWorkCrlf} |`);
+    if (fr.requiredPaths) {
+      out.push(`| Von Selbsttests gelesene Pfade ausserhalb tools/ | ${fr.requiredPaths.length} geprüft, fehlend: ${fr.missingPaths.length}${fr.missingPaths.length ? ` — ${fr.missingPaths.join(", ")}` : ""} |`);
+    }
   }
   out.push("", `## 5. \`npm run ${d.script}\` im Worktree`, "");
   const st = d.selftests;
@@ -369,14 +463,67 @@ function linkNodeModules(worktreePath) {
   } catch { return false; }
 }
 
+/**
+ * True when `target` is a symlink or a Windows junction pointing at `source`.
+ * lstat marks junctions as symbolic links under Node; as a second opinion the
+ * resolved real path is compared, so a junction that lstat misses is still a link.
+ * A real directory is never reported as a link.
+ */
+function isLinkTo(target, source) {
+  let st;
+  try { st = lstatSync(target); } catch { return { exists: false, link: false }; }
+  if (st.isSymbolicLink()) return { exists: true, link: true, how: "lstat" };
+  try { if (resolve(readlinkSync(target)) === resolve(source)) return { exists: true, link: true, how: "readlink" }; } catch { /* not a link */ }
+  try {
+    const real = realpathSync(target);
+    if (resolve(real) !== resolve(target) && resolve(real) === realpathSync(source)) return { exists: true, link: true, how: "realpath" };
+  } catch { /* real dir */ }
+  return { exists: true, link: false };
+}
+
+/**
+ * Removes only a link (never a real directory). Returns:
+ *   "absent"  — nothing there · "removed" — link removed · "real-dir" — left alone ·
+ *   "stuck"   — detected as link but still present after rmdir/unlink.
+ */
 function unlinkNodeModules(worktreePath) {
   const target = join(worktreePath, "node_modules");
-  const source = resolve(join(root, "node_modules"));
-  let isLink = false;
-  try { isLink = lstatSync(target).isSymbolicLink(); } catch { return; }
-  if (!isLink) { try { isLink = resolve(readlinkSync(target)) === source; } catch { /* real dir */ } }
-  if (!isLink) return;
-  try { if (process.platform === "win32") rmdirSync(target); else unlinkSync(target); } catch { /* gone */ }
+  const source = join(root, "node_modules");
+  const probe = isLinkTo(target, source);
+  if (!probe.exists) return "absent";
+  if (!probe.link) return "real-dir";
+  try { if (process.platform === "win32") rmdirSync(target); else unlinkSync(target); } catch { /* checked below */ }
+  return existsSync(target) ? "stuck" : "removed";
+}
+
+/**
+ * `--check`: proves on this machine that a junction is created, detected as a link
+ * and removed without touching the real directory. Runs under artifacts/pr-worktrees/.
+ */
+function junctionSelfCheck() {
+  const base = join(WORKTREE_DIR, "junction-check");
+  const real = join(base, "real");
+  const link = join(base, "link");
+  const marker = join(real, "marker.txt");
+  const result = { ok: false, steps: [] };
+  try {
+    rmSync(base, { recursive: true, force: true });
+    mkdirSync(real, { recursive: true });
+    writeFileSync(marker, "junction self-check\n", "utf8");
+    symlinkSync(real, link, process.platform === "win32" ? "junction" : "dir");
+    const probe = isLinkTo(link, real);
+    result.steps.push(`erkannt als Link: ${probe.link ? `ja (${probe.how})` : "NEIN"}`);
+    result.steps.push(`lstat().isSymbolicLink(): ${lstatSync(link).isSymbolicLink()}`);
+    if (process.platform === "win32") rmdirSync(link); else unlinkSync(link);
+    result.steps.push(`Link entfernt: ${existsSync(link) ? "NEIN" : "ja"}`);
+    result.steps.push(`echter Ordner unversehrt: ${existsSync(marker) ? "ja" : "NEIN (Marker weg)"}`);
+    result.ok = probe.link && !existsSync(link) && existsSync(marker);
+  } catch (err) {
+    result.steps.push(`Fehler: ${err.message}`);
+  } finally {
+    rmSync(base, { recursive: true, force: true });
+  }
+  return result;
 }
 
 function readJsonSafe(text) {
@@ -402,14 +549,22 @@ function main(argv) {
     .filter((l) => l.startsWith("worktree ")).map((l) => l.slice(9));
   for (const wt of listBefore) {
     if (isOwnWorktreePath(wt)) {
+      const unlink = unlinkNodeModules(wt);
+      if (unlink === "stuck") { log.push(`Eigener Rest ${wt}: Junction node_modules hängt, nicht entfernt (von Hand rmdir)`); continue; }
       const r = git(["worktree", "remove", "--force", wt]);
-      log.push(`Eigener Rest ${wt}: ${r.ok ? "entfernt" : `nicht entfernt (${r.stderr.trim()})`}`);
+      log.push(`Eigener Rest ${wt}: ${r.ok ? "entfernt" : `nicht entfernt (${r.stderr.trim()})`} (node_modules: ${unlink})`);
     } else if (resolve(wt) !== resolve(root)) data.leftovers.push(wt);
   }
   git(["worktree", "prune"]);
   if (args.check) {
-    console.log(JSON.stringify({ git: data.gitVersion, worktrees: listBefore, node: process.version }, null, 2));
-    return 0;
+    const junction = junctionSelfCheck();
+    const autocrlf = git(["config", "--show-origin", "--get", "core.autocrlf"]).stdout.trim();
+    console.log(JSON.stringify({
+      git: data.gitVersion, node: process.version, worktrees: listBefore,
+      autocrlf: autocrlf || "(nicht gesetzt)", junction, sparseCone: SPARSE_DIRS,
+    }, null, 2));
+    if (!junction.ok) console.error("Junction-Selbstprüfung fehlgeschlagen: Lauf nur mit --keep starten und node_modules von Hand prüfen.");
+    return junction.ok ? 0 : 1;
   }
 
   // 2. fetch
@@ -450,13 +605,15 @@ function main(argv) {
 
   // 5. existing folder
   data.existing.autocrlf = git(["config", "--get", "core.autocrlf"]).stdout.trim();
+  data.existing.autocrlfOrigin = git(["config", "--show-origin", "--get", "core.autocrlf"]).stdout.trim();
   data.existing.eol = countEol(git(["ls-files", "--eol"]).stdout);
-  log.push(`Bestehender Ordner: autocrlf=${data.existing.autocrlf || "(leer)"}, ${data.existing.eol.indexLfWorkCrlf} Dateien i/lf w/crlf (ohne vendor/: ${data.existing.eol.withoutVendor})`);
+  log.push(`Bestehender Ordner: autocrlf=${data.existing.autocrlf || "(leer)"} [${data.existing.autocrlfOrigin || "nicht gesetzt"}], ${data.existing.eol.indexLfWorkCrlf} Dateien i/lf w/crlf (ohne vendor/: ${data.existing.eol.withoutVendor})`);
 
   // 6. sparse worktree
   mkdirSync(WORKTREE_DIR, { recursive: true });
   const wt = join(WORKTREE_DIR, "pr20-gitattributes");
   const fresh = data.fresh;
+  let linked = false; // node_modules junction created by us → must be gone before worktree remove
   const add = git(["worktree", "add", "--no-checkout", "--detach", wt, ref]);
   if (!add.ok) {
     fresh.status = "worktree-failed"; fresh.note = add.stderr.trim();
@@ -476,21 +633,33 @@ function main(argv) {
       if (!existsSync(join(wt, "package.json"))) {
         fresh.status = "checkout-failed"; fresh.note += "kein package.json im Worktree";
       } else {
-        fresh.vendorPresent = existsSync(join(wt, "vendor"));
+        fresh.vendor = vendorOutsideCone(git(["ls-files", "--", "vendor"], { cwd: wt }).stdout);
+        fresh.vendorPresent = fresh.vendor.outside > 0;
         fresh.gitattributesPresent = existsSync(join(wt, ".gitattributes"));
+        fresh.gitattributesMatches = fresh.gitattributesPresent && data.gitattributesText !== null
+          && readFileSync(join(wt, ".gitattributes"), "utf8").replace(/\r\n/g, "\n") === data.gitattributesText.replace(/\r\n/g, "\n");
+        fresh.autocrlfOrigin = git(["config", "--show-origin", "--get", "core.autocrlf"], { cwd: wt }).stdout.trim();
         fresh.status_ = parseStatusPorcelain(git(["status", "--porcelain"], { cwd: wt }).stdout);
         fresh.diffStat = parseDiffStatSummary(git(["diff", "--stat"], { cwd: wt }).stdout);
-        fresh.eol = countEol(git(["ls-files", "--eol"], { cwd: wt }).stdout);
+        const eolText = git(["ls-files", "--eol"], { cwd: wt }).stdout;
+        fresh.eol = countEol(eolText);
+        fresh.split = splitEolChanges(fresh.status_.trackedPaths, eolText);
+        // paths the branch's selftests read outside tools/ — must exist in the cone
+        const selftestFiles = lines(git(["ls-tree", "--name-only", `${ref}:tools`]).stdout).filter((n) => n.endsWith(".selftest.mjs"));
+        const required = new Set();
+        for (const name of selftestFiles) for (const p of selftestExternalPaths(git(["show", `${ref}:tools/${name}`]).stdout)) required.add(p);
+        fresh.requiredPaths = [...required].sort();
+        fresh.missingPaths = missingInCone(fresh.requiredPaths, (p) => existsSync(join(wt, p)));
         fresh.status = "ok";
-        log.push(`Frischer Checkout: status ${fresh.status_.total} Einträge, diff --stat «${fresh.diffStat.summary || "leer"}», w/crlf ${fresh.eol.workCrlf}, vendor/ ${fresh.vendorPresent ? "VORHANDEN" : "fehlt (gut)"}`);
+        log.push(`Frischer Checkout: status ${fresh.status_.total} Einträge (Zeilenenden ${fresh.split.eol}, andere ${fresh.split.other}), diff --stat «${fresh.diffStat.summary || "leer"}», w/crlf ${fresh.eol.workCrlf}, vendor/ ausserhalb Cone ${fresh.vendor.outside}, .gitattributes ${fresh.gitattributesPresent ? (fresh.gitattributesMatches ? "ok" : "WEICHT AB") : "FEHLT"}, autocrlf [${fresh.autocrlfOrigin || "nicht gesetzt"}], Selbsttest-Pfade fehlend ${fresh.missingPaths.length}`);
 
         // 7. selftests
         const st = data.selftests;
+        st.missingPaths = fresh.missingPaths;
         if (!args.runSelftests) { st.status = "skipped"; log.push("Selbsttests übersprungen (--skip-selftests)"); }
         else if (!data.packageDiff?.scriptCommand) { st.status = "missing-script"; log.push(`Skript ${args.script} fehlt im Branch`); }
         else {
           const depsChanged = (data.packageDiff.dependencies.length > 0);
-          let linked = false;
           if (!depsChanged) linked = linkNodeModules(wt);
           if (linked) st.install = "root node_modules verlinkt (Junction)";
           else {
@@ -523,9 +692,13 @@ function main(argv) {
   } finally {
     // 8. cleanup
     if (add.ok) {
-      unlinkNodeModules(wt);
+      const unlink = unlinkNodeModules(wt);
+      log.push(`node_modules im Worktree: ${unlink}`);
       if (args.keep) { data.cleanup.note = "--keep: Worktree bleibt"; }
-      else {
+      else if (unlink === "stuck" || (linked && unlink === "real-dir")) {
+        // Never let `worktree remove --force` recurse through a junction into the real node_modules.
+        data.cleanup.note = `Junction node_modules konnte nicht sicher entfernt werden (${unlink}); Worktree bleibt stehen. Von Hand: rmdir "${join(wt, "node_modules")}" und dann git worktree remove --force "${wt}"`;
+      } else {
         const rm = git(["worktree", "remove", "--force", wt]);
         data.cleanup.removed = rm.ok;
         if (!rm.ok) data.cleanup.note = rm.stderr.trim();
@@ -538,8 +711,11 @@ function main(argv) {
   data.decision = decide({
     normalizes: data.gitattributes.normalizes,
     present: data.gitattributes.present,
-    freshChanged: fresh.status === "ok" ? fresh.status_.tracked : 0,
+    freshChanged: fresh.status === "ok" ? fresh.split.eol : 0,
+    freshOther: fresh.status === "ok" ? fresh.split.other : 0,
     freshStatus: fresh.status,
+    gitattributesPresent: fresh.status === "ok" ? fresh.gitattributesPresent && fresh.gitattributesMatches : true,
+    vendorOutside: fresh.status === "ok" ? fresh.vendor.outside : 0,
     selftests: data.selftests,
   });
   writeReport(args, data);
