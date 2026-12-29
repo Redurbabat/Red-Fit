@@ -1,6 +1,6 @@
 ---
 tags: [red-fit, status, verification]
-updated: 2026-11-08
+updated: 2026-12-29
 ---
 # Gesicherter Projektstand / Testprotokoll
 
@@ -193,3 +193,17 @@ Nächster konkreter Schritt:
 
 
 - **Nachtrag für den neuen Vendor-Baum:** `eslint.config.js` ignoriert nun `vendor/` beim regulären RED-Fit-Lint-Lauf; der gesonderte `tools/opengym-progression.selftest.mjs` bleibt über `tools/offline-regressions.mjs` ausführbar. Änderung `3d6155e` auf `main`; kein vollständiger ESLint-/Vite-Build durchgeführt.
+
+
+## 2026-12-29 — Schritt 1: GitHub lokal holen, PR-Rohliste (Werkzeug gebaut, Lauf offen)
+
+- **Beschluss:** RED Fit in `src/` ist die Basis, openGym wird dort hinein übernommen. Dock bleibt bis Schritt 5 unverändert, Akzent bleibt Rot bis V2. Nichts wird gemergt, geschlossen, kommentiert, gepusht oder gelöscht.
+- **Ist vorher:** `main` auf `0154d7b5` (Merge PR #10, RED-Morph-UI). Migrationen liegen nur in `src/services/storage/database.ts` (Dexie-Versionen 1, 2 und `DB_VERSION`). Es gibt kein `.gitattributes`. `tools/verify-local.mjs` fährt install → typecheck → lint → test → build und schreibt `artifacts/verify-local.json`.
+- **Gebaut (Branch `red-loop/5f420b355a-2`):**
+  - `tools/pr-rohliste.mjs`: prüft `git worktree list` auf Reste, `git fetch --all --prune`, dann `gh pr list`/`gh pr view`; ohne gh oder ohne Anmeldung Branch-Liste aus `refs/remotes/origin/*`, klar als «Branch-Liste statt PR-Liste» markiert. Je PR: Commits, Alter, `diff --shortstat`, Dateiliste, Konflikte über `git merge-tree --write-tree`, Spalten src/, storage/Migration, vendor/, package*, .gitattributes, Sammel-PR über `merge-base --is-ancestor`. Konfliktfreie src/-PRs werden in einem Sparse-Worktree ohne `vendor/` mit `verify-local.mjs` geprüft; root-`node_modules` wird verlinkt, wenn die PR `package*.json` nicht ändert. Dasselbe für `origin/main` (Root-PWA grün?). Ergebnis nach `.red-loop-anhang/pr-rohliste.md` + `.json`, Statusblock hier anhängen.
+  - `tools/pr-rohliste.selftest.mjs`: 7 reine Node-Tests für Klassifikation, Shortstat, merge-tree-Ausgabe, Alter, Argumente, Markdown. Wird von `tools/offline-regressions.mjs` automatisch mit entdeckt.
+  - `package.json`: Skripte `pr:rohliste` und `test:pr-rohliste`.
+  - `.red-loop-anhang/pr-rohliste.md`: Platzhalter, wird vom Skript überschrieben.
+- **Tatsächlich ausgeführt:** nichts. Der Programmierer-Schritt hatte keine Befehlsausführung. Weder fetch, gh, merge-tree, Worktree-Builds noch `npm run typecheck/lint/test/build` sind gelaufen.
+- **Nicht geprüft:** Ob `gh` installiert und angemeldet ist; ob `git merge-tree --write-tree` verfügbar ist (braucht git ≥ 2.38, sonst steht «unbekannt» in der Konfliktspalte); ob Junction-`node_modules` mit tsc/vite/vitest im Worktree sauber läuft (Fallback: `npm ci` im Worktree, wenn kein root-`node_modules` existiert).
+- **Nächster Schritt:** `node --test tools/pr-rohliste.selftest.mjs`, dann `node tools/pr-rohliste.mjs` im Projektordner. Danach erzeugt das Skript hier den Ergebnisblock mit Basis-Build und Tabelle; die Rohliste geht als Text an Teil 3 (ChatGPT: übernehmen / umbauen / warten).

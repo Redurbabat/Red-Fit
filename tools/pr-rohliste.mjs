@@ -1,0 +1,512 @@
+#!/usr/bin/env node
+/**
+ * RED Fit — raw list of open PRs (or remote branches) compared against main.
+ *
+ * Run: node tools/pr-rohliste.mjs
+ *      node tools/pr-rohliste.mjs --no-fetch --no-build --no-build-base --no-status
+ *      node tools/pr-rohliste.mjs --base origin/main --out .red-loop-anhang/pr-rohliste.md
+ *
+ * What it does (read-only against GitHub, never merges/pushes/comments/deletes):
+ *   1. git worktree list   → reports leftovers from earlier runs, removes only its own.
+ *   2. git fetch --all --prune
+ *   3. gh auth status      → gh pr list/view (PR list) or, as fallback,
+ *                            refs/remotes/origin/* (clearly marked "Branch-Liste").
+ *   4. per PR/branch: commits, age, diff stat, file list, merge-tree conflicts,
+ *      touched areas (src/, src/services/storage/ + migrations, vendor/, package*,
+ *      .gitattributes), and whether another PR already contains all its commits.
+ *   5. for conflict-free PRs touching src/: sparse worktree without vendor/ and
+ *      node tools/verify-local.mjs (typecheck → lint → test → build).
+ *   6. same verification for the base (origin/main) unless --no-build-base.
+ *   7. writes .red-loop-anhang/pr-rohliste.md + .json and appends a block to
+ *      obsidian/08-STATUS-UND-TESTS.md unless --no-status.
+ *
+ * Builds reuse the root node_modules via junction/symlink when the PR does not
+ * touch package.json / package-lock.json; otherwise npm ci runs in the worktree.
+ */
+import { spawnSync } from "node:child_process";
+import {
+  appendFileSync, existsSync, lstatSync, mkdirSync, readFileSync, rmdirSync,
+  symlinkSync, unlinkSync, writeFileSync,
+} from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+export const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const WORKTREE_DIR = join(root, "artifacts", "pr-worktrees");
+const DEFAULT_OUT = join(root, ".red-loop-anhang", "pr-rohliste.md");
+const STATUS_FILE = join(root, "obsidian", "08-STATUS-UND-TESTS.md");
+
+// ---------------------------------------------------------------- helpers
+
+export function parseArgs(argv) {
+  const opts = {
+    fetch: true, build: true, buildBase: true, status: true,
+    base: "origin/main", out: DEFAULT_OUT, maxBuild: 20, maxFiles: 80,
+  };
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    switch (arg) {
+      case "--no-fetch": opts.fetch = false; break;
+      case "--no-build": opts.build = false; break;
+      case "--no-build-base": opts.buildBase = false; break;
+      case "--no-status": opts.status = false; break;
+      case "--base": opts.base = argv[++i]; break;
+      case "--out": opts.out = resolve(root, argv[++i]); break;
+      case "--max-build": opts.maxBuild = Number(argv[++i]); break;
+      default:
+        throw new Error(`Unknown argument: ${arg}`);
+    }
+  }
+  if (!opts.base || !opts.out || !Number.isFinite(opts.maxBuild)) {
+    throw new Error("Usage: node tools/pr-rohliste.mjs [--no-fetch] [--no-build] [--no-build-base] [--no-status] [--base <ref>] [--out <file>] [--max-build <n>]");
+  }
+  return opts;
+}
+
+function run(cmd, args, options = {}) {
+  const result = spawnSync(cmd, args, {
+    cwd: options.cwd ?? root,
+    encoding: "utf8",
+    maxBuffer: 64 * 1024 * 1024,
+    stdio: options.inherit ? "inherit" : "pipe",
+    shell: false,
+  });
+  return {
+    ok: result.status === 0,
+    status: result.status ?? -1,
+    stdout: (result.stdout ?? "").toString(),
+    stderr: (result.stderr ?? "").toString(),
+    error: result.error,
+  };
+}
+
+const git = (args, options) => run("git", args, options);
+
+function lines(text) {
+  return text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+}
+
+/** Path classification for one PR/branch. Pure, tested in pr-rohliste.selftest.mjs. */
+export function classifyFiles(files) {
+  const has = (fn) => files.some(fn);
+  return {
+    src: has((f) => f.startsWith("src/")),
+    storage: has((f) => f.startsWith("src/services/storage/") || /migrat/i.test(f)),
+    vendor: has((f) => f.startsWith("vendor/")),
+    packageFiles: has((f) => /^package(-lock)?\.json$/.test(f)),
+    gitattributes: has((f) => f === ".gitattributes" || f.endsWith("/.gitattributes")),
+    workflows: has((f) => f.startsWith(".github/")),
+    docsOnly: files.length > 0 && files.every((f) =>
+      /\.(md|txt)$/i.test(f) || f.startsWith("docs/") || f.startsWith("obsidian/")),
+  };
+}
+
+/** "3 files changed, 10 insertions(+), 2 deletions(-)" → {files, insertions, deletions} */
+export function parseShortstat(text) {
+  const n = (re) => Number((text.match(re) ?? [0, 0])[1]);
+  return {
+    files: n(/(\d+) files? changed/),
+    insertions: n(/(\d+) insertions?\(\+\)/),
+    deletions: n(/(\d+) deletions?\(-\)/),
+  };
+}
+
+/** Conflicted paths from `git merge-tree --write-tree --name-only` output (exit 1). */
+export function parseMergeTreeConflicts(stdout) {
+  // Format: <tree OID>\n<conflicted path>\n...\n\n<informational messages>
+  const raw = stdout.split(/\r?\n/);
+  const paths = [];
+  for (const line of raw.slice(1)) {
+    if (line.trim() === "") break;
+    paths.push(line.trim());
+  }
+  return paths.filter((l) => !/^[0-9a-f]{40,64}$/.test(l));
+}
+
+export function ageInDays(isoDate, now = new Date()) {
+  if (!isoDate) return null;
+  const then = new Date(isoDate);
+  if (Number.isNaN(then.getTime())) return null;
+  return Math.max(0, Math.round((now.getTime() - then.getTime()) / 86_400_000));
+}
+
+const yesNo = (v) => (v === null || v === undefined ? "?" : v ? "ja" : "nein");
+
+// ---------------------------------------------------------------- steps
+
+function listLeftoverWorktrees(log) {
+  const result = git(["worktree", "list", "--porcelain"]);
+  const paths = lines(result.stdout)
+    .filter((l) => l.startsWith("worktree "))
+    .map((l) => l.slice("worktree ".length));
+  log.push(`git worktree list: ${paths.length} Worktrees`);
+  for (const p of paths) {
+    const normalized = resolve(p);
+    if (normalized.startsWith(WORKTREE_DIR)) {
+      log.push(`Rest aus früherem Lauf entfernt: ${normalized}`);
+      git(["worktree", "remove", "--force", normalized]);
+    }
+  }
+  git(["worktree", "prune"]);
+  return paths;
+}
+
+function fetchAll(log) {
+  const result = git(["fetch", "--all", "--prune"]);
+  log.push(`git fetch --all --prune: ${result.ok ? "ok" : `FEHLER (exit ${result.status}) ${result.stderr.trim()}`}`);
+  return result.ok;
+}
+
+function ghAvailable(log) {
+  const auth = run("gh", ["auth", "status"]);
+  if (auth.error) {
+    log.push("gh: nicht installiert → Branch-Liste statt PR-Liste");
+    return false;
+  }
+  if (!auth.ok) {
+    log.push(`gh: nicht angemeldet (exit ${auth.status}) → Branch-Liste statt PR-Liste`);
+    return false;
+  }
+  log.push("gh: angemeldet");
+  return true;
+}
+
+function listPullRequests(log) {
+  const fields = "number,headRefName,baseRefName,title,createdAt,updatedAt,url,isDraft,author";
+  const list = run("gh", ["pr", "list", "--state", "open", "--limit", "200", "--json", fields]);
+  if (!list.ok) {
+    log.push(`gh pr list fehlgeschlagen: ${list.stderr.trim()}`);
+    return null;
+  }
+  const prs = JSON.parse(list.stdout || "[]");
+  return prs.map((pr) => {
+    const view = run("gh", ["pr", "view", String(pr.number), "--json",
+      "mergeable,mergeStateStatus,additions,deletions,changedFiles,headRefOid"]);
+    const extra = view.ok ? JSON.parse(view.stdout || "{}") : {};
+    return {
+      number: pr.number,
+      branch: pr.headRefName,
+      baseRef: pr.baseRefName,
+      title: pr.title,
+      createdAt: pr.createdAt,
+      updatedAt: pr.updatedAt,
+      url: pr.url,
+      isDraft: Boolean(pr.isDraft),
+      author: pr.author?.login ?? "",
+      githubMergeable: extra.mergeable ?? "UNKNOWN",
+      githubMergeState: extra.mergeStateStatus ?? "UNKNOWN",
+    };
+  });
+}
+
+function listRemoteBranches(base) {
+  const result = git(["for-each-ref", "--format=%(refname:short)|%(creatordate:iso-strict)",
+    "refs/remotes/origin"]);
+  const baseShort = base.replace(/^refs\/remotes\//, "");
+  return lines(result.stdout)
+    .map((l) => l.split("|"))
+    .filter(([name]) => name !== "origin/HEAD" && name !== baseShort)
+    .map(([name, date], index) => ({
+      number: index + 1,
+      branch: name.replace(/^origin\//, ""),
+      baseRef: "main",
+      title: `(Branch) ${name.replace(/^origin\//, "")}`,
+      createdAt: date,
+      updatedAt: date,
+      url: "",
+      isDraft: false,
+      author: "",
+      githubMergeable: "n/a",
+      githubMergeState: "n/a",
+    }));
+}
+
+function analyseItem(item, base, opts, gitSupportsMergeTree) {
+  const ref = `origin/${item.branch}`;
+  const exists = git(["rev-parse", "--verify", "--quiet", `${ref}^{commit}`]);
+  if (!exists.ok) {
+    return { ...item, ref, missing: true, commits: [], files: [], classification: classifyFiles([]),
+      conflict: null, conflictFiles: [], shortstat: parseShortstat("") };
+  }
+  const head = exists.stdout.trim();
+  const log = git(["log", "--reverse", "--format=%H|%aI|%s", `${base}..${ref}`]);
+  const commits = lines(log.stdout).map((l) => {
+    const [sha, date, ...subject] = l.split("|");
+    return { sha, date, subject: subject.join("|") };
+  });
+  const files = lines(git(["diff", "--name-only", `${base}...${ref}`]).stdout);
+  const shortstat = parseShortstat(git(["diff", "--shortstat", `${base}...${ref}`]).stdout);
+
+  let conflict = null;
+  let conflictFiles = [];
+  if (gitSupportsMergeTree) {
+    const mt = git(["merge-tree", "--write-tree", "--name-only", base, ref]);
+    if (mt.status === 0) conflict = false;
+    else if (mt.status === 1) { conflict = true; conflictFiles = parseMergeTreeConflicts(mt.stdout); }
+  }
+  const firstCommitDate = commits[0]?.date ?? item.createdAt;
+  return {
+    ...item,
+    ref,
+    head,
+    missing: false,
+    commits,
+    files,
+    shortstat,
+    classification: classifyFiles(files),
+    conflict,
+    conflictFiles,
+    firstCommitDate,
+    ageDays: ageInDays(firstCommitDate),
+    lastCommitDate: commits.at(-1)?.date ?? null,
+    behindBase: Number(lines(git(["rev-list", "--count", `${ref}..${base}`]).stdout)[0] ?? 0),
+  };
+}
+
+/** Marks items whose commits are all contained in another open item (collector PR). */
+function markContained(items) {
+  for (const a of items) {
+    a.containedIn = [];
+    if (a.missing || a.commits.length === 0) continue;
+    for (const b of items) {
+      if (a === b || b.missing || b.commits.length === 0) continue;
+      const ancestor = git(["merge-base", "--is-ancestor", a.ref, b.ref]);
+      if (ancestor.ok && a.head !== b.head) a.containedIn.push(b.number);
+    }
+  }
+}
+
+function linkNodeModules(worktreePath) {
+  const source = join(root, "node_modules");
+  const target = join(worktreePath, "node_modules");
+  if (!existsSync(source) || existsSync(target)) return false;
+  try {
+    symlinkSync(source, target, process.platform === "win32" ? "junction" : "dir");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function unlinkNodeModules(worktreePath) {
+  const target = join(worktreePath, "node_modules");
+  try {
+    if (lstatSync(target).isSymbolicLink()) {
+      if (process.platform === "win32") rmdirSync(target); else unlinkSync(target);
+    }
+  } catch { /* not linked */ }
+}
+
+/** Sparse worktree (no vendor/) + verify-local.mjs. Returns stage results. */
+function verifyRef(label, ref, needsInstall, log) {
+  mkdirSync(WORKTREE_DIR, { recursive: true });
+  const path = join(WORKTREE_DIR, label.replace(/[^a-zA-Z0-9._-]/g, "_"));
+  const result = { label, ref, worktree: path, stages: {}, status: "not-run", note: "" };
+  const add = git(["worktree", "add", "--no-checkout", "--detach", path, ref]);
+  if (!add.ok) {
+    result.status = "worktree-failed";
+    result.note = add.stderr.trim();
+    log.push(`Worktree für ${label} fehlgeschlagen: ${result.note}`);
+    return result;
+  }
+  try {
+    const sparse = git(["sparse-checkout", "set", "--no-cone", "/*", "!/vendor/"], { cwd: path });
+    if (!sparse.ok) result.note += `sparse-checkout: ${sparse.stderr.trim()}; `;
+    const reset = git(["reset", "--hard", "--quiet"], { cwd: path });
+    if (!reset.ok) {
+      result.status = "checkout-failed";
+      result.note += reset.stderr.trim();
+      return result;
+    }
+    const linked = !needsInstall && linkNodeModules(path);
+    const flags = linked ? ["--skip-install"] : [];
+    result.install = linked ? "root node_modules verlinkt" : "npm ci";
+    log.push(`Prüflauf ${label} (${ref}): ${result.install}`);
+    const verify = run(process.execPath, [join(path, "tools", "verify-local.mjs"), ...flags],
+      { cwd: path, inherit: true });
+    const reportPath = join(path, "artifacts", "verify-local.json");
+    if (existsSync(reportPath)) {
+      const report = JSON.parse(readFileSync(reportPath, "utf8"));
+      for (const stage of report.stages) result.stages[stage.name] = stage.status;
+      result.status = report.status;
+      result.node = report.node;
+    } else {
+      result.status = "no-report";
+      result.note += `verify-local exit ${verify.status}`;
+    }
+  } finally {
+    unlinkNodeModules(path);
+    const removed = git(["worktree", "remove", "--force", path]);
+    if (!removed.ok) log.push(`Worktree ${path} konnte nicht entfernt werden: ${removed.stderr.trim()}`);
+  }
+  return result;
+}
+
+// ---------------------------------------------------------------- output
+
+function stageSummary(v) {
+  if (!v) return "nicht gebaut";
+  if (v.status === "worktree-failed" || v.status === "checkout-failed" || v.status === "no-report") {
+    return `Fehler: ${v.status}`;
+  }
+  const order = ["typecheck", "lint", "tests", "build"];
+  return order.map((s) => `${s} ${v.stages[s] === "passed" ? "✓" : v.stages[s] === "failed" ? "✗" : "–"}`).join(", ");
+}
+
+export function renderMarkdown(data) {
+  const { mode, base, baseHead, generatedAt, items, baseVerify, log, opts } = data;
+  const out = [];
+  out.push(`# PR-Rohliste RED Fit — ${generatedAt.slice(0, 10)}`);
+  out.push("");
+  out.push(mode === "pr"
+    ? "Quelle: **GitHub-PR-Liste** (`gh pr list --state open`, je PR `gh pr view`)."
+    : "Quelle: **Branch-Liste statt PR-Liste** (gh fehlt oder nicht angemeldet; `refs/remotes/origin/*` gegen main verglichen). Die Nummer ist nur eine Laufnummer, keine PR-Nummer.");
+  out.push("");
+  out.push(`Basis: \`${base}\` @ \`${baseHead}\` · Node ${process.version} · ${process.platform}`);
+  out.push("Regeln: nichts gemergt, geschlossen, kommentiert, gepusht oder gelöscht. Nur lesen, lokal prüfen.");
+  out.push("");
+  out.push("## Basis (Root-PWA auf main)");
+  out.push("");
+  out.push(baseVerify
+    ? `- Prüflauf auf \`${base}\`: **${baseVerify.status}** — ${stageSummary(baseVerify)} (${baseVerify.install ?? ""})${baseVerify.note ? ` · ${baseVerify.note}` : ""}`
+    : "- Prüflauf auf der Basis nicht ausgeführt (--no-build-base).");
+  out.push("");
+  out.push("## Übersicht");
+  out.push("");
+  out.push("| Nr | Branch | Titel | Alter (Tage) | Commits | Konflikt mit main | Dateien (+/−) | src/ | storage/Migration | vendor/ | package* | .gitattributes | enthalten in | Prüflauf |");
+  out.push("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
+  for (const it of items) {
+    const c = it.classification;
+    const conflict = it.missing ? "Branch fehlt" : it.conflict === null ? "unbekannt" : it.conflict ? `JA (${it.conflictFiles.length})` : "nein";
+    out.push(`| ${it.number} | \`${it.branch}\` | ${it.title.replace(/\|/g, "\\|")}${it.isDraft ? " (Draft)" : ""} | ${it.ageDays ?? "?"} | ${it.commits.length} | ${conflict} | ${it.shortstat.files} (+${it.shortstat.insertions}/−${it.shortstat.deletions}) | ${yesNo(c.src)} | ${yesNo(c.storage)} | ${yesNo(c.vendor)} | ${yesNo(c.packageFiles)} | ${yesNo(c.gitattributes)} | ${it.containedIn?.length ? it.containedIn.map((n) => `#${n}`).join(", ") : "–"} | ${it.verify ? stageSummary(it.verify) : it.buildSkipReason ?? "–"} |`);
+  }
+  out.push("");
+  out.push("Legende: Alter = Tage seit dem ersten eigenen Commit. «enthalten in» = alle Commits dieser PR stecken schon in der genannten PR (Sammel-PR, nur diese bauen). storage/Migration = `src/services/storage/` oder Dateiname mit «migrat».");
+  out.push("");
+  out.push("## Details je PR/Branch");
+  for (const it of items) {
+    out.push("");
+    out.push(`### #${it.number} — ${it.title}`);
+    out.push("");
+    out.push(`- Branch: \`${it.branch}\`${it.url ? ` · ${it.url}` : ""}${it.author ? ` · von ${it.author}` : ""}`);
+    if (it.missing) { out.push("- **Remote-Branch nicht gefunden** (nach fetch --prune)."); continue; }
+    out.push(`- Erster Commit: ${it.firstCommitDate ?? "?"} · letzter: ${it.lastCommitDate ?? "?"} · ${it.behindBase} Commits hinter main`);
+    if (mode === "pr") out.push(`- GitHub: mergeable=${it.githubMergeable}, state=${it.githubMergeState}`);
+    out.push(`- Konflikt (merge-tree): ${it.conflict === null ? "unbekannt" : it.conflict ? "JA" : "nein"}`);
+    if (it.conflictFiles.length) out.push(`  - Konfliktdateien: ${it.conflictFiles.map((f) => `\`${f}\``).join(", ")}`);
+    if (it.classification.docsOnly) out.push("- Nur Doku/Markdown.");
+    out.push(`- Commits (${it.commits.length}):`);
+    for (const cm of it.commits.slice(0, 15)) out.push(`  - \`${cm.sha.slice(0, 8)}\` ${cm.date.slice(0, 10)} ${cm.subject}`);
+    if (it.commits.length > 15) out.push(`  - … ${it.commits.length - 15} weitere`);
+    out.push(`- Dateien (${it.files.length}):`);
+    for (const f of it.files.slice(0, opts.maxFiles)) out.push(`  - \`${f}\``);
+    if (it.files.length > opts.maxFiles) out.push(`  - … ${it.files.length - opts.maxFiles} weitere`);
+    if (it.verify) {
+      out.push(`- Prüflauf: **${it.verify.status}** — ${stageSummary(it.verify)} (${it.verify.install ?? ""})${it.verify.note ? ` · ${it.verify.note}` : ""}`);
+    } else if (it.buildSkipReason) {
+      out.push(`- Prüflauf: nicht ausgeführt (${it.buildSkipReason})`);
+    }
+  }
+  out.push("");
+  out.push("## Protokoll");
+  out.push("");
+  for (const l of log) out.push(`- ${l}`);
+  out.push("");
+  return out.join("\n");
+}
+
+export function renderStatusBlock(data) {
+  const { mode, base, baseHead, generatedAt, items, baseVerify, opts } = data;
+  const built = items.filter((i) => i.verify);
+  const conflicts = items.filter((i) => i.conflict === true);
+  const out = [];
+  out.push("");
+  out.push(`## ${generatedAt.slice(0, 10)} — PR-Rohliste automatisch erzeugt (tools/pr-rohliste.mjs)`);
+  out.push("");
+  out.push(`- **Quelle:** ${mode === "pr" ? "GitHub-PR-Liste über gh" : "Branch-Liste statt PR-Liste (gh fehlt/nicht angemeldet)"} · Basis \`${base}\` @ \`${baseHead.slice(0, 10)}\` · Node ${process.version}.`);
+  out.push(`- **Root-PWA auf main:** ${baseVerify ? `${baseVerify.status} — ${stageSummary(baseVerify)}` : "nicht gebaut"}.`);
+  out.push(`- **Offen:** ${items.length} ${mode === "pr" ? "PRs" : "Branches"}; ${conflicts.length} mit Konflikt gegen main; ${items.filter((i) => i.classification.src).length} berühren src/; ${items.filter((i) => i.classification.storage).length} berühren storage/Migrationen; ${items.filter((i) => i.containedIn?.length).length} sind in einer Sammel-PR enthalten.`);
+  out.push(`- **Prüfläufe (Sparse-Worktree ohne vendor/):** ${built.length ? built.map((i) => `#${i.number} ${i.verify.status}`).join(", ") : "keine"}.`);
+  out.push(`- **Rohliste:** \`${opts.out.replace(root, "").replace(/\\/g, "/").replace(/^\//, "")}\` (Übergabe an Teil 3).`);
+  out.push("- **Nicht geprüft:** PRs mit Konflikt, ohne src/-Änderung oder in Sammel-PR enthalten wurden nicht gebaut; keine Geräte-/UI-Prüfung; nichts gemergt, geschlossen, kommentiert, gepusht oder gelöscht.");
+  out.push("");
+  return out.join("\n");
+}
+
+// ---------------------------------------------------------------- main
+
+export function main(argv = process.argv.slice(2)) {
+  const opts = parseArgs(argv);
+  const log = [];
+  const generatedAt = new Date().toISOString();
+
+  listLeftoverWorktrees(log);
+  if (opts.fetch) fetchAll(log); else log.push("fetch übersprungen (--no-fetch)");
+
+  const baseExists = git(["rev-parse", "--verify", "--quiet", `${opts.base}^{commit}`]);
+  if (!baseExists.ok) {
+    console.error(`Basis ${opts.base} nicht gefunden. Erst fetch ausführen oder --base setzen.`);
+    process.exit(2);
+  }
+  const baseHead = baseExists.stdout.trim();
+
+  const gitVersion = git(["--version"]).stdout.trim();
+  const versionMatch = gitVersion.match(/(\d+)\.(\d+)/);
+  const gitSupportsMergeTree = versionMatch
+    ? Number(versionMatch[1]) > 2 || (Number(versionMatch[1]) === 2 && Number(versionMatch[2]) >= 38)
+    : false;
+  log.push(`${gitVersion} · merge-tree --write-tree ${gitSupportsMergeTree ? "verfügbar" : "NICHT verfügbar (Konflikt = unbekannt)"}`);
+
+  let mode = "branches";
+  let rawItems = null;
+  if (ghAvailable(log)) {
+    rawItems = listPullRequests(log);
+    if (rawItems) mode = "pr";
+  }
+  if (!rawItems) rawItems = listRemoteBranches(opts.base);
+  log.push(`${rawItems.length} ${mode === "pr" ? "offene PRs" : "Remote-Branches"} gefunden`);
+
+  const items = rawItems.map((it) => analyseItem(it, opts.base, opts, gitSupportsMergeTree));
+  markContained(items);
+
+  let baseVerify = null;
+  if (opts.buildBase) baseVerify = verifyRef("base", opts.base, false, log);
+
+  if (opts.build) {
+    let built = 0;
+    for (const it of items) {
+      if (it.missing) { it.buildSkipReason = "Branch fehlt"; continue; }
+      if (it.commits.length === 0) { it.buildSkipReason = "keine eigenen Commits"; continue; }
+      if (!it.classification.src) { it.buildSkipReason = "kein src/"; continue; }
+      if (it.conflict !== false) { it.buildSkipReason = it.conflict ? "Konflikt" : "Konflikt unbekannt"; continue; }
+      if (it.containedIn?.length) { it.buildSkipReason = `in #${it.containedIn[0]} enthalten`; continue; }
+      if (built >= opts.maxBuild) { it.buildSkipReason = "max-build erreicht"; continue; }
+      built += 1;
+      it.verify = verifyRef(`pr-${it.number}`, it.ref, it.classification.packageFiles, log);
+    }
+  } else {
+    for (const it of items) it.buildSkipReason = "--no-build";
+  }
+
+  const data = { mode, base: opts.base, baseHead, generatedAt, items, baseVerify, log, opts };
+  mkdirSync(dirname(opts.out), { recursive: true });
+  writeFileSync(opts.out, renderMarkdown(data), "utf8");
+  writeFileSync(opts.out.replace(/\.md$/, "") + ".json",
+    JSON.stringify({ ...data, opts: { ...opts, out: undefined } }, null, 2) + "\n", "utf8");
+  console.log(`\nRohliste geschrieben: ${opts.out}`);
+
+  if (opts.status && existsSync(STATUS_FILE)) {
+    appendFileSync(STATUS_FILE, renderStatusBlock(data), "utf8");
+    console.log(`Statusblock angehängt: ${STATUS_FILE}`);
+  }
+  return data;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  try {
+    main();
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exit(2);
+  }
+}
