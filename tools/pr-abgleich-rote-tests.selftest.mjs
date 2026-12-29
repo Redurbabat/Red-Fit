@@ -4,14 +4,21 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import {
+  cell,
   classifyCase,
+  diffFilesFor,
   diffHasEslintDisable,
   diffScripts,
+  isTestRelevantPath,
   newDependencies,
   parseArgs,
   parseVitestJson,
   relevantFilesFor,
+  removeStaleFile,
   renderMarkdown,
   scriptsRunningVitest,
   sourceFileFor,
@@ -96,6 +103,52 @@ test("sourceFileFor and relevantFilesFor: test → source, plus test infrastruct
   assert.deepEqual(files, [...files].sort());
 });
 
+test("diffFilesFor: like relevantFilesFor but without package.json (it bundles, never fixes)", () => {
+  const red = [{ file: "src/services/backup/photoBackupService.test.ts" }];
+  const d = diffFilesFor(red);
+  assert.ok(!d.includes("package.json"), "package.json must not inflate the diff line count");
+  assert.deepEqual(d, relevantFilesFor(red).filter((f) => f !== "package.json"));
+  assert.ok(d.includes("vitest.setup.ts"));
+  assert.ok(d.includes("vite.config.ts"));
+  assert.ok(d.includes("src/services/backup/photoBackupService.ts"));
+  // No red cases → only the infra files that can really fix something.
+  assert.deepEqual(diffFilesFor([]), ["vite.config.ts", "vitest.setup.ts"]);
+});
+
+test("isTestRelevantPath: src/, setup, config, package.json count; docs and tools do not", () => {
+  assert.equal(isTestRelevantPath("src/foo.ts"), true);
+  assert.equal(isTestRelevantPath("src/services/backup/photoBackupService.ts"), true);
+  assert.equal(isTestRelevantPath("vitest.setup.ts"), true);
+  assert.equal(isTestRelevantPath("vite.config.ts"), true);
+  assert.equal(isTestRelevantPath("package.json"), true);
+  assert.equal(isTestRelevantPath("obsidian/08-STATUS-UND-TESTS.md"), false);
+  assert.equal(isTestRelevantPath("tools/pr-abgleich-rote-tests.mjs"), false);
+  assert.equal(isTestRelevantPath("srcx/foo.ts"), false);
+});
+
+test("removeStaleFile: deletes a report from an earlier run, tolerates a missing one", () => {
+  const dir = mkdtempSync(join(tmpdir(), "pr-abgleich-"));
+  try {
+    const stale = join(dir, "vitest-rote-tests.json");
+    writeFileSync(stale, JSON.stringify({ numFailedTests: 99 }), "utf8");
+    assert.equal(removeStaleFile(stale), true);
+    assert.equal(existsSync(stale), false, "a crashed vitest must not read the previous run's numbers");
+    assert.equal(removeStaleFile(stale), false, "missing file is not an error");
+    assert.equal(removeStaleFile(join(dir, "never-there", "x.json")), false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("cell: escapes pipes and flattens line breaks for Markdown tables", () => {
+  assert.equal(cell("a | b"), "a \\| b");
+  assert.equal(cell("zeile1\nzeile2"), "zeile1 zeile2");
+  assert.equal(cell("crlf\r\nx"), "crlf x");
+  assert.equal(cell(undefined), "");
+  assert.equal(cell(null), "");
+  assert.equal(cell("plain"), "plain");
+});
+
 test("scriptsRunningVitest: detects vitest directly and via npm run test, ignores test:foo", () => {
   const pkg = JSON.stringify({
     scripts: {
@@ -154,11 +207,12 @@ test("renderMarkdown: honest wording for a run, for a skipped run, and read-only
     date: "2026-12-29", cwd: "C:/repo", head: "abc1234", base: "origin/main", baseSha: "0154d7b5",
     pr: 20, branch: "claude/fuenfzig", branchSource: "gh pr view", fixBranch: "feat/red-id-home-web",
     srcDiffersFromBase: [], nonSrcDiff: ["obsidian/08-STATUS-UND-TESTS.md"],
-    relevantFiles: ["src/services/backup/photoBackupService.test.ts"],
+    relevantFiles: ["package.json", "src/services/backup/photoBackupService.test.ts"],
+    diffFiles: ["src/services/backup/photoBackupService.test.ts"],
     branchStat: [" .gitattributes | 1 +", " 2 files changed"], branchFiles: [".gitattributes", "package.json"],
     branchRelevantDiff: [],
     branchPackage: { added: ["test:selftests"], changed: [], removed: [], vitestScripts: ["test"], newVitestScripts: [], newDeps: [], newScriptBodies: ['"test:selftests": "node --test x"'] },
-    classification: [{ file: "src/services/backup/photoBackupService.test.ts", title: "exports", fixes: "nein", bundles: "nein", leavesRed: "ja", reason: "keine betroffene Datei geändert" }],
+    classification: [{ file: "src/services/backup/photoBackupService.test.ts", title: "exports a | b", fixes: "nein", bundles: "nein", leavesRed: "ja", reason: "keine betroffene Datei | geändert" }],
     summary: { covered: 0, uncovered: 1 },
     fixStat: [" vitest.setup.ts | 3 +"], fixFiles: ["vitest.setup.ts"], fixRelevantFiles: ["vitest.setup.ts"],
     fixTouchesPhotoService: false, fixSetNotesEslintDisable: null, log: ["git fetch --all --prune: exit 0"],
@@ -166,7 +220,15 @@ test("renderMarkdown: honest wording for a run, for a skipped run, and read-only
   const ran = renderMarkdown({ ...base, test: { status: "ran", passed: 256, failed: 6, total: 262, files: 36, durationSec: 12.3, exitCode: 1, red: [{ file: "src/x.test.ts", title: "a | b", error: "boom" }] } });
   assert.match(ran, /\*\*256 grün \/ 6 rot\*\*/);
   assert.match(ran, /identisch mit origin\/main/);
-  assert.match(ran, /a \\\| b/, "pipes inside titles must not break the table");
+  assert.match(ran, /a \\\| b/, "pipes inside titles must not break table 1");
+  assert.match(ran, /exports a \\\| b \| nein \| nein \| ja \| keine betroffene Datei \\\| geändert \|/, "pipes in title and reason must not break table 3");
+  assert.equal((ran.match(/^\| T1 \|.*$/gm) ?? []).length, 2, "both tables keep exactly one T1 row");
+  for (const row of ran.match(/^\| T1 \|.*$/gm) ?? []) {
+    const cells = row.split(/(?<!\\)\|/).length - 2; // unescaped pipes only
+    assert.ok(cells === 4 || cells === 6, `row has ${cells} cells: ${row}`);
+  }
+  assert.match(ran, /ohne `package\.json` \(`git diff origin\/main\.\.\.origin\/claude\/fuenfzig -- src\/services\/backup\/photoBackupService\.test\.ts`\)/, "diff line uses the list without package.json");
+  assert.match(ran, /Arbeitsbaum \(inkl\. uncommitteter und untracked Dateien\)/);
   assert.match(ran, /Abgedeckt von #20 .*: 0\. Nicht abgedeckt: 1\./);
   assert.match(ran, /git show origin\/feat\/red-id-home-web:vitest\.setup\.ts > vitest\.setup\.ts/);
   assert.doesNotMatch(ran, /git checkout/, "hand-over must stay read-only towards git");
@@ -177,5 +239,6 @@ test("renderMarkdown: honest wording for a run, for a skipped run, and read-only
   assert.match(skipped, /keine roten Tests/);
 
   const differs = renderMarkdown({ ...base, srcDiffersFromBase: ["src/foo.ts"], test: { status: "ran", passed: 1, failed: 0, total: 1, files: 1, durationSec: 1, exitCode: 0, red: [] }, classification: [], summary: { covered: 0, uncovered: 0 } });
-  assert.match(differs, /\*\*Achtung:\*\* Worktree weicht von origin\/main ab in: `src\/foo\.ts`/);
+  assert.match(differs, /\*\*Achtung:\*\* Arbeitsbaum weicht von origin\/main ab in: `src\/foo\.ts`/);
+  assert.doesNotMatch(differs, /gelten damit als «rot auf main»/, "a differing working tree must not be sold as main");
 });
