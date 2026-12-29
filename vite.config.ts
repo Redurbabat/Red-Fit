@@ -1,7 +1,7 @@
-/// <reference types="vitest/config" />
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
+import { configDefaults } from "vitest/config";
 
 export default defineConfig({
   plugins: [
@@ -46,5 +46,10 @@ export default defineConfig({
   test: {
     environment: "happy-dom",
     setupFiles: ["./vitest.setup.ts"],
+    // Only RED Fit's own suite runs here. vendor/ holds the staged openGym
+    // upstream (node:test suites and a separate vitest setup with its own
+    // dependencies) and sources/ holds legacy reference code; both have their
+    // own runners (tools/offline-regressions.mjs, vendor/*/package.json).
+    exclude: [...configDefaults.exclude, "vendor/**", "sources/**"],
   },
 });
