@@ -126,3 +126,9 @@
 - [ ] RED-UI-Bilder neu machen: die Bilder vom 2026-12-30 waren ganz weiss (App nicht geladen).
       Mit laufender App messen, Hell + Dunkel, Bottom Nav normal/kompakt, gewählt, Tastatur-Fokus.
 - [ ] typecheck/lint/build für diese Runde wirklich ausführen und Zahlen melden.
+      Erst danach ChatGPT «Tokens stehen, Build grün» melden.
+- [ ] Rot-Hardcodes in Seiten-TSX auf Tokens (`--accent-soft`, `--danger-soft`, `--accent-shadow`):
+      `TrainingPage.tsx:97`, `PlanListPage.tsx:30`, `OnboardingPage.tsx:106`/`:296`,
+      `WorkoutPage.tsx:80-81` (Keyframes, braucht `color-mix` oder eigenen Token).
+- [ ] Kontrast im Bild bestätigen: `--accent-text`/`--danger-text` (#b91c1c hell, #f87171 dunkel)
+      bei Sektions-Aktion, Toast-Aktion, Danger-Button, Feldfehler, Desktop-Nav aktiv.

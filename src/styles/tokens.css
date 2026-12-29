@@ -71,6 +71,17 @@
   --text-lg: 17px;
   --text-xl: 22px;
 
+  /* Accent/danger used as small TEXT need more contrast than fills/icons.
+     #f87171: ~6.8:1 on --bg, ~5.0:1 on --surface-3 (toast).
+     #ef4444 only reaches ~3.7:1 on --surface-3. */
+  --accent-text: #f87171;
+  --danger-text: #f87171;
+  --accent-soft: rgba(239, 68, 68, 0.14);
+  --danger-soft: rgba(239, 68, 68, 0.12);
+  --danger-border: rgba(239, 68, 68, 0.4);
+  --accent-shadow: rgba(239, 68, 68, 0.35);
+  --selection: rgba(239, 68, 68, 0.35);
+
   color-scheme: dark;
 }
 
@@ -98,15 +109,25 @@
   --fit-glass-lowlight: rgba(24, 27, 35, 0.08);
   --fit-glass-shadow: rgba(22, 26, 40, 0.16);
 
-  /* Semantic colors darkened for >= 4.5:1 text contrast on white surfaces
+  /* Semantic colors darkened for >= 4.5:1 text contrast
      (also used as text color, e.g. rest-timer "Pause vorbei!", warnings).
      Deliberate deviation from the brief: #16a34a / #d97706 / #0284c7 only
-     reach ~3.3 / ~3.2 / ~4.1 : 1 on white, so the next darker shades are used. */
-  --accent: #dc2626;  /* ~4.8:1 */
-  --danger: #dc2626;  /* ~4.8:1 */
-  --success: #15803d; /* ~5.0:1 */
-  --warning: #b45309; /* ~5.0:1 */
-  --info: #0369a1;    /* ~5.9:1 */
+     reach ~3.3 / ~3.2 / ~4.1 : 1 on white, so the next darker shades are used.
+     Ratios: on white (--surface) / on --bg #f4f4f5. */
+  --accent: #dc2626;  /* ~4.8 / ~4.4:1 -> fills, borders, icons only, not small text */
+  --danger: #dc2626;  /* ~4.8 / ~4.4:1 -> fills, borders, icons only, not small text */
+  --success: #15803d; /* ~5.0 / ~4.6:1 */
+  --warning: #b45309; /* ~5.0 / ~4.6:1 */
+  --info: #0369a1;    /* ~5.9 / ~5.4:1 */
+
+  /* Text variants: #b91c1c ~6.5 / ~5.9:1, ~5.2:1 on --surface-3 and on --danger-soft. */
+  --accent-text: #b91c1c;
+  --danger-text: #b91c1c;
+  --accent-soft: rgba(220, 38, 38, 0.10);
+  --danger-soft: rgba(220, 38, 38, 0.08);
+  --danger-border: rgba(220, 38, 38, 0.35);
+  --accent-shadow: rgba(220, 38, 38, 0.25);
+  --selection: rgba(220, 38, 38, 0.22);
 
   color-scheme: light;
 }
