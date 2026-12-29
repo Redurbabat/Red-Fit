@@ -478,3 +478,20 @@ Tatsächlich ausgeführte Befehle: keine (Programmierer-Schritt ohne Befehlsausf
   4. `git worktree list` danach: wieder nur Hauptordner + `Red-Fit-fuenfzig`. Task-Manager auf hängende `node`/`npm` prüfen, falls ein Zeitlimit griff.
   5. Statusblock unten lesen, Build-Spalte der PR-Tabelle oben nachtragen; Rohliste `.red-loop-anhang/pr-rohliste.md` an Teil 3/5 übergeben.
 - **Nicht geprüft:** Cone-Checkout auf diesem Git noch nie gelaufen (ob `git checkout --detach <ref>` bei identischem HEAD den Baum füllt, ist nur per Fallback abgesichert); Junction-`node_modules` mit tsc/vite/vitest ungetestet; `spawnSync`-Timeout beendet auf Windows `npm.cmd`-Kindprozesse evtl. nicht; `eslint .` im Cone ohne `sources/` und `docs/` ungetestet (die ESLint-Ignores dort schaden nicht); `.red-loop-anhang/pr-build-messung.json` liegt in diesem Worktree nicht vor, `--no-build`-Läufe zeigen darum keinen fremden Messwert. Red-UI entfällt, nichts Sichtbares gebaut.
+
+## 2026-12-29 — #20 gegen rote Tests auf main (Agent Tester, aus Messung abgeleitet, Lauf offen)
+
+```text
+Datum: 2026-12-29
+Branch/Commit: red-loop/d0ea7eb0fb (Basis main 0154d7b5, #20 = claude/fuenfzig, Fix-Quelle #18 = feat/red-id-home-web)
+Ziel: Klären, ob #20 die roten Tests auf main behebt, nur bündelt oder rot lässt; Freigabe für Teil «Root-PWA Build grün machen».
+Dateien: .red-loop-anhang/pr20-rote-tests.md (neu), obsidian/08-STATUS-UND-TESTS.md
+Tatsächlich ausgeführte Befehle: keine (Programmierer-Schritt ohne Befehlsausführung). Kein fetch, kein npm run test, kein git diff/show.
+```
+
+- **Zahlen (Messung Besitzer 2026-12-29, hier nicht neu gelaufen):** main typecheck grün, lint rot (1), test 256 grün / 6 rot in `photoBackupService.test.ts`, build grün. #20: 2 Dateien (`.gitattributes`, `package.json`), 0 unter `src/`, `test:selftests` 201/201.
+- **Rote Tests den Fällen zugeordnet (aus Quelltext):** die sechs `it`-Fälle in Zeilen 38, 63, 79, 103, 142, 160 rufen `collectPhotoBackup()` mit vorhandenem Asset auf und erreichen `photoBackupService.ts:75` (`asset.blob.arrayBuffer()`). Zeile 30 (synchron) und 178 (Asset vorher gelöscht) bleiben grün. Passt zu «6 rot».
+- **Ergebnis: von #20 abgedeckt 0, nicht abgedeckt 6 Tests + 1 Lint (`setNotes.ts:10`) + `vendor/`-Exclude.** #20 fasst keine der Dateien `setNotes.ts`, `photoBackupService.ts`, `photoBackupService.test.ts`, `vitest.setup.ts`, `vite.config.ts` an. `test:selftests` bündelt nur Node-Selbsttests unter `tools/` (27 `*.selftest.mjs` im Worktree); ob es zusätzlich `vitest run` einschliesst, ist ungelesen. Auch dann würde #20 die Fälle nur mitlaufen lassen, nicht beheben.
+- **Freigabe für Teil «Root-PWA Build grün machen»:** alle acht Punkte dürfen behoben werden, Quelle #18, vier Dateien Wort für Wort (`setNotes.ts`, `vite.config.ts`, `vitest.setup.ts`, `photoBackupService.test.ts`); eigenen `exclude`-Block im Loop-Branch durch die #18-Version ersetzen. Vorher prüfen, ob #18 auch `photoBackupService.ts` ändert (laut Messung nein). Aus #20 nichts übernehmen.
+- **Befehle für den bestätigenden Lauf** und **Tester-Fälle** (0/1/300 Fotos, Blob ohne `arrayBuffer` auf iOS 13, kaputtes Base64 und `__proto__`, Steuerzeichen/Emoji/5000 Zeichen in Set-Notizen, `vendor/`-Exclude unter 2 Minuten, `.gitattributes`-Massen-Diff) stehen in `.red-loop-anhang/pr20-rote-tests.md`.
+- **Nicht geprüft:** `git show origin/claude/fuenfzig:package.json` (neue Dependency? `vitest` im Skript?); Diff von #18 an den vier Dateien; ob #18 den Lint-Fehler per Umbau oder `eslint-disable` behebt; Ursache des fehlenden `arrayBuffer` (Vermutung: `structuredClone` des happy-dom-Blobs in fake-indexeddb). Red-UI entfällt, nichts Sichtbares gebaut.
