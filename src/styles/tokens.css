@@ -54,6 +54,21 @@
   --fit-motion-press: 140ms;
   --fit-motion-selection: 250ms;
 
+  /* Spacing scale (4px grid). */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+
+  /* Type scale (UI text, body = md). */
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-md: 15px;
+  --text-lg: 17px;
+  --text-xl: 22px;
+
   color-scheme: dark;
 }
 
@@ -80,6 +95,13 @@
   --fit-glass-highlight: rgba(255, 255, 255, 0.95);
   --fit-glass-lowlight: rgba(24, 27, 35, 0.08);
   --fit-glass-shadow: rgba(22, 26, 40, 0.16);
+
+  /* Semantic colors one step darker for contrast on white surfaces. */
+  --accent: #dc2626;
+  --danger: #dc2626;
+  --success: #16a34a;
+  --warning: #d97706;
+  --info: #0284c7;
 
   color-scheme: light;
 }
