@@ -3,9 +3,38 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  ageInDays, classifyFiles, interpretMergeTree, isOwnWorktreePath, parseArgs, parseMergeTreeConflicts,
-  parseShortstat, renderMarkdown, renderStatusBlock,
+  ageInDays, buildColumn, classifyFiles, conflictColumn, interpretMergeTree, isOwnWorktreePath,
+  overlappingFiles, parseArgs, parseMergeTreeConflicts, parseShortstat, renderMarkdown, renderStatusBlock,
 } from "./pr-rohliste.mjs";
+
+test("overlappingFiles returns PR files that main also changed since merge-base", () => {
+  assert.deepEqual(overlappingFiles(["src/a.ts", "src/b.ts", "docs/x.md"], ["src/b.ts", "README.md"]), ["src/b.ts"]);
+  assert.deepEqual(overlappingFiles(["src/a.ts"], []), []);
+  assert.deepEqual(overlappingFiles([], ["src/a.ts"]), []);
+});
+
+test("buildColumn prefers own run, then foreign measurement with source, then honest skip reason", () => {
+  const known = { source: "Messung Besitzer 2026-12-29", builds: { "feat/x": "alles grün, 262 Tests" } };
+  assert.equal(buildColumn({ branch: "feat/x", buildSkipReason: "--no-build" }, known),
+    "alles grün, 262 Tests (Messung Besitzer 2026-12-29)");
+  assert.equal(buildColumn({ branch: "feat/y", buildSkipReason: "--no-build" }, known), "nicht geprüft (--no-build)");
+  assert.equal(buildColumn({ branch: "feat/y", buildSkipReason: "kein src/" }, null), "kein src/");
+  assert.equal(buildColumn({ branch: "feat/y" }, null), "–");
+  assert.equal(buildColumn({ branch: "feat/x", verify: { status: "passed", stages: { typecheck: "passed" } } }, known),
+    "typecheck ✓, lint –, tests –, build –");
+});
+
+test("conflictColumn distinguishes merge-tree result, fallback and unknown", () => {
+  assert.equal(conflictColumn({ missing: false, conflict: false, conflictFiles: [] }), "nein");
+  assert.equal(conflictColumn({ missing: false, conflict: true, conflictFiles: ["a", "b"] }), "JA (2)");
+  assert.equal(conflictColumn({ missing: true }), "Branch fehlt");
+  assert.equal(conflictColumn({ missing: false, conflict: null, conflictFiles: [], conflictNote: "merge-tree exit 128: x" }),
+    "unbekannt (merge-tree exit 128: x)");
+  assert.equal(conflictColumn({ missing: false, conflict: null, conflictMode: "fallback", conflictFiles: ["src/a.ts"] }),
+    "möglicher Konflikt (1 gemeinsame Dateien, Fallback)");
+  assert.equal(conflictColumn({ missing: false, conflict: null, conflictMode: "fallback", conflictFiles: [] }),
+    "keiner erkennbar (Fallback merge-base, kein merge-tree)");
+});
 
 test("classifyFiles flags src, storage, migrations, vendor, package and gitattributes", () => {
   const c = classifyFiles([
@@ -148,6 +177,24 @@ test("renderMarkdown marks PR vs branch mode and escapes table pipes", () => {
   assert.doesNotMatch(pr, /\| unbekannt \|/);
   const br = renderMarkdown(sampleData("branches"));
   assert.match(br, /Branch-Liste statt PR-Liste/);
+});
+
+test("renderMarkdown shows fallback conflicts and foreign build measurements honestly", () => {
+  const data = sampleData("pr");
+  data.knownBuilds = { source: "Messung Besitzer 2026-12-29", builds: { "feat/c": "alles grün, 263 Tests" } };
+  data.items[2].conflictMode = "fallback";
+  data.items[2].conflictFiles = ["src/c.ts"];
+  data.items[2].conflictNote = "möglicher Konflikt: 1 Dateien auch auf main geändert (Fallback merge-base abcdef01, merge-tree fehlt)";
+  data.items[2].buildSkipReason = "--no-build";
+  data.items[0].verify = undefined;
+  data.items[0].buildSkipReason = "--no-build";
+  const md = renderMarkdown(data);
+  assert.match(md, /\| möglicher Konflikt \(1 gemeinsame Dateien, Fallback\) \|/);
+  assert.match(md, /Gemeinsam geänderte Dateien: `src\/c.ts`/);
+  assert.match(md, /\| alles grün, 263 Tests \(Messung Besitzer 2026-12-29\) \|/);
+  assert.match(md, /\| nicht geprüft \(--no-build\) \|/);
+  assert.match(md, /Messwert: alles grün, 263 Tests/);
+  assert.doesNotMatch(md, /\| --no-build \|/);
 });
 
 test("renderStatusBlock summarises counts without merging anything", () => {

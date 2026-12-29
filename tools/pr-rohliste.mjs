@@ -11,9 +11,12 @@
  *   2. git fetch --all --prune
  *   3. gh auth status      → gh pr list/view (PR list) or, as fallback,
  *                            refs/remotes/origin/* (clearly marked "Branch-Liste").
- *   4. per PR/branch: commits, age, diff stat, file list, merge-tree conflicts,
+ *   4. per PR/branch: commits, age, diff stat, file list, merge-tree conflicts
+ *      (git < 2.38: fallback merge-base + shared file names = "möglicher Konflikt"),
  *      touched areas (src/, src/services/storage/ + migrations, vendor/, package*,
  *      .gitattributes), and whether another PR already contains all its commits.
+ *      With --no-build the Prüflauf column says "nicht geprüft" or shows a foreign
+ *      measurement from .red-loop-anhang/pr-build-messung.json with its source.
  *   5. for conflict-free PRs touching src/: sparse worktree without vendor/ and
  *      node tools/verify-local.mjs (typecheck → lint → test → build).
  *   6. same verification for the base (origin/main) unless --no-build-base.
@@ -35,6 +38,12 @@ export const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const WORKTREE_DIR = join(root, "artifacts", "pr-worktrees");
 const DEFAULT_OUT = join(root, ".red-loop-anhang", "pr-rohliste.md");
 const STATUS_FILE = join(root, "obsidian", "08-STATUS-UND-TESTS.md");
+/**
+ * Optional: build results measured elsewhere (e.g. by the owner), keyed by branch
+ * name, so a --no-build run can still show them with their origin instead of "–".
+ * Format: { "source": "Messung Besitzer 2026-12-29", "builds": { "<branch>": "<text>" } }
+ */
+const KNOWN_BUILDS_FILE = join(root, ".red-loop-anhang", "pr-build-messung.json");
 
 // ---------------------------------------------------------------- helpers
 
@@ -163,6 +172,41 @@ export function interpretMergeTree(result) {
   };
 }
 
+/**
+ * Fallback when `git merge-tree --write-tree` is missing (git < 2.38): files the
+ * PR changed that main also changed since the merge-base. Not a real conflict
+ * check, only "möglicher Konflikt". Pure, tested in pr-rohliste.selftest.mjs.
+ */
+export function overlappingFiles(prFiles, baseFiles) {
+  const set = new Set(baseFiles);
+  return prFiles.filter((f) => set.has(f));
+}
+
+/**
+ * Text for the "Prüflauf" column. Order: own verify run → measurement from
+ * KNOWN_BUILDS_FILE (with its source) → skip reason. A --no-build run says
+ * "nicht geprüft" instead of leaking the flag name. Pure, tested.
+ */
+export function buildColumn(item, known = null) {
+  if (item.verify) return stageSummary(item.verify);
+  const measured = known?.builds?.[item.branch];
+  if (measured) return `${measured} (${known.source ?? "Messung"})`;
+  if (item.buildSkipReason === "--no-build") return "nicht geprüft (--no-build)";
+  return item.buildSkipReason ?? "–";
+}
+
+/** Text for the "Konflikt mit main" column. Pure, tested. */
+export function conflictColumn(item) {
+  if (item.missing) return "Branch fehlt";
+  if (item.conflictMode === "fallback") {
+    return item.conflictFiles.length
+      ? `möglicher Konflikt (${item.conflictFiles.length} gemeinsame Dateien, Fallback)`
+      : "keiner erkennbar (Fallback merge-base, kein merge-tree)";
+  }
+  if (item.conflict === null) return `unbekannt (${item.conflictNote || "ohne Grund"})`;
+  return item.conflict ? `JA (${item.conflictFiles.length})` : "nein";
+}
+
 export function ageInDays(isoDate, now = new Date()) {
   if (!isoDate) return null;
   const then = new Date(isoDate);
@@ -179,15 +223,21 @@ function listLeftoverWorktrees(log) {
   const paths = lines(result.stdout)
     .filter((l) => l.startsWith("worktree "))
     .map((l) => l.slice("worktree ".length));
-  log.push(`git worktree list: ${paths.length} Worktrees`);
+  log.push(`git worktree list: ${paths.length} Worktrees — ${paths.join(" · ") || "keine"}`);
   for (const p of paths) {
     const normalized = resolve(p);
     if (isOwnWorktreePath(normalized)) {
       log.push(`Rest aus früherem Lauf entfernt: ${normalized}`);
       git(["worktree", "remove", "--force", normalized]);
+    } else if (!existsSync(normalized)) {
+      // Folder is gone but git still lists it: prune below removes only the entry.
+      log.push(`Worktree-Eintrag ohne Ordner (wird durch prune entfernt): ${normalized}`);
     }
   }
-  git(["worktree", "prune"]);
+  const prune = git(["worktree", "prune", "--verbose"]);
+  const pruned = lines(`${prune.stdout}\n${prune.stderr}`);
+  log.push(`git worktree prune: ${prune.ok ? (pruned.length ? pruned.join(" · ") : "nichts zu entfernen") : `FEHLER (exit ${prune.status})`}`);
+  // Fremde Worktrees (z. B. Red-Fit-fuenfzig für #20) werden nie angefasst.
   return paths;
 }
 
@@ -279,10 +329,28 @@ function analyseItem(item, base, opts, gitSupportsMergeTree, log) {
   const shortstat = parseShortstat(git(["diff", "--shortstat", `${base}...${ref}`]).stdout);
 
   let merge = { conflict: null, conflictFiles: [], note: "git < 2.38, merge-tree --write-tree fehlt" };
+  let conflictMode = "merge-tree";
   if (gitSupportsMergeTree) {
     merge = interpretMergeTree(git(["merge-tree", "--write-tree", "--name-only", base, ref]));
+  } else {
+    // Fallback per Auftrag: merge-base + überschneidende Dateinamen = «möglicher Konflikt».
+    conflictMode = "fallback";
+    const mergeBase = lines(git(["merge-base", base, ref]).stdout)[0];
+    if (mergeBase) {
+      const baseFiles = lines(git(["diff", "--name-only", `${mergeBase}..${base}`]).stdout);
+      const overlap = overlappingFiles(files, baseFiles);
+      merge = {
+        conflict: null,
+        conflictFiles: overlap,
+        note: overlap.length
+          ? `möglicher Konflikt: ${overlap.length} Dateien auch auf main geändert (Fallback merge-base ${mergeBase.slice(0, 8)}, merge-tree fehlt)`
+          : `kein gemeinsamer Dateipfad mit main seit merge-base ${mergeBase.slice(0, 8)} (Fallback, merge-tree fehlt)`,
+      };
+    } else {
+      merge.note = "merge-base nicht bestimmbar, merge-tree fehlt";
+    }
   }
-  if (merge.conflict === null) log.push(`Konflikt für ${ref} unbekannt: ${merge.note}`);
+  if (merge.conflict === null) log.push(`Konflikt für ${ref} nicht sicher: ${merge.note}`);
   const { conflict, conflictFiles, note: conflictNote } = merge;
   const firstCommitDate = commits[0]?.date ?? item.createdAt;
   return {
@@ -295,6 +363,7 @@ function analyseItem(item, base, opts, gitSupportsMergeTree, log) {
     shortstat,
     classification: classifyFiles(files),
     conflict,
+    conflictMode,
     conflictFiles,
     conflictNote,
     firstCommitDate,
@@ -411,7 +480,7 @@ function stageSummary(v) {
 }
 
 export function renderMarkdown(data) {
-  const { mode, base, baseHead, generatedAt, items, baseVerify, log, opts } = data;
+  const { mode, base, baseHead, generatedAt, items, baseVerify, log, opts, knownBuilds = null } = data;
   const out = [];
   out.push(`# PR-Rohliste RED Fit — ${generatedAt.slice(0, 10)}`);
   out.push("");
@@ -434,11 +503,10 @@ export function renderMarkdown(data) {
   out.push("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
   for (const it of items) {
     const c = it.classification;
-    const conflict = it.missing ? "Branch fehlt" : it.conflict === null ? `unbekannt (${it.conflictNote || "ohne Grund"})` : it.conflict ? `JA (${it.conflictFiles.length})` : "nein";
-    out.push(`| ${it.number} | \`${it.branch}\` | ${it.title.replace(/\|/g, "\\|")}${it.isDraft ? " (Draft)" : ""} | ${it.ageDays ?? "?"} | ${it.commits.length} | ${conflict} | ${it.shortstat.files} (+${it.shortstat.insertions}/−${it.shortstat.deletions}) | ${yesNo(c.src)} | ${yesNo(c.storage)} | ${yesNo(c.vendor)} | ${yesNo(c.packageFiles)} | ${yesNo(c.gitattributes)} | ${it.containedIn?.length ? it.containedIn.map((n) => `#${n}`).join(", ") : "–"} | ${it.verify ? stageSummary(it.verify) : it.buildSkipReason ?? "–"} |`);
+    out.push(`| ${it.number} | \`${it.branch}\` | ${it.title.replace(/\|/g, "\\|")}${it.isDraft ? " (Draft)" : ""} | ${it.ageDays ?? "?"} | ${it.commits.length} | ${conflictColumn(it)} | ${it.shortstat.files} (+${it.shortstat.insertions}/−${it.shortstat.deletions}) | ${yesNo(c.src)} | ${yesNo(c.storage)} | ${yesNo(c.vendor)} | ${yesNo(c.packageFiles)} | ${yesNo(c.gitattributes)} | ${it.containedIn?.length ? it.containedIn.map((n) => `#${n}`).join(", ") : "–"} | ${buildColumn(it, knownBuilds)} |`);
   }
   out.push("");
-  out.push("Legende: Alter = Tage seit dem ersten eigenen Commit. «enthalten in» = alle Commits dieser PR stecken schon in der genannten PR (Sammel-PR, nur diese bauen). storage/Migration = `src/services/storage/` oder Dateiname mit «migrat».");
+  out.push("Legende: Alter = Tage seit dem ersten eigenen Commit. «enthalten in» = alle Commits dieser PR stecken schon in der genannten PR (Sammel-PR, nur diese bauen). storage/Migration = `src/services/storage/` oder Dateiname mit «migrat». «möglicher Konflikt» = Fallback ohne merge-tree, nur gleiche Dateipfade, kein echter Merge-Test. Prüflauf «(Messung …)» = fremder Messwert aus `.red-loop-anhang/pr-build-messung.json`, in diesem Lauf nicht neu gebaut.");
   out.push("");
   out.push("## Details je PR/Branch");
   for (const it of items) {
@@ -449,8 +517,10 @@ export function renderMarkdown(data) {
     if (it.missing) { out.push("- **Remote-Branch nicht gefunden** (nach fetch --prune)."); continue; }
     out.push(`- Erster Commit: ${it.firstCommitDate ?? "?"} · letzter: ${it.lastCommitDate ?? "?"} · ${it.behindBase} Commits hinter main`);
     if (mode === "pr") out.push(`- GitHub: mergeable=${it.githubMergeable}, state=${it.githubMergeState}`);
-    out.push(`- Konflikt (merge-tree): ${it.conflict === null ? `unbekannt — ${it.conflictNote || "ohne Grund"}` : it.conflict ? "JA" : "nein"}`);
-    if (it.conflictFiles.length) out.push(`  - Konfliktdateien: ${it.conflictFiles.map((f) => `\`${f}\``).join(", ")}`);
+    out.push(it.conflictMode === "fallback"
+      ? `- Konflikt (Fallback merge-base, kein merge-tree): ${conflictColumn(it)} — ${it.conflictNote}`
+      : `- Konflikt (merge-tree): ${it.conflict === null ? `unbekannt — ${it.conflictNote || "ohne Grund"}` : it.conflict ? "JA" : "nein"}`);
+    if (it.conflictFiles.length) out.push(`  - ${it.conflictMode === "fallback" ? "Gemeinsam geänderte Dateien" : "Konfliktdateien"}: ${it.conflictFiles.map((f) => `\`${f}\``).join(", ")}`);
     if (it.classification.docsOnly) out.push("- Nur Doku/Markdown.");
     out.push(`- Commits (${it.commits.length}):`);
     for (const cm of it.commits.slice(0, 15)) out.push(`  - \`${cm.sha.slice(0, 8)}\` ${cm.date.slice(0, 10)} ${cm.subject}`);
@@ -460,6 +530,8 @@ export function renderMarkdown(data) {
     if (it.files.length > opts.maxFiles) out.push(`  - … ${it.files.length - opts.maxFiles} weitere`);
     if (it.verify) {
       out.push(`- Prüflauf: **${it.verify.status}** — ${stageSummary(it.verify)} (${it.verify.install ?? ""})${it.verify.note ? ` · ${it.verify.note}` : ""}`);
+    } else if (knownBuilds?.builds?.[it.branch]) {
+      out.push(`- Prüflauf: in diesem Lauf nicht ausgeführt (${it.buildSkipReason ?? "–"}); Messwert: ${buildColumn(it, knownBuilds)}`);
     } else if (it.buildSkipReason) {
       out.push(`- Prüflauf: nicht ausgeführt (${it.buildSkipReason})`);
     }
@@ -483,7 +555,9 @@ export function renderStatusBlock(data) {
   out.push(`- **Quelle:** ${mode === "pr" ? "GitHub-PR-Liste über gh" : "Branch-Liste statt PR-Liste (gh fehlt/nicht angemeldet)"} · Basis \`${base}\` @ \`${baseHead.slice(0, 10)}\` · Node ${process.version}.`);
   out.push(`- **Root-PWA auf main:** ${baseVerify ? `${baseVerify.status} — ${stageSummary(baseVerify)}` : "nicht gebaut"}.`);
   out.push(`- **Offen:** ${items.length} ${mode === "pr" ? "PRs" : "Branches"}; ${conflicts.length} mit Konflikt gegen main; ${items.filter((i) => i.classification.src).length} berühren src/; ${items.filter((i) => i.classification.storage).length} berühren storage/Migrationen; ${items.filter((i) => i.containedIn?.length).length} sind in einer Sammel-PR enthalten.`);
-  out.push(`- **Prüfläufe (Sparse-Worktree ohne vendor/):** ${built.length ? built.map((i) => `#${i.number} ${i.verify.status}`).join(", ") : "keine"}.`);
+  out.push(`- **Prüfläufe (Sparse-Worktree ohne vendor/):** ${built.length ? built.map((i) => `#${i.number} ${i.verify.status}`).join(", ") : `keine${opts.build === false ? " (--no-build, Build-Spalte = nicht geprüft bzw. fremder Messwert)" : ""}`}.`);
+  const fallback = items.filter((i) => i.conflictMode === "fallback");
+  if (fallback.length) out.push(`- **Konfliktprüfung nur als Fallback** (merge-tree --write-tree fehlt): ${fallback.filter((i) => i.conflictFiles.length).length} von ${fallback.length} mit gemeinsam geänderten Dateien («möglicher Konflikt»).`);
   out.push(`- **Rohliste:** \`${opts.out.replace(root, "").replace(/\\/g, "/").replace(/^\//, "")}\` (Übergabe an Teil 3).`);
   out.push("- **Nicht geprüft:** PRs mit Konflikt, ohne src/-Änderung oder in Sammel-PR enthalten wurden nicht gebaut; keine Geräte-/UI-Prüfung; nichts gemergt, geschlossen, kommentiert, gepusht oder gelöscht.");
   out.push("");
@@ -545,7 +619,17 @@ export function main(argv = process.argv.slice(2)) {
     for (const it of items) it.buildSkipReason = "--no-build";
   }
 
-  const data = { mode, base: opts.base, baseHead, generatedAt, items, baseVerify, log, opts };
+  let knownBuilds = null;
+  if (existsSync(KNOWN_BUILDS_FILE)) {
+    try {
+      knownBuilds = JSON.parse(readFileSync(KNOWN_BUILDS_FILE, "utf8"));
+      log.push(`Fremde Build-Messwerte geladen: ${Object.keys(knownBuilds.builds ?? {}).length} Branches aus ${KNOWN_BUILDS_FILE} (${knownBuilds.source ?? "ohne Quelle"})`);
+    } catch (error) {
+      log.push(`pr-build-messung.json nicht lesbar: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+
+  const data = { mode, base: opts.base, baseHead, generatedAt, items, baseVerify, log, opts, knownBuilds };
   mkdirSync(dirname(opts.out), { recursive: true });
   writeFileSync(opts.out, renderMarkdown(data), "utf8");
   writeFileSync(opts.out.replace(/\.md$/, "") + ".json",

@@ -419,3 +419,30 @@ Volltabelle mit Mechanismen, vorhandenen Bausteinen und Lücken steht im Abschni
 ### Nächster konkreter Schritt: V2
 
 Zwei echte Karten **«Training»** und **«Körper»** auf der Seite «Heute», je in eigener Datei unter `src/features/today/` (z. B. `TrainingCard.tsx`, `BodyCard.tsx`), mit echten Daten aus `workoutLogRepository` und `bodyRepository`, keine Platzhalter. Dock (`BottomNav.tsx`, `dockBehavior.ts`) und `tokens.css` bleiben unverändert; Akzent bleibt Rot. Vorher #18 Fix-Teil Wort für Wort übernehmen, damit der Lauf grün ist. Kontrolle vor «fertig» mit `red-ui` am gerenderten Stand. Nicht pushen, nicht mergen.
+
+## 2026-12-29 — Teil 1 neu, sparsam: Worktree-Reste und Rohliste ohne Checkout (vorbereitet, Lauf offen)
+
+```text
+Datum: 2026-12-29
+Branch/Commit: red-loop/fe9c766c6d (Basis main 0154d7b5)
+Ziel: Worktree-Reste aufräumen, PR-Rohliste ganz ohne Checkout (merge-tree + diff), keine Builds.
+Dateien: tools/pr-rohliste.mjs, tools/pr-rohliste.selftest.mjs, .red-loop-anhang/pr-rohliste.md (Platzhalter), .red-loop-anhang/pr-build-messung.json (neu), obsidian/08-STATUS-UND-TESTS.md
+Tatsächlich ausgeführte Befehle: keine (Programmierer-Schritt ohne Befehlsausführung).
+```
+
+- **Anlass:** Der volle Worktree-Checkout einer PR scheiterte am Zeitlimit (über 22'000 Dateien unter `vendor/`). Nichts ist kaputt, Code und Daten unverändert. Teil 1 läuft jetzt ohne Checkout.
+- **Befund:** Das Werkzeug `tools/pr-rohliste.mjs` deckt den Auftrag bereits ab (worktree list/prune, fetch --all --prune, gh-PR-Liste mit Branch-Fallback, diff, merge-tree mit Exit-Code-Auswertung, Spalten src/, storage/Migration, Sammel-PR-Erkennung). Es war **noch nie gelaufen**. Nichts Neues gebaut, nur drei Lücken zum Auftrag geschlossen:
+  1. **Fallback ohne merge-tree** (Git < 2.38): `analyseItem()` bestimmt `git merge-base`, holt die seit dort auf main geänderten Dateien und meldet überschneidende Pfade als «möglicher Konflikt (n gemeinsame Dateien, Fallback)», ohne Überschneidung «keiner erkennbar (Fallback …)». Reiner Helfer `overlappingFiles()`, Feld `conflictMode`. Kein echter Merge-Test, steht so in der Legende.
+  2. **Build-Spalte ehrlich:** Mit `--no-build` steht «nicht geprüft (--no-build)» statt des nackten Flags. Liegt `.red-loop-anhang/pr-build-messung.json` vor (neu, keyed nach Branch), zeigt die Spalte den fremden Messwert mit Herkunft «Messung Besitzer 2026-12-29». Eigene Prüfläufe des Skripts haben Vorrang. Helfer `buildColumn()`, `conflictColumn()`.
+  3. **Protokoll:** `git worktree list` schreibt alle Pfade ins Protokoll, `git worktree prune --verbose` die entfernten Einträge. Fremde Worktrees (z. B. `Red-Fit-fuenfzig` für #20) fasst das Skript weiterhin nie an; nur eigene Reste unter `artifacts/pr-worktrees/`.
+- **Selbsttest:** 14 Testfälle (neu: `overlappingFiles`, `buildColumn`, `conflictColumn`, Markdown mit Fallback und Messwert). **Nicht ausgeführt.** Das Laden des Moduls wurde nur gelesen (Funktionsdeklarationen, kein doppelter Bezeichner).
+- **Rohliste:** `.red-loop-anhang/pr-rohliste.md` ist ein klar markierter Platzhalter mit dem Übergangsstand aus der Messung des Besitzers und den Befehlen für den Lauf. **Teil 3 darf nicht darauf bauen**, bis das Skript gelaufen ist und die Datei überschrieben hat.
+- **Titel und Alter** in der PR-Tabelle oben bleiben «nicht gemessen»: Sie kommen erst aus `gh pr list` bzw. `git log` beim Skriptlauf. Nach dem Lauf aus der Spalte «Titel» / «Alter (Tage)» der Übersicht hier nachtragen.
+- **Nächster Schritt (System, im Projektordner `C:\Users\redur\Developer\Red-Fit`):**
+  1. `git worktree list` → `git worktree prune`. Erwartung: Hauptordner + `Red-Fit-fuenfzig`. Ein zusätzlicher Ordner **ausserhalb** des Repos ohne Branch: nur diesen mit `git worktree remove --force <pfad>` entfernen.
+  2. `npm run test:pr-rohliste` (14 Tests, reine Node-Tests).
+  3. `node tools/pr-rohliste.mjs --no-build --no-build-base` → schreibt Rohliste `.md` + `.json` und hängt hier einen Statusblock an.
+  4. Protokoll der Rohliste lesen: Git-Version ≥ 2.38? gh angemeldet? Fallback aktiv?
+  5. Gegen die Messung abgleichen: 8 PRs, #17 enthält #11–#15 und #18, keine Konflikte, kein storage/. Abweichungen hier vermerken.
+  6. Übersicht + Details als Text an ChatGPT (Teil 3). Nicht mergen, nicht schliessen, nicht kommentieren, nicht pushen, nichts löschen.
+- **Nicht geprüft:** ob `gh` installiert und angemeldet ist; ob `merge-tree --write-tree` auf diesem Git läuft; ob der Selbsttest grün ist; ob `git fetch` aus dem Loop-Worktree heraus (gemeinsames `.git`) ohne Rückfrage durchläuft. Red-UI entfällt, nichts Sichtbares gebaut.
