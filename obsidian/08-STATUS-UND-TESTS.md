@@ -652,3 +652,93 @@ Der Lauf schreibt `.red-loop-anhang/pr11-src-abgleich.gemessen.md` (+ `.json`) u
 **Werkzeug, Grenzen:** Marker-Prüfung ist Textsuche in der Komponente auf main, keine DOM-Prüfung; dynamisch gebaute Klassen (`btn--${variant}`) werden als «nur als Präfix gefunden» gemeldet, nicht als fehlend; `aria-current`, `page` und `href` gelten als Framework-Marker (react-router) und zählen als gefunden. Kein Vitest-Lauf, keine Bilder. Selbsttest deckt alle reinen Helfer ab (Parser für name-status und Unified Diff, Hunk-Tags, Marker, Urteil je Fall, Spaltentext, Report-Wortlaut), ist in diesem Schritt aber **nicht gelaufen** (statisch geprüft, nicht ausgeführt).
 
 **Nicht geprüft:** echter Branch-Diff und Inhalt der drei Testdateien; ob die Tests aus #11 auf dem heutigen main grün laufen; ob `\n` im Browser wirklich wie beschrieben wirkt; Merge-Base von #11 (vor oder nach #10, der Lauf misst es); Selbsttest und Werkzeug nicht ausgeführt. Red-UI entfällt, nichts Sichtbares gebaut.
+
+## 2026-12-30 — Design Schritt 2: Build-Lauf und Nav-Sichtprüfung (geprüft, nicht gelaufen)
+
+```text
+Datum: 2026-12-30
+Branch/Commit: red-loop/aafa96b3f7, HEAD 5b72fb2f
+Ziel: typecheck, lint, build wirklich laufen lassen; RED-UI-Sichtprüfung der Bottom Nav (hell/dunkel, normal/kompakt, 320/390 px).
+Dateien: .red-loop-anhang/nav-pruefung.mjs (neu, Prüfskript für fahren.mjs), dieser Eintrag. Keine Änderung an src/.
+Tatsächlich ausgeführte Befehle: keine. Dieser Programmierer-Schritt hatte keine Befehlsausführung.
+```
+
+**Status Schritt 2: geprüft, nicht gelaufen.** Keine Meldung «Tokens stehen, Build grün» an ChatGPT. Grund: Kein Befehl ist gelaufen, und Lint wäre nach Codelage ohnehin rot (siehe unten).
+
+### Befehle
+
+| Befehl | Exit-Code | Fehler | Warnungen | Grössen | Stand |
+|---|---|---|---|---|---|
+| `npm run typecheck` | – | – | – | – | geprüft, nicht gelaufen |
+| `npm run lint` | – | – | – | – | geprüft, nicht gelaufen. Erwartet: rot, 1 Fehler (Altbestand, unten) |
+| `npm run build` | – | – | – | Initial-JS, CSS, Three-Chunk: nicht gemessen | geprüft, nicht gelaufen |
+
+Letzter echter Messwert (Besitzer, main `0154d7b5`, nicht dieser Worktree): typecheck grün, build grün, lint rot mit 1 Fehler.
+
+**Lint-Altbestand `setNotes.ts` (statisch belegt):** `src/services/workout/setNotes.ts:10` enthält `.replace(/[\u0000-\u001f\u007f]/g, " ")`, das ist `no-control-regex`. Die Datei stammt aus dem Eintrag «2026-11-08 — openGym-Satznotizen» (oben) und gehört nicht zu den Design-Dateien (`tokens.css`, `utilities.css`, `mobile.css`, `components.css`, Seiten-CSS). Der Git-Beleg (`git log --oneline main..HEAD -- src/services/workout/setNotes.ts` soll leer sein) ist **nicht gelaufen**. Lösung liegt in PR #18 (Wort für Wort übernehmen, Herkunft #18), als eigener kleiner Schritt, nicht in Schritt 2.
+
+### Nav-Sichtprüfung
+
+Bilder: **keine**. RED UI gibt ohne Bilder kein OK. Das Prüfskript steht bereit:
+
+```
+npm run build && npm run preview
+node .red-loop-anhang/skills/red-ui/scripts/fahren.mjs --url http://localhost:4173/today --aus .red-loop-anhang/nav-bilder --projekt . --vorher .red-loop-anhang/nav-pruefung.mjs --fenster 320x568@2,390x844@3
+(gleich mit --ruhig und --aus .red-loop-anhang/nav-bilder-ruhig; dann mit --url …/nutrition)
+```
+
+Es fährt 6 Varianten (hell/dunkel × normal/kompakt/gedrückt) je Fenster und schreibt `nav-messung.json` mit: Radius Dock und Selektion, Abstand Selektion zur Aussenkante, Label `scrollWidth > clientWidth`, Platz und Textbreite je Label bei Ist-Grösse und bei 12 px, `transform` und `:active` beim Drücken, Dock ausserhalb des Fensters, letzter Inhalt hinter der Nav. Kompakt wird echt durch Scrollen erreicht; ist die Seite zu kurz, hängt es einen 2000-px-Platzhalter an und vermerkt `mitPlatzhalter: true`.
+
+**Aus dem CSS abgeleitet (kein Messwert, `src/styles/mobile.css`):**
+
+| Prüfpunkt | Ist im Code | Urteil (Vorhersage) |
+|---|---|---|
+| Dock Radius | `--radius-xl` = 24 px, normal (`:42`) und kompakt (`:150`). Höhe 76 px bzw. 60 px | Radius 24 stimmt. Eine echte Pille wäre es erst mit Radius = halbe Höhe (38 / 30 px). Bei 24 px ist es ein stark gerundetes Rechteck. |
+| Selektion konzentrisch | `--radius-lg` = 18 px, Innenabstand 6 px + Rand 1 px | Selektion liegt 7 px innen. Konzentrisch wäre 24 − 7 = **17 px**. Abweichung 1 px, «klein». |
+| Druck-Zustand | nur `transform: scale(0.96)` (`:104`), bei `prefers-reduced-motion` auf `none` (`:189`) | Bei «weniger Bewegung» per System gibt es **keinen sichtbaren Druck-Zustand**. «stört». Für Schritt 3: Hintergrund-Wechsel statt Skalieren. Die App-Einstellung `data-reduced-motion="true"` schaltet nur Übergänge ab, das Skalieren bleibt. |
+| Labels umbrechen | `white-space: nowrap`, `text-overflow: ellipsis`, `max-height: 16px` | Kein Umbruch möglich. Zu lange Labels werden mit «…» gekürzt, das ist der Fall, der gemessen werden muss. |
+| Selektion kompakt | 60 − 2 − 12 = 46 px hoch | Tap-Fläche ≥ 44 px bleibt. |
+| Label-Grösse | 10,5 px, unter 360 px 10 px (`:98`, `:170`) | Unter der 13-px-Lesegrenze von RED UI; schon bekannt, Schritt 3. |
+
+**Platz fürs Label (gerechnet, nicht gemessen):**
+
+| Fenster | Dock-Breite | Item-Breite | Platz Label | «Ernährung» heute | «Ernährung» 12 px / 600 (geschätzt) |
+|---|---|---|---|---|---|
+| 320 px | 320 − 2 × 8 = 304 | (304 − 2 − 12 − 4 × 3) / 5 = 55,6 | ≈ 53,6 px | 10 px, ≈ 51–54 px → schon heute knapp, «…» möglich | ≈ 62–65 px → **passt nicht** |
+| 390 px | 390 − 2 × 12 = 366 | (366 − 14 − 12) / 5 = 68 | ≈ 66 px | 10,5 px, ≈ 54–57 px → passt | ≈ 62–65 px → **passt knapp**, 1–4 px Luft |
+
+Grundlage für Schritt 3: 12 px für Nav-Labels nur, wenn bei 320 px Platz geschaffen wird (Gap 3 → 0, Item-Padding 1 → 0, Dock-Rand 8 → 6 px bringt ≈ 3 px pro Item, reicht vermutlich nicht) oder das Label «Essen» heisst. Erst messen, dann entscheiden.
+
+**Was Tester konkret prüfen soll (beim Lauf):**
+1. 320 × 568, `/nutrition`, hell und dunkel: hat «Ernährung» heute schon «…»? (`abgeschnitten` in der Messung und Bild 2× vergrössern)
+2. Druck mit `--ruhig`: ist auf dem Bild `*-gedrueckt` irgendein Unterschied zu `*-normal`? Erwartet: nein.
+3. Kompakt auf einer leeren Seite (frische Datenbank, `/today` ohne Einträge): wird kompakt ohne Platzhalter überhaupt erreicht? Und auf einer vollen Liste (Ernährung mit 30 Einträgen): verdeckt die Nav den letzten Eintrag? (`letzterInhaltVerdeckt`)
+4. Systemschrift gross (iOS Dynamic Type / Browser-Zoom 200 %): bricht der Text bei `max-height: 16px` unten ab (Unterlänge von «g» in «Ernährung», «Training»)?
+5. iPhone mit Home-Balken (Safe Area 34 px): Abstand Dock zur Unterkante = 10 + 34 px?
+6. Offene Tastatur: Nav versteckt (`mobile.css` um Zeile 364), danach wieder da?
+7. `prefers-contrast: more` und `prefers-reduced-transparency`: Dock ohne Blur noch abgegrenzt?
+8. Altes Gerät / CPU-Drosselung 4×: ruckelt `backdrop-filter: blur(16px)` beim Scrollen und beim Wechsel normal ↔ kompakt?
+
+**RED UI: NICHT OK** (keine eigenen Bilder, daher kein OK möglich)
+
+| Ort | Fehler | Schwere | Lösung |
+|---|---|---|---|
+| Bottom Nav, «weniger Bewegung» | kein sichtbarer Druck-Zustand (Vorhersage) | stört | Schritt 3: `:active` mit Hintergrund `color-mix(in srgb, var(--text) 8%, transparent)` statt nur `scale` |
+| Bottom Nav, 320 px | «Ernährung» wohl schon bei 10 px knapp, bei 12 px zu breit (Vorhersage) | stört | messen; dann Label kürzen oder Platz schaffen |
+| Selektion | Radius 18 statt konzentrisch 17 px | klein | Schritt 3: `calc(var(--radius-xl) - 7px)` |
+
+Nicht geprüft: alles, was Bilder oder Laufzeit braucht (Verdeckung, Abschneiden, Unterlängen, Ruckeln, Kontrast auf Glas).
+
+### Richtigstellung helle Semantikfarben
+
+Eine frühere Meldung nannte für das helle Thema falsche Werte. Gültig sind laut `src/styles/tokens.css:134-136`:
+
+| Token | Wert | Kontrast auf Weiss / auf `#f4f4f5` |
+|---|---|---|
+| `--success` | `#15803d` | ≈ 5,0 / 4,6 : 1 |
+| `--warning` | `#b45309` | ≈ 5,0 / 4,6 : 1 |
+| `--info` | `#0369a1` | ≈ 5,9 / 5,4 : 1 |
+
+Absichtlich dunkler als die Vorgabe `#16a34a` / `#d97706` / `#0284c7`, weil diese auf Weiss nur ≈ 3,3 / 3,2 / 4,1 : 1 erreichen und die Farben auch als Text dienen. Die Stelle der falschen Meldung wurde in diesem Ordner nicht gefunden (wohl nur im Chat).
+
+**Nächster Schritt:** Schritt mit Befehlsausführung: `npm run typecheck`, `npm run lint`, `npm run build` (Exit-Codes, Fehler, Warnungen, Vite-Grössen hier eintragen), `git log --oneline main..HEAD -- src/services/workout/setNotes.ts`, dann das Prüfskript oben. Schritt 3 erst, wenn alle drei Befehle grün sind; dafür braucht es zuerst den #18-Fix für `setNotes.ts`.
