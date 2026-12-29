@@ -117,3 +117,34 @@
 - [ ] Phase D: Coach-Ausbau (Weekly Review, Progression-Engine je Plan-Übung), AI-Gateway + Scopes
 - [ ] Phase E: 3D-Pipeline (Asset-Manifest, Viewer-Controls, Muscle-Highlighting, Kamera-Presets)
 - [ ] Phase F: iPhone-E2E 428×926, Screenshot-Regression, Speicher & Diagnose
+
+## Design-Runde Tokens — offen
+
+- [ ] Bottom-Nav-Beschriftung zu klein: `src/styles/mobile.css` `.bottom-nav__item` 10,5 px und
+      unter 360 px Breite 10 px — unter der 13-px-Grenze. Grösser machen oder Layout anpassen
+      (5 Tasten, ≥ 44 px Touch, Text darf nicht abgeschnitten werden).
+- [ ] RED-UI-Bilder neu machen: die Bilder vom 2026-12-30 waren ganz weiss (App nicht geladen).
+      Mit laufender App messen, Hell + Dunkel, Bottom Nav normal/kompakt, gewählt, Tastatur-Fokus.
+- [ ] typecheck/lint/build für diese Runde wirklich ausführen und Zahlen melden.
+      Erst danach ChatGPT «Tokens stehen, Build grün» melden.
+      Stand 2026-12-30: nur statisch geprüft, nicht gelaufen (Agent kann keine Befehle ausführen).
+      Statisch: alle Farb-Tokens in Seiten-TSX (`--on-accent`, `--media-bg`, `--accent-soft`,
+      `--accent-shadow`, `--text-soft`, `--text-muted`) sind in `tokens.css` definiert; Änderungen
+      sind reine String-Werte in `style`, also kein Typ-Risiko. Auszuführen:
+      `npm run typecheck`, `npm run lint`, `npm run build` — Fehlerzahl, Warnungszahl und
+      Bundle-Grösse hier eintragen.
+- [x] Rot-Hardcodes in Seiten-TSX auf Tokens: `TrainingPage.tsx:97`, `PlanListPage.tsx:30`,
+      `OnboardingPage.tsx:106`/`:296` erledigt. Weiss/Schwarz-Hex auf `--on-accent`/`--media-bg`.
+- [x] `WorkoutPage.tsx:80-81` Puls-Keyframe auf `color-mix(… var(--accent) …)` umgestellt.
+- [x] Hellmodus `--accent-2: #c2410c` (ca. 5,2:1 für Weiss darauf und als Text auf Weiss;
+      `#ea580c` hätte nur ca. 3,6:1). Noch am Bild prüfen: Onboarding, `.btn--primary`, FAB.
+- [ ] Dunkelmodus: Weiss auf `#f97316` am Verlaufsende ebenfalls nur ca. 2,8:1
+      (`.btn--primary`, FAB, Onboarding). Nicht geändert, weil es das Produkt umfärbt —
+      Besitzer entscheiden lassen.
+- [x] `TrainingPage.tsx:76` Tageskreis auf `--accent-strong` (#dc2626, ca. 4,8:1 mit Weiss).
+- [x] `components.css` Overlay und Toast-Schatten auf `--scrim` / `--shadow-raised`
+      (hell jeweils leichter).
+- [ ] Später optional `--media-scrim` für Foto-Schleier (`PhotosPage.tsx:76`,
+      `ExerciseDetailPage.tsx:356`).
+- [ ] Kontrast im Bild bestätigen: `--accent-text`/`--danger-text` (#b91c1c hell, #f87171 dunkel)
+      bei Sektions-Aktion, Toast-Aktion, Danger-Button, Feldfehler, Desktop-Nav aktiv.

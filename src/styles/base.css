@@ -85,7 +85,7 @@ svg {
 }
 
 ::selection {
-  background: rgba(239, 68, 68, 0.35);
+  background: var(--selection);
 }
 
 @media (prefers-reduced-motion: reduce) {

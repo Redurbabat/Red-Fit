@@ -54,6 +54,49 @@
   --fit-motion-press: 140ms;
   --fit-motion-selection: 250ms;
 
+  /* Spacing scale (4px grid). */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+
+  /* Type scale (UI text, body = md).
+     --text-xs is below the 13px readability floor: only for secondary
+     meta text (badges, captions) — never for body text or buttons. */
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-md: 15px;
+  --text-lg: 17px;
+  --text-xl: 22px;
+
+  /* Accent/danger used as small TEXT need more contrast than fills/icons.
+     #f87171: ~6.8:1 on --bg, ~5.0:1 on --surface-3 (toast).
+     #ef4444 only reaches ~3.7:1 on --surface-3. */
+  --accent-text: #f87171;
+  --danger-text: #f87171;
+  --accent-soft: rgba(239, 68, 68, 0.14);
+  --danger-soft: rgba(239, 68, 68, 0.12);
+  --danger-border: rgba(239, 68, 68, 0.4);
+  --accent-shadow: rgba(239, 68, 68, 0.35);
+  --selection: rgba(239, 68, 68, 0.35);
+
+  /* Theme-independent: NOT overridden in the light block.
+     --on-accent: foreground on accent fills (icons, checkmarks).
+       --text would be dark on red in light mode, --surface dark on red in dark mode.
+     --media-bg: backdrop behind camera/video, stays black in both modes. */
+  --on-accent: #ffffff;
+  --media-bg: #000000;
+
+  /* Solid fill behind --on-accent text (day markers, badges).
+     White on #ef4444 is only ~3.8:1; on #dc2626 ~4.8:1. */
+  --accent-strong: #dc2626;
+
+  /* Modal backdrop and raised-surface shadow (toast). */
+  --scrim: rgba(0, 0, 0, 0.6);
+  --shadow-raised: 0 8px 24px rgba(0, 0, 0, 0.35);
+
   color-scheme: dark;
 }
 
@@ -80,6 +123,35 @@
   --fit-glass-highlight: rgba(255, 255, 255, 0.95);
   --fit-glass-lowlight: rgba(24, 27, 35, 0.08);
   --fit-glass-shadow: rgba(22, 26, 40, 0.16);
+
+  /* Semantic colors darkened for >= 4.5:1 text contrast
+     (also used as text color, e.g. rest-timer "Pause vorbei!", warnings).
+     Deliberate deviation from the brief: #16a34a / #d97706 / #0284c7 only
+     reach ~3.3 / ~3.2 / ~4.1 : 1 on white, so the next darker shades are used.
+     Ratios: on white (--surface) / on --bg #f4f4f5. */
+  --accent: #dc2626;  /* ~4.8 / ~4.4:1 -> fills, borders, icons only, not small text */
+  --danger: #dc2626;  /* ~4.8 / ~4.4:1 -> fills, borders, icons only, not small text */
+  --success: #15803d; /* ~5.0 / ~4.6:1 */
+  --warning: #b45309; /* ~5.0 / ~4.6:1 */
+  --info: #0369a1;    /* ~5.9 / ~5.4:1 */
+
+  /* Gradient end / orange text. #f97316 gives white text only ~2.8:1 and
+     orange text on white the same. #c2410c: ~5.2:1 both ways (#ea580c would
+     only reach ~3.6:1, too low for 14px text like the WorkoutPage hint). */
+  --accent-2: #c2410c;
+  --accent-strong: #dc2626; /* white on it ~4.8:1, same as --accent here */
+
+  --scrim: rgba(0, 0, 0, 0.4);
+  --shadow-raised: 0 8px 24px rgba(22, 26, 40, 0.16);
+
+  /* Text variants: #b91c1c ~6.5 / ~5.9:1, ~5.2:1 on --surface-3 and on --danger-soft. */
+  --accent-text: #b91c1c;
+  --danger-text: #b91c1c;
+  --accent-soft: rgba(220, 38, 38, 0.10);
+  --danger-soft: rgba(220, 38, 38, 0.08);
+  --danger-border: rgba(220, 38, 38, 0.35);
+  --accent-shadow: rgba(220, 38, 38, 0.25);
+  --selection: rgba(220, 38, 38, 0.22);
 
   color-scheme: light;
 }
