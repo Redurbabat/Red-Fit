@@ -77,8 +77,8 @@ function formatSetShort(set: Pick<SetLog, "weightKg" | "reps">): string {
 /** Subtle pulse for the running rest timer — disabled for reduced motion. */
 const REST_TIMER_CSS = `
 @keyframes rest-timer-pulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.28); }
-  50% { box-shadow: 0 0 0 12px rgba(239, 68, 68, 0); }
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 28%, transparent); }
+  50% { box-shadow: 0 0 0 12px color-mix(in srgb, var(--accent) 0%, transparent); }
 }
 .rest-timer-card { animation: rest-timer-pulse 2s var(--ease) infinite; }
 @media (prefers-reduced-motion: reduce) {

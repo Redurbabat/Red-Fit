@@ -135,10 +135,15 @@
       Bundle-Grösse hier eintragen.
 - [x] Rot-Hardcodes in Seiten-TSX auf Tokens: `TrainingPage.tsx:97`, `PlanListPage.tsx:30`,
       `OnboardingPage.tsx:106`/`:296` erledigt. Weiss/Schwarz-Hex auf `--on-accent`/`--media-bg`.
-- [ ] `WorkoutPage.tsx:80-81` Puls-Keyframe noch mit festem `rgba(239,68,68,…)`
-      (braucht `color-mix` oder eigenen Token).
-- [ ] Weiss auf orangem Verlaufsende (`--accent-2` #f97316) nur ca. 2,8:1 im Hellmodus
-      (Onboarding-Icons, `.btn--primary`, FAB). Am Bild prüfen, sonst Light-Wert z. B. `#ea580c`.
+- [x] `WorkoutPage.tsx:80-81` Puls-Keyframe auf `color-mix(… var(--accent) …)` umgestellt.
+- [x] Hellmodus `--accent-2: #c2410c` (ca. 5,2:1 für Weiss darauf und als Text auf Weiss;
+      `#ea580c` hätte nur ca. 3,6:1). Noch am Bild prüfen: Onboarding, `.btn--primary`, FAB.
+- [ ] Dunkelmodus: Weiss auf `#f97316` am Verlaufsende ebenfalls nur ca. 2,8:1
+      (`.btn--primary`, FAB, Onboarding). Nicht geändert, weil es das Produkt umfärbt —
+      Besitzer entscheiden lassen.
+- [x] `TrainingPage.tsx:76` Tageskreis auf `--accent-strong` (#dc2626, ca. 4,8:1 mit Weiss).
+- [x] `components.css` Overlay und Toast-Schatten auf `--scrim` / `--shadow-raised`
+      (hell jeweils leichter).
 - [ ] Später optional `--media-scrim` für Foto-Schleier (`PhotosPage.tsx:76`,
       `ExerciseDetailPage.tsx:356`).
 - [ ] Kontrast im Bild bestätigen: `--accent-text`/`--danger-text` (#b91c1c hell, #f87171 dunkel)
