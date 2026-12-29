@@ -6,6 +6,7 @@ import "./styles/tokens.css";
 import "./styles/base.css";
 import "./styles/components.css";
 import "./styles/mobile.css";
+import "./styles/utilities.css";
 
 registerServiceWorker();
 
