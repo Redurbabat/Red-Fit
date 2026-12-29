@@ -289,15 +289,26 @@ Am Code dieses Worktrees bestätigt: `src/styles/components.css:20` und `:76` so
 | #11 `src/`-Teil (6 Dateien) | **übernehmen** | nein | ja | Repariert kaputte `:active`-Regeln; `mobile.css` berührt nur den Gedrückt-Zustand des Dock-Items, kein Layout- oder Farbwechsel. Lint/Test erst zusammen mit #18 grün. |
 | #11 `vendor/`-Teil (19 Dateien) | **warten** | nein | nein | openGym-Produktpfad. |
 | #12 | **umbauen** | nein (openGym-Store) | nein | Quelle für Übernahmeliste Training; in `src/services/calculations/` neu bauen. |
-| #13 (Agent 04) | **warten** | nein | nein, 5 `src/`-Dateien ungelesen | openGym-iPhone-Pfad; Root hat schon `capacitor.config.json` und `src-tauri/`. Dateiliste `src/` ziehen, dann nachbewerten. |
+| #13 (Agent 04) | **offen, Dateiprüfung fehlt** | laut Messung nein (nichts unter `src/services/storage/`, keine Migration) | nicht beurteilbar | Urteil bewusst nicht gefällt: die 5 `src/`-Dateien konnten in diesem Lauf nicht gelesen werden (keine Befehlsausführung, Branch-Inhalt nur in Git-Objekten). Doku weist #13 dem openGym-iPhone-Pfad zu, das ersetzt die Dateiprüfung aber nicht. Befehle siehe «Offene Dateiprüfung» unten. |
 | #14 | **warten** | nein | nein | Kein `src/`; CI-/Testteile allenfalls nach `tools/` umbauen. |
 | #15 | **umbauen** | nein | nein | Ernährung gibt es in `src/` schon; nur Lücken in Übernahmeliste. |
-| #17 Integrationsbranch | **warten**, nicht mergen | nein für RED-Fit-Dexie | nein als Ganzes | Enthält alle anderen; nützliche Teile über #11 und #18. 14 `src/`-Dateien vermutlich Summe aus #11, #13, #18, bestätigen per `git diff --name-only`. |
+| #17 Integrationsbranch | **warten**, nicht mergen (als Ganzes); `src/`-Teil **offen, Dateiprüfung fehlt** | laut Messung nein für RED-Fit-Dexie; openGym-Stores liegen in `vendor/` | nein als Ganzes (728 `vendor/`-Dateien) | «Nicht mergen» stützt sich nur auf die Messung (728 von 790 Dateien in `vendor/`, enthält #11 bis #15 und #18). Welche 14 `src/`-Dateien es sind, ist **nicht geprüft**. Die Summe aus #11 (6), #13 (5) und #18 (5) ergibt 16, nicht 14; die frühere Vermutung «Summe aus #11, #13, #18» ist damit nicht belegt und gestrichen. |
 | #20 `package.json` | **übernehmen, nach Lesen** | nein | ja, falls nur Skript | Neue Dependency wäre «warten». |
 | #20 `.gitattributes` | **warten** (Besitzerentscheid) | nein | nein ohne frischen Checkout | Massen-Diff-Risiko gemessen. |
 | #8, #9, #10 | erledigt auf main | nein | entfällt | |
 | `red-loop/*` | übernehmen nach Lauf | nein | ja | Doppelarbeit: Vitest-Exclude in `vite.config.ts` steht in #18 **und** im Loop-Branch. Version aus #18 nehmen. |
 
-**Reihenfolge für Teil 5 (nur mit Ja des Besitzers):** #18 Fix-Teil → #11 `src/`-Teil → #20 `package.json` lesen → Dateilisten für #13, #14, #17, #18-Feature ziehen → #12 und #15 nur als Quelle. Mechanik: `git checkout origin/<branch> -- <datei>`, kein `git merge`.
+**Offene Dateiprüfung #13 und #17 (Pflicht vor Teil 5, nur lesend, ändert nichts an GitHub oder im Repo):**
 
-**Nicht geprüft:** Inhalt der ungelesenen Dateien (siehe Tabelle); ob #18 den Lint-Fehler per Umbau oder `eslint-disable` behebt; keine Befehle ausgeführt, alle Build-Werte aus der Messung des Besitzers. Volltext: `.red-loop-anhang/pr-bewertung.md`.
+```
+git fetch origin
+git diff --name-only origin/main...origin/agent/redfit-04-ios-android -- src/
+git diff --name-only origin/main...origin/integration/red-fit-opengym-iphone-20261110 -- src/
+git diff origin/main...origin/agent/redfit-04-ios-android -- src/
+```
+
+Nachbewertung je Datei: liegt sie unter `src/services/storage/` oder ändert sie Dexie-Version, Stores oder Backup-Schema → «warten» und Besitzer fragen. Ist sie eine Shell-/Plattformdatei (Capacitor, Safe Area, Statusleiste) → «umbauen» gegen `capacitor.config.json` und `docs/PLATFORM-BUILDS.md` prüfen, Doppeltes verwerfen. Ist sie Fachlogik oder Test ohne Store-Berührung → «übernehmen» per Datei-Checkout. Für #17 zusätzlich: jede der 14 Dateien einer Quell-PR zuordnen; was in keiner Einzel-PR steckt, ist eigener Inhalt von #17 und einzeln zu lesen.
+
+**Reihenfolge für Teil 5 (nur mit Ja des Besitzers):** Dateiprüfung oben → #18 Fix-Teil → #11 `src/`-Teil → #20 `package.json` lesen → Dateilisten für #14 und #18-Feature ziehen → #13 und #17-`src/` nach Dateiprüfung einordnen → #12 und #15 nur als Quelle. Mechanik: `git checkout origin/<branch> -- <datei>`, kein `git merge`.
+
+**Nicht geprüft:** Inhalt der 5 `src/`-Dateien in #13 und der 14 in #17 (Befehle oben, in diesem Lauf nicht ausführbar); Inhalt der 5 Feature-Dateien in #18, der 8 in #14 und des `package.json`-Diffs in #20; ob #18 den Lint-Fehler per Umbau oder `eslint-disable` behebt; keine Befehle ausgeführt, alle Build-Werte aus der Messung des Besitzers. Volltext: `.red-loop-anhang/pr-bewertung.md`.
