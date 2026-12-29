@@ -330,3 +330,92 @@ Fünf Dateien unter `vendor/opengym-upstream/frontend/src/` gelesen, nichts geä
 - **Tests im openGym-Frontend:** nicht gelaufen. Kein `node_modules` in `vendor/opengym-upstream/frontend/`; nötig wäre dort `npm ci` (Vitest 4.1, happy-dom 20, Capacitor 8, React 19). Installation = Besitzerfrage. Fehlerzahl unbekannt.
 - **Nicht geprüft:** `lib/report.js`, `lib/challenge-copy.js` nur über Importe gesehen; Inhalt der Dexie-Version 3 in `database.ts` nicht gelesen. Keine Befehle ausgeführt. Red-UI entfällt, nichts Sichtbares gebaut.
 - **Übergabe an Teil 5:** Reihenfolge oben gilt; Start mit Recap, da nur Fälligkeits-Funktion und ein Metadaten-Feld fehlen. Für Challenges vor der Migration den Besitzer wegen des neuen Stores informieren (additiv, keine Löschung).
+
+## 2026-12-29 — Schritt 1 abgeschlossen: Status, Entscheide, PR-Tabelle
+
+```text
+Datum: 2026-12-29
+Branch/Commit: red-loop/6f4f04152c auf d95b2fc4 (Basis main 0154d7b5, Merge PR #10)
+Ziel: Besitzerentscheid, eigene Entscheide, Build-Ergebnisse (Teil 2), PR-Tabelle (Teil 1 + 3) und Übernahmeliste (Teil 4) an einem Ort festhalten; nächsten Schritt V2 benennen.
+Dateien: obsidian/08-STATUS-UND-TESTS.md (nur diese Datei)
+Tatsächlich ausgeführte Befehle und Ergebnisse: keine in diesem Schritt (Programmierer-Schritt ohne Befehlsausführung). Alle Build-Werte unten stammen aus der Messung von Claude Code vom 2026-12-29, siehe «Ausgeführte Befehle und Ergebnisse».
+Offene Tests/Blocker: siehe gleichnamiger Unterabschnitt unten.
+Nächster konkreter Schritt: V2, siehe unten.
+```
+
+### Besitzerentscheid vom 29.12.2026
+
+Zitat des Besitzers: «RED Fit in src/ ist die Basis, openGym kommt dort hinein; die Doku vom 09.11. ist in diesem Punkt überholt.»
+
+- Damit sind `docs/OPEN-GYM-IS-RED-FIT.md` und der CLAUDE.md-Override vom 2026-11-09 («Original-openGym-App ist das Produkt») in diesem Punkt **überholt**. Die Dokumente selbst wurden in diesem Schritt nicht geändert, nur hier vermerkt.
+- Der Besitzer hat dem Team freie Entscheidung gegeben. Grenzen bleiben: Nichts wird gemergt, geschlossen, kommentiert, gepusht oder gelöscht.
+- Arbeitsteilung Schritt 1: Claude holt Branches und PRs lokal, baut die Root-PWA grün, liefert die PR-Rohliste. ChatGPT erstellt die Übernahmeliste aus openGym und bewertet jede PR mit übernehmen, umbauen oder warten. Claude trägt alles hier ein.
+
+### Eigene Entscheide (freie Entscheidung des Besitzers, 2026-12-29)
+
+| Zeitpunkt | Entscheid | Grund |
+|---|---|---|
+| 2026-12-29 | **Dock bleibt bis Schritt 5 unverändert.** `src/components/layout/BottomNav.tsx`, `dockBehavior.ts` und die Dock-Regeln in `mobile.css` werden bis dahin nicht angefasst; nur der Gedrückt-Zustand aus #11 ist erlaubt. | Das Dock aus PR #8/#10 ist frisch gemergt; ein zweiter Umbau vor der Kartenarbeit würde die Prüfung der Karten verfälschen. |
+| 2026-12-29 | **Akzent bleibt Rot (`#ef4444`) bis V2 fertig ist.** Danach wird der Akzent an den zwei echten Karten auf «Heute» geprüft und erst dann über einen Wechsel entschieden. `tokens.css` unverändert. | Eine Farbentscheidung ohne echte Karten wäre ein Urteil an einem leeren Screen. |
+
+### Ausgeführte Befehle und Ergebnisse (Teil 2)
+
+Gemessen von Claude Code auf Windows im Auftrag des Besitzers am 2026-12-29, Basis `main 0154d7b5`. **In diesem Schritt nicht neu gelaufen.** Befehle: `npm run typecheck`, `npm run lint`, `npm run test`, `npm run build`.
+
+| Stand | typecheck | lint | test | build |
+|---|---|---|---|---|
+| `main 0154d7b5` | grün | **rot**, 1 Fehler: `src/services/workout/setNotes.ts:10` (`no-control-regex`) | **rot**: ohne `vendor/`-Exclude hängt der Lauf; mit Exclude 256 grün, 6 rot in `src/services/backup/photoBackupService.test.ts` («asset.blob.arrayBuffer is not a function») | grün |
+| #11 `agent/redfit-02-red-morph-ui` | grün | rot (wie main) | rot (wie main) | grün |
+| #13 `agent/redfit-04-ios-android` | grün | grün | grün, 263 Tests | grün |
+| #17 `integration/red-fit-opengym-iphone-20261110` | grün | grün | grün, 268 Tests | grün |
+| #18 `feat/red-id-home-web` | grün | grün | grün, 262 von 262 Tests | grün |
+| #12, #14, #15, #20 | nicht geprüft (kein `src/`) | – | – | – |
+
+- **Lösung für main liegt in #18 (Fix-Teil, 4 Dateien):** `src/services/workout/setNotes.ts`, `vite.config.ts`, `vitest.setup.ts`, `src/services/backup/photoBackupService.test.ts`. Besitzer-Vorgabe: Wort für Wort übernehmen, sonst später Konflikte mit #18; RED-ID-Teile nicht übernehmen.
+- **Eigene Änderung an `vite.config.ts`** aus dem Loop-Branch (Vitest-Exclude `vendor/**`, `sources/**`) ist laut Besitzer richtig, wird aber durch die Version aus #18 ersetzt, damit kein Doppel entsteht.
+- #20 behebt nichts von den roten Punkten auf main. `test:selftests` dort 201/201 grün.
+
+### PR-Tabelle (Teil 1 Rohliste + Teil 3 Bewertung)
+
+Basis `main 0154d7b5`. Konflikt gemessen über `git merge-tree`; Stores/Migrationen = Dateien unter `src/services/storage/` oder Dexie-Version. Gemischte PRs stehen in zwei Zeilen, damit nicht alles oder nichts übernommen wird. **Titel und Alter: nicht gemessen**, weil weder `gh pr list` noch `git log` in diesem Schritt liefen; Spalten bleiben offen bis zum nächsten Lauf.
+
+| Nummer | Branch | Titel | Alter | Konflikt | berührt `src/` | berührt Stores/Migrationen | Build | Empfehlung |
+|---|---|---|---|---|---|---|---|---|
+| #18 Fix-Teil | `feat/red-id-home-web` | nicht gemessen | nicht gemessen | nein | ja, 4 Dateien (`setNotes.ts`, `vite.config.ts`, `vitest.setup.ts`, `photoBackupService.test.ts`) | nein (Backup nur Testdatei) | alles grün, 262 Tests | **übernehmen**, zuerst; macht main grün |
+| #18 Feature-Teil | `feat/red-id-home-web` | nicht gemessen | nicht gemessen | nein | ja, 3 von 5 Dateien | nein laut Messung | alles grün | **warten**; «RED ID» könnte Konto/Dienst sein, Dateiliste nötig |
+| #11 `src/`-Teil | `agent/redfit-02-red-morph-ui` | nicht gemessen | nicht gemessen | nein | ja, 6 Dateien | nein | grün/rot/rot/grün (wie main) | **übernehmen**; repariert `\n` in `:active`-Selektoren, `Modal.tsx` `as const`, Tests; grün erst mit #18 |
+| #11 `vendor/`-Teil | `agent/redfit-02-red-morph-ui` | nicht gemessen | nicht gemessen | nein | nein, 19 `vendor/`-Dateien | nein | – | **warten**; openGym-Produktpfad |
+| #12 | `agent/redfit-01-opengym-training` | nicht gemessen | nicht gemessen | nein | nein (13 von 14 `vendor/`) | nein; openGym-Store `useUI.js` liegt in `vendor/` | nicht geprüft | **umbauen**; Quelle für Übernahmeliste Training, neu in `src/services/calculations/` |
+| #13 | `agent/redfit-04-ios-android` | nicht gemessen | nicht gemessen | nein | ja, 5 Dateien (Inhalt ungelesen) | nein laut Messung | alles grün, 263 Tests | **warten**, bis Dateiprüfung erledigt; Doku weist #13 dem openGym-iPhone-Pfad zu |
+| #14 | `agent/redfit-05-windows-quality` | nicht gemessen | nicht gemessen | nein | nein (8 Dateien) | nein | nicht geprüft | **warten**; CI-/Testteile allenfalls nach `tools/` umbauen |
+| #15 | `agent/redfit-03-nutrition` | nicht gemessen | nicht gemessen | nein | nein (14 von 17 `vendor/`) | nein | nicht geprüft | **umbauen**; Ernährung gibt es in `src/` schon, nur Lücken übernehmen |
+| #17 | `integration/red-fit-opengym-iphone-20261110` | nicht gemessen | nicht gemessen | nein | ja, 14 Dateien (Inhalt ungelesen) | nein für RED-Fit-Dexie; openGym-Stores `useStore.js`, `useUI.js` in `vendor/` | alles grün, 268 Tests | **warten**, nicht als Ganzes mergen (728 von 790 Dateien `vendor/`); `src/`-Teil nach Dateiprüfung einzeln |
+| #20 `package.json` | `claude/fuenfzig` | nicht gemessen | nicht gemessen | nein | nein | nein | `test:selftests` 201/201 | **übernehmen nach Lesen**; nur wenn reines Skript, neue Dependency = warten |
+| #20 `.gitattributes` | `claude/fuenfzig` | nicht gemessen | nicht gemessen | nein | nein | nein | – | **warten** (Besitzerentscheid); `* -text` kann im vorhandenen Windows-Ordner bis zu 8908 Dateien als geändert zeigen |
+| #8, #9, #10 | – | – | – | – | – | – | – | erledigt auf main |
+
+Zusatz: **#17 enthält #11, #12, #13, #14, #15 und #18 vollständig.** Unabhängig sind nur #17 und #20. Mechanik für «übernehmen»: `git checkout origin/<branch> -- <datei>`, kein `git merge`. Volltext der Bewertung: `.red-loop-anhang/pr-bewertung.md` (in diesem Worktree nicht vorhanden, siehe Blocker).
+
+### Übernahmeliste openGym → src/ (Teil 4, Kurzfassung)
+
+Volltabelle mit Mechanismen, vorhandenen Bausteinen und Lücken steht im Abschnitt «2026-12-29 — Übernahmeliste openGym → src/» direkt oberhalb. Reihenfolge:
+
+1. **Recap** (`Recap.jsx`, `lib/recap.js`): Wochen-/Monatskarte, Monat schlägt Woche, Tag-1-Regel, Merkfeld `recapSeen`. Im Ziel fehlen nur Fälligkeits-Funktion und ein additives Feld in `appMetadata`.
+2. **Challenges** (`Challenges.jsx`, `lib/challenges.js`): drei Monatsziele, Ziel = 1,15 × Schnitt der letzten 3 Monate, Bronze/Silber/Gold = 1/2/3, max. 24 Monate. Braucht neuen Dexie-Store `challengeMonths` (additiv, `DB_VERSION = 3`); Besitzer vorher informieren.
+3. **SwipeCards** (`SwipeCards.jsx`): Wischen zwischen Übungskarten mit Slop 8 px, Commit 70 px, Flick 30 px bei 0,35 px/ms, 200 ms. Nur Hook plus drei CSS-Klassen, kein Datenmodell.
+4. **FocusView** (`views/FocusView.jsx`): Ein-Satz-Modus mit Zielband, Dropsatz/Cluster/Aufwärmsatz. Grösster Umbau, optionale Felder am `setLogSchema`; zuletzt, Cardio/Seiten erst nach V2.
+5. **CoachChat** (`views/CoachChat.jsx`): **warten**, braucht Server und Consent; verstösst gegen «keine externen Dienste». Nur `lib/coach-insights.js` als Ideenquelle.
+
+### Offene Tests/Blocker
+
+- **Kein eigener Lauf in diesem Schritt:** typecheck, lint, test, build nicht neu ausgeführt; Werte oben sind die Messung von Claude Code vom selben Tag.
+- **Dateiprüfung #13 (5 `src/`-Dateien) und #17 (14 `src/`-Dateien)** fehlt; Befehle stehen im Abschnitt «Offene Dateiprüfung #13 und #17». Die Summe aus #11 (6), #13 (5) und #18 (5) ergibt 16, nicht 14; die Herkunft der 14 ist nicht belegt.
+- **Titel und Alter der PRs** nicht gemessen (`gh pr list --json number,title,createdAt,headRefName` oder `git log -1 --format=%ci origin/<branch>`).
+- **Anhang-Volltexte fehlen im Worktree:** `.red-loop-anhang/pr-rohliste.md`, `pr-bewertung.md`, `uebernahmeliste-opengym.md` liegen hier nicht (Glob leer); nur `.red-loop-anhang/skills/` ist vorhanden.
+- **Inhalt ungelesen:** 5 Feature-Dateien in #18, 8 Dateien in #14, `package.json`-Diff in #20; ob #18 den Lint-Fehler per Umbau oder `eslint-disable` behebt.
+- **openGym-Frontend-Tests** nicht gelaufen (kein `node_modules` unter `vendor/opengym-upstream/frontend/`; `npm ci` dort ist Besitzerfrage).
+- `docs/OPEN-GYM-IS-RED-FIT.md` und CLAUDE.md-Override vom 2026-11-09 widersprechen dem Besitzerentscheid und sind noch nicht angepasst.
+
+### Nächster konkreter Schritt: V2
+
+Zwei echte Karten **«Training»** und **«Körper»** auf der Seite «Heute», je in eigener Datei unter `src/features/today/` (z. B. `TrainingCard.tsx`, `BodyCard.tsx`), mit echten Daten aus `workoutLogRepository` und `bodyRepository`, keine Platzhalter. Dock (`BottomNav.tsx`, `dockBehavior.ts`) und `tokens.css` bleiben unverändert; Akzent bleibt Rot. Vorher #18 Fix-Teil Wort für Wort übernehmen, damit der Lauf grün ist. Kontrolle vor «fertig» mit `red-ui` am gerenderten Stand. Nicht pushen, nicht mergen.
