@@ -20,6 +20,13 @@
  *      .gitattributes), and whether another PR already contains all its commits.
  *      With --no-build the Prüflauf column says "nicht geprüft" or shows a foreign
  *      measurement from .red-loop-anhang/pr-build-messung.json with its source.
+ *   4b. Zuordnung bestätigen: the expected PR → branch mapping from the owner's list
+ *      (.red-loop-anhang/pr-zuordnung-erwartet.json, built-in default below) is compared
+ *      with the real head branch. PR mode: headRefName from gh. Branch mode (no gh):
+ *      `git log origin/<branch> -5` subjects for agent/*, feat/*, integration/*, claude/*
+ *      and a hit only on an identical commit title; otherwise «nicht bestimmbar».
+ *      Result per PR: bestätigt / korrigiert / ergänzt / nicht bestimmbar → section
+ *      «Zuordnung PR → Branch» in the .md, field `mapping` in the .json.
  *   5. for conflict-free PRs touching src/ (or exactly the ones named via --only,
  *      e.g. the PRs rated «übernehmen»): sparse cone worktree (src, public, tools
  *      + root config files, never vendor/) and node tools/verify-local.mjs
@@ -52,6 +59,31 @@ const STATUS_FILE = join(root, "obsidian", "08-STATUS-UND-TESTS.md");
  * Format: { "source": "Messung Besitzer 2026-12-29", "builds": { "<branch>": "<text>" } }
  */
 const KNOWN_BUILDS_FILE = join(root, ".red-loop-anhang", "pr-build-messung.json");
+/**
+ * Expected PR → branch mapping (owner's list). Optional file; the built-in default
+ * below is the same list, because .red-loop-anhang/ is untracked and may be missing.
+ * Format: { "source": "Besitzerliste 2026-12-29",
+ *           "expected": { "12": "agent/redfit-01", "17": null },
+ *           "titles":   { "20": "<PR-Titel, nur für den Fallback ohne gh>" } }
+ * A prefix is enough: "agent/redfit-01" matches "agent/redfit-01-opengym-training".
+ */
+const EXPECTED_MAPPING_FILE = join(root, ".red-loop-anhang", "pr-zuordnung-erwartet.json");
+export const DEFAULT_EXPECTED_MAPPING = {
+  source: "Besitzerliste 2026-12-29 (eingebaut)",
+  expected: {
+    11: "feat/red-morph-bottom-dock",
+    12: "agent/redfit-01",
+    13: "agent/redfit-04",
+    14: "agent/redfit-05",
+    15: "agent/redfit-03",
+    17: null,
+    18: "feat/red-id-home-web",
+    20: null,
+  },
+  titles: {},
+};
+/** Remote branch prefixes searched by the title fallback (no gh). */
+export const MAPPING_BRANCH_PREFIXES = ["agent/", "feat/", "integration/", "claude/"];
 /**
  * Cone-mode sparse set for build worktrees. Root files (package.json,
  * package-lock.json, tsconfig*.json, vite.config.ts, eslint.config.js,
@@ -340,7 +372,138 @@ export function ageInDays(isoDate, now = new Date()) {
 
 const yesNo = (v) => (v === null || v === undefined ? "?" : v ? "ja" : "nein");
 
+// ---------------------------------------------------------------- PR → branch mapping (pure)
+
+const stripOrigin = (b) => String(b ?? "").trim().replace(/^origin\//, "");
+
+/**
+ * True when `actual` is the expected branch or extends it at a word boundary:
+ * "agent/redfit-01" matches "agent/redfit-01-opengym-training", but not
+ * "agent/redfit-010". Pure, tested.
+ */
+export function branchMatchesExpected(actual, expected) {
+  const a = stripOrigin(actual);
+  const e = stripOrigin(expected);
+  if (!a || !e) return false;
+  if (a === e) return true;
+  return a.startsWith(e) && /[-/_.]/.test(a.charAt(e.length));
+}
+
+/**
+ * Compares the real head branch of each PR with the owner's expected mapping.
+ * `items`: [{ number, branch | null, branchSource?, branchNote? }]. `expected`:
+ * { "<nr>": "<branch prefix>" | null }. One row per expected PR number, sorted:
+ *   bestätigt · korrigiert (erwartet X, ist Y) · ergänzt (vorher unbekannt) ·
+ *   nicht bestimmbar (+ note, with prefix candidates from `remoteBranches` if given).
+ * No git call. Pure, tested.
+ */
+export function compareMapping(items, expected, { remoteBranches = [] } = {}) {
+  const numbers = Object.keys(expected ?? {}).sort((x, y) => Number(x) - Number(y));
+  return numbers.map((nr) => {
+    const exp = expected[nr] ?? null;
+    const item = items.find((it) => String(it.number) === String(nr));
+    const actual = item?.branch ? stripOrigin(item.branch) : null;
+    const row = { number: Number(nr), expected: exp, actual, source: item?.branchSource ?? null, result: "", note: item?.branchNote ?? "" };
+    if (!actual) {
+      row.result = "nicht bestimmbar";
+      if (!row.note) row.note = item ? "kein Branch ermittelt" : "PR nicht in der Liste";
+      const candidates = exp ? remoteBranches.map(stripOrigin).filter((b) => branchMatchesExpected(b, exp)) : [];
+      if (candidates.length) row.note += `; Kandidaten nach Präfix: ${candidates.join(", ")}`;
+      return row;
+    }
+    if (exp === null) row.result = "ergänzt (vorher unbekannt)";
+    else if (branchMatchesExpected(actual, exp)) row.result = "bestätigt";
+    else row.result = `korrigiert (erwartet ${exp}, ist ${actual})`;
+    return row;
+  });
+}
+
+/**
+ * Fallback without gh: finds the branch whose last commits carry exactly the PR
+ * title. `branchLogs`: { "<branch>": ["<subject>", …] }. Exactly one branch →
+ * { branch, reason: "" }; several → ambiguous, none → no hit; both return null.
+ * Pure, tested.
+ */
+export function guessBranchByTitle(prTitle, branchLogs) {
+  const title = String(prTitle ?? "").trim();
+  if (!title) return { branch: null, reason: "kein PR-Titel" };
+  const hits = Object.entries(branchLogs ?? {})
+    .filter(([, subjects]) => (subjects ?? []).some((s) => String(s).trim() === title))
+    .map(([branch]) => stripOrigin(branch));
+  if (hits.length === 1) return { branch: hits[0], reason: "" };
+  if (hits.length > 1) return { branch: null, reason: `mehrdeutig: ${hits.join(", ")}` };
+  return { branch: null, reason: "kein Commit-Titel gleich dem PR-Titel" };
+}
+
+/** "5 bestätigt, 1 korrigiert (#11), 2 ergänzt, 0 nicht bestimmbar". Pure, tested. */
+export function summarizeMapping(rows) {
+  const by = (re) => rows.filter((r) => re.test(r.result));
+  const corrected = by(/^korrigiert/);
+  const undecided = by(/^nicht bestimmbar/);
+  const tag = (list) => (list.length ? ` (${list.map((r) => `#${r.number}`).join(", ")})` : "");
+  return `${by(/^bestätigt/).length} bestätigt, ${corrected.length} korrigiert${tag(corrected)}, ${by(/^ergänzt/).length} ergänzt, ${undecided.length} nicht bestimmbar${tag(undecided)}`;
+}
+
 // ---------------------------------------------------------------- steps
+
+/** Loads the expected mapping file or falls back to the built-in owner's list. */
+function loadExpectedMapping(log) {
+  if (existsSync(EXPECTED_MAPPING_FILE)) {
+    try {
+      const parsed = JSON.parse(readFileSync(EXPECTED_MAPPING_FILE, "utf8"));
+      if (parsed && parsed.expected && typeof parsed.expected === "object") {
+        log.push(`Erwartete Zuordnung geladen: ${Object.keys(parsed.expected).length} PRs aus ${EXPECTED_MAPPING_FILE} (${parsed.source ?? "ohne Quelle"})`);
+        return { source: parsed.source ?? "ohne Quelle", expected: parsed.expected, titles: parsed.titles ?? {} };
+      }
+      log.push("pr-zuordnung-erwartet.json ohne Feld «expected», eingebaute Besitzerliste verwendet");
+    } catch (error) {
+      log.push(`pr-zuordnung-erwartet.json nicht lesbar (${error instanceof Error ? error.message : String(error)}), eingebaute Besitzerliste verwendet`);
+    }
+  } else {
+    log.push(`Erwartete Zuordnung: eingebaute ${DEFAULT_EXPECTED_MAPPING.source}, Datei ${EXPECTED_MAPPING_FILE} fehlt`);
+  }
+  return DEFAULT_EXPECTED_MAPPING;
+}
+
+/** `git log origin/<branch> --format=%s -5` for every agent/feat/integration/claude branch. */
+function collectBranchLogs(branches) {
+  const logs = {};
+  for (const branch of branches) {
+    const short = stripOrigin(branch);
+    if (!MAPPING_BRANCH_PREFIXES.some((p) => short.startsWith(p))) continue;
+    const result = git(["log", `origin/${short}`, "--format=%s", "-5"]);
+    logs[short] = result.ok ? lines(result.stdout) : [];
+  }
+  return logs;
+}
+
+/**
+ * Builds the mapping rows for the current run. PR mode: headRefName from gh.
+ * Branch mode: title fallback via commit subjects (needs `titles` in the expected
+ * file), else «nicht bestimmbar» with prefix candidates among the remote branches.
+ */
+function buildMapping(mode, items, expectedMapping, log) {
+  let rows;
+  if (mode === "pr") {
+    rows = compareMapping(
+      items.map((it) => ({ number: it.number, branch: it.branch, branchSource: "gh pr list (headRefName)" })),
+      expectedMapping.expected,
+    );
+  } else {
+    const remoteBranches = items.map((it) => it.branch);
+    const branchLogs = collectBranchLogs(remoteBranches);
+    log.push(`Fallback Zuordnung ohne gh: Commit-Titel von ${Object.keys(branchLogs).length} Branches (${MAPPING_BRANCH_PREFIXES.join(", ")}) gelesen`);
+    const guessed = Object.keys(expectedMapping.expected).map((nr) => {
+      const title = expectedMapping.titles?.[nr];
+      if (!title) return { number: Number(nr), branch: null, branchNote: "ohne gh und ohne PR-Titel in pr-zuordnung-erwartet.json nicht bestimmbar" };
+      const g = guessBranchByTitle(title, branchLogs);
+      return { number: Number(nr), branch: g.branch, branchSource: "Commit-Titel (git log -5)", branchNote: g.reason };
+    });
+    rows = compareMapping(guessed, expectedMapping.expected, { remoteBranches });
+  }
+  log.push(`Zuordnung PR → Branch (${expectedMapping.source}): ${summarizeMapping(rows)}`);
+  return { source: expectedMapping.source, mode, rows };
+}
 
 function listLeftoverWorktrees(log) {
   const result = git(["worktree", "list", "--porcelain"]);
@@ -692,6 +855,7 @@ export function renderMarkdown(data) {
   out.push("");
   out.push("Legende: Alter = Tage seit dem ersten eigenen Commit. «enthalten in» = alle Commits dieser PR stecken schon in der genannten PR (Sammel-PR, nur diese bauen). storage/Migration = `src/services/storage/` oder Dateiname mit «migrat». «möglicher Konflikt» = Fallback ohne merge-tree, nur gleiche Dateipfade, kein echter Merge-Test. Prüflauf «(Messung …)» = fremder Messwert aus `.red-loop-anhang/pr-build-messung.json`, in diesem Lauf nicht neu gebaut. Prüflauf läuft im Sparse-Cone-Worktree (`src`, `public`, `tools` + Root-Dateien, ohne `vendor/`) mit Zeitlimit; «nicht geprüft (Zeitlimit …)» und «nicht geprüft (npm ci fehlgeschlagen)» sind kein Urteil über den Code. Gebaut wird immer der Branch-Head, nie nur die Teil-Dateien einer gemischten PR.");
   out.push("");
+  out.push(...renderMappingSection(data.mapping));
   out.push("## Details je PR/Branch");
   for (const it of items) {
     out.push("");
@@ -737,6 +901,32 @@ export function renderMarkdown(data) {
   return out.join("\n");
 }
 
+/**
+ * Section «Zuordnung PR → Branch». Empty array when no mapping was built, so the
+ * markdown of older runs stays identical. Pure, tested.
+ */
+export function renderMappingSection(mapping) {
+  if (!mapping?.rows?.length) return [];
+  const cell = (v) => String(v ?? "–").replace(/\|/g, "\\|");
+  const out = [];
+  out.push("## Zuordnung PR → Branch");
+  out.push("");
+  out.push(`Erwartet laut ${mapping.source}; ermittelt ${mapping.mode === "pr"
+    ? "über `gh pr list --json headRefName` (je PR der echte Head-Branch)."
+    : "ohne gh über Commit-Titel (`git log origin/<branch> --format=%s -5`, Treffer nur bei identischem Titel) — nur so weit PR-Titel in `pr-zuordnung-erwartet.json` stehen."}`);
+  out.push("");
+  out.push("| Nr | erwartet | ermittelt | Quelle | Ergebnis |");
+  out.push("|---|---|---|---|---|");
+  for (const r of mapping.rows) {
+    const result = r.note && /^nicht bestimmbar/.test(r.result) ? `${r.result} — ${r.note}` : r.result;
+    out.push(`| #${r.number} | ${r.expected ? `\`${cell(r.expected)}\`` : "unbekannt"} | ${r.actual ? `\`${cell(r.actual)}\`` : "–"} | ${cell(r.source)} | ${cell(result)} |`);
+  }
+  out.push("");
+  out.push(`Summe: ${summarizeMapping(mapping.rows)}. «bestätigt» = Präfix passt (z. B. \`agent/redfit-01\` auf \`agent/redfit-01-opengym-training\`); «korrigiert» = anderer Branch als erwartet; «ergänzt» = vorher unbekannt; «nicht bestimmbar» = kein Branch ermittelbar, nichts behauptet.`);
+  out.push("");
+  return out;
+}
+
 export function renderStatusBlock(data) {
   const { mode, base, baseHead, generatedAt, items, baseVerify, opts } = data;
   const built = items.filter((i) => i.verify);
@@ -751,6 +941,10 @@ export function renderStatusBlock(data) {
   out.push(`- **Quelle:** ${mode === "pr" ? "GitHub-PR-Liste über gh" : "Branch-Liste statt PR-Liste (gh fehlt/nicht angemeldet)"} · Basis \`${base}\` @ \`${baseHead.slice(0, 10)}\` · Node ${process.version}.`);
   out.push(`- **Root-PWA auf main:** ${baseVerify ? `${baseVerify.status} — ${verifySummary(baseVerify)}` : "nicht gebaut"}.`);
   out.push(`- **Offen:** ${items.length} ${mode === "pr" ? "PRs" : "Branches"}; ${conflicts.length} mit Konflikt gegen main; ${items.filter((i) => i.classification.src).length} berühren src/; ${items.filter((i) => i.classification.storage).length} berühren storage/Migrationen; ${items.filter((i) => i.containedIn?.length).length} sind in einer Sammel-PR enthalten.`);
+  if (data.mapping?.rows?.length) {
+    const changed = data.mapping.rows.filter((r) => /^(korrigiert|ergänzt)/.test(r.result));
+    out.push(`- **Zuordnung PR → Branch (${data.mapping.source}, ${data.mapping.mode === "pr" ? "gh headRefName" : "Fallback Commit-Titel"}):** ${summarizeMapping(data.mapping.rows)}.${changed.length ? ` ${changed.map((r) => `#${r.number} → \`${r.actual}\` (${r.result})`).join("; ")}.` : ""}`);
+  }
   if (opts.only) {
     out.push(`- **Auswahl:** \`--only ${opts.only.join(",")}\` (nur PRs mit Empfehlung «übernehmen»). Gebaut wird immer der Branch-Head; bei Teil-PRs (z. B. #18 Fix-Teil, #11 src/-Teil) ist das mehr als die ausgewählten Dateien.`);
   }
@@ -828,6 +1022,7 @@ export function main(argv = process.argv.slice(2)) {
 
   const items = rawItems.map((it) => analyseItem(it, opts.base, opts, gitSupportsMergeTree, log));
   markContained(items);
+  const mapping = buildMapping(mode, items, loadExpectedMapping(log), log);
 
   let baseVerify = null;
   if (opts.buildBase) baseVerify = verifyRef("base", opts.base, false, log, opts);
@@ -861,7 +1056,7 @@ export function main(argv = process.argv.slice(2)) {
     }
   }
 
-  const data = { mode, base: opts.base, baseHead, generatedAt, items, baseVerify, log, opts, knownBuilds };
+  const data = { mode, base: opts.base, baseHead, generatedAt, items, baseVerify, log, opts, knownBuilds, mapping };
   mkdirSync(dirname(opts.out), { recursive: true });
   writeFileSync(opts.out, renderMarkdown(data), "utf8");
   writeFileSync(opts.out.replace(/\.md$/, "") + ".json",
