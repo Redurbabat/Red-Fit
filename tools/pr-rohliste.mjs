@@ -25,7 +25,7 @@
  */
 import { spawnSync } from "node:child_process";
 import {
-  appendFileSync, existsSync, lstatSync, mkdirSync, readFileSync, rmdirSync,
+  appendFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, rmdirSync,
   symlinkSync, unlinkSync, writeFileSync,
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -43,6 +43,13 @@ export function parseArgs(argv) {
     fetch: true, build: true, buildBase: true, status: true,
     base: "origin/main", out: DEFAULT_OUT, maxBuild: 20, maxFiles: 80,
   };
+  const usage = () => new Error("Usage: node tools/pr-rohliste.mjs [--no-fetch] [--no-build] [--no-build-base] [--no-status] [--base <ref>] [--out <file>] [--max-build <n>]");
+  // Returns the value after a flag; a missing value yields the usage error, not a TypeError.
+  const value = (i) => {
+    const v = argv[i + 1];
+    if (v === undefined || v.startsWith("--")) throw usage();
+    return v;
+  };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     switch (arg) {
@@ -50,17 +57,27 @@ export function parseArgs(argv) {
       case "--no-build": opts.build = false; break;
       case "--no-build-base": opts.buildBase = false; break;
       case "--no-status": opts.status = false; break;
-      case "--base": opts.base = argv[++i]; break;
-      case "--out": opts.out = resolve(root, argv[++i]); break;
-      case "--max-build": opts.maxBuild = Number(argv[++i]); break;
+      case "--base": opts.base = value(i); i += 1; break;
+      case "--out": opts.out = resolve(root, value(i)); i += 1; break;
+      case "--max-build": opts.maxBuild = Number(value(i)); i += 1; break;
       default:
         throw new Error(`Unknown argument: ${arg}`);
     }
   }
-  if (!opts.base || !opts.out || !Number.isFinite(opts.maxBuild)) {
-    throw new Error("Usage: node tools/pr-rohliste.mjs [--no-fetch] [--no-build] [--no-build-base] [--no-status] [--base <ref>] [--out <file>] [--max-build <n>]");
-  }
+  if (!opts.base || !opts.out || !Number.isFinite(opts.maxBuild)) throw usage();
   return opts;
+}
+
+/**
+ * True when `path` lies inside our own worktree directory. Case-insensitive on
+ * Windows/macOS because `git worktree list` may report a different casing than
+ * the one we created. Pure, tested in pr-rohliste.selftest.mjs.
+ */
+export function isOwnWorktreePath(path, dir = WORKTREE_DIR, platform = process.platform) {
+  const fold = (p) => (platform === "win32" || platform === "darwin" ? p.toLowerCase() : p);
+  const normalized = fold(resolve(path)).replace(/\\/g, "/");
+  const base = fold(resolve(dir)).replace(/\\/g, "/").replace(/\/+$/, "");
+  return normalized === base || normalized.startsWith(`${base}/`);
 }
 
 function run(cmd, args, options = {}) {
@@ -165,7 +182,7 @@ function listLeftoverWorktrees(log) {
   log.push(`git worktree list: ${paths.length} Worktrees`);
   for (const p of paths) {
     const normalized = resolve(p);
-    if (normalized.startsWith(WORKTREE_DIR)) {
+    if (isOwnWorktreePath(normalized)) {
       log.push(`Rest aus früherem Lauf entfernt: ${normalized}`);
       git(["worktree", "remove", "--force", normalized]);
     }
@@ -252,8 +269,9 @@ function analyseItem(item, base, opts, gitSupportsMergeTree, log) {
       conflict: null, conflictFiles: [], conflictNote: "Branch fehlt", shortstat: parseShortstat("") };
   }
   const head = exists.stdout.trim();
-  const log = git(["log", "--reverse", "--format=%H|%aI|%s", `${base}..${ref}`]);
-  const commits = lines(log.stdout).map((l) => {
+  // Named logResult on purpose: `log` is the protocol array passed in as parameter.
+  const logResult = git(["log", "--reverse", "--format=%H|%aI|%s", `${base}..${ref}`]);
+  const commits = lines(logResult.stdout).map((l) => {
     const [sha, date, ...subject] = l.split("|");
     return { sha, date, subject: subject.join("|") };
   });
@@ -311,13 +329,29 @@ function linkNodeModules(worktreePath) {
   }
 }
 
+/**
+ * Removes the node_modules link we created, never a real directory. A junction is
+ * recognised either via lstat or, as a second check, via readlink: if the target
+ * resolves to the root node_modules it is our link. A real directory (npm ci ran
+ * in the worktree) is left alone; git worktree remove deletes it with the worktree.
+ */
 function unlinkNodeModules(worktreePath) {
   const target = join(worktreePath, "node_modules");
+  const source = resolve(join(root, "node_modules"));
+  let isLink = false;
   try {
-    if (lstatSync(target).isSymbolicLink()) {
-      if (process.platform === "win32") rmdirSync(target); else unlinkSync(target);
-    }
-  } catch { /* not linked */ }
+    isLink = lstatSync(target).isSymbolicLink();
+  } catch { return; /* not present */ }
+  if (!isLink) {
+    try {
+      isLink = resolve(readlinkSync(target)) === source;
+    } catch { /* a real directory: readlink fails */ }
+  }
+  if (!isLink) return;
+  try {
+    // rmdirSync on a junction/symlinked dir removes only the link itself on Windows.
+    if (process.platform === "win32") rmdirSync(target); else unlinkSync(target);
+  } catch { /* already gone */ }
 }
 
 /** Sparse worktree (no vendor/) + verify-local.mjs. Returns stage results. */
