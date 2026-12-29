@@ -103,7 +103,7 @@ function OptionCard({ icon: Icon, title, text, selected, onClick }: OptionCardPr
         minHeight: 68,
         padding: "12px 16px",
         borderRadius: "var(--radius-md)",
-        background: selected ? "rgba(239, 68, 68, 0.12)" : "var(--surface)",
+        background: selected ? "var(--accent-soft)" : "var(--surface)",
         border: `1px solid ${selected ? "var(--accent)" : "var(--border-soft)"}`,
         color: "var(--text)",
         transition:
@@ -123,7 +123,7 @@ function OptionCard({ icon: Icon, title, text, selected, onClick }: OptionCardPr
           background: selected
             ? "linear-gradient(135deg, var(--accent), var(--accent-2))"
             : "var(--surface-2)",
-          color: selected ? "#ffffff" : "var(--text-muted)",
+          color: selected ? "var(--on-accent)" : "var(--text-muted)",
           transition: "background 140ms var(--ease), color 140ms var(--ease)",
         }}
       >
@@ -292,8 +292,8 @@ export default function OnboardingPage() {
                 height: 76,
                 borderRadius: 24,
                 background: "linear-gradient(135deg, var(--accent), var(--accent-2))",
-                color: "#ffffff",
-                boxShadow: "0 12px 32px rgba(239, 68, 68, 0.35)",
+                color: "var(--on-accent)",
+                boxShadow: "0 12px 32px var(--accent-shadow)",
               }}
             >
               <Dumbbell size={38} />

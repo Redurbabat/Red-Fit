@@ -82,6 +82,13 @@
   --accent-shadow: rgba(239, 68, 68, 0.35);
   --selection: rgba(239, 68, 68, 0.35);
 
+  /* Theme-independent: NOT overridden in the light block.
+     --on-accent: foreground on accent fills (icons, checkmarks).
+       --text would be dark on red in light mode, --surface dark on red in dark mode.
+     --media-bg: backdrop behind camera/video, stays black in both modes. */
+  --on-accent: #ffffff;
+  --media-bg: #000000;
+
   color-scheme: dark;
 }
 
