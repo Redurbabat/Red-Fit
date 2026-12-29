@@ -89,6 +89,14 @@
   --on-accent: #ffffff;
   --media-bg: #000000;
 
+  /* Solid fill behind --on-accent text (day markers, badges).
+     White on #ef4444 is only ~3.8:1; on #dc2626 ~4.8:1. */
+  --accent-strong: #dc2626;
+
+  /* Modal backdrop and raised-surface shadow (toast). */
+  --scrim: rgba(0, 0, 0, 0.6);
+  --shadow-raised: 0 8px 24px rgba(0, 0, 0, 0.35);
+
   color-scheme: dark;
 }
 
@@ -126,6 +134,15 @@
   --success: #15803d; /* ~5.0 / ~4.6:1 */
   --warning: #b45309; /* ~5.0 / ~4.6:1 */
   --info: #0369a1;    /* ~5.9 / ~5.4:1 */
+
+  /* Gradient end / orange text. #f97316 gives white text only ~2.8:1 and
+     orange text on white the same. #c2410c: ~5.2:1 both ways (#ea580c would
+     only reach ~3.6:1, too low for 14px text like the WorkoutPage hint). */
+  --accent-2: #c2410c;
+  --accent-strong: #dc2626; /* white on it ~4.8:1, same as --accent here */
+
+  --scrim: rgba(0, 0, 0, 0.4);
+  --shadow-raised: 0 8px 24px rgba(22, 26, 40, 0.16);
 
   /* Text variants: #b91c1c ~6.5 / ~5.9:1, ~5.2:1 on --surface-3 and on --danger-soft. */
   --accent-text: #b91c1c;
