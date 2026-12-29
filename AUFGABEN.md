@@ -117,3 +117,12 @@
 - [ ] Phase D: Coach-Ausbau (Weekly Review, Progression-Engine je Plan-Übung), AI-Gateway + Scopes
 - [ ] Phase E: 3D-Pipeline (Asset-Manifest, Viewer-Controls, Muscle-Highlighting, Kamera-Presets)
 - [ ] Phase F: iPhone-E2E 428×926, Screenshot-Regression, Speicher & Diagnose
+
+## Design-Runde Tokens — offen
+
+- [ ] Bottom-Nav-Beschriftung zu klein: `src/styles/mobile.css` `.bottom-nav__item` 10,5 px und
+      unter 360 px Breite 10 px — unter der 13-px-Grenze. Grösser machen oder Layout anpassen
+      (5 Tasten, ≥ 44 px Touch, Text darf nicht abgeschnitten werden).
+- [ ] RED-UI-Bilder neu machen: die Bilder vom 2026-12-30 waren ganz weiss (App nicht geladen).
+      Mit laufender App messen, Hell + Dunkel, Bottom Nav normal/kompakt, gewählt, Tastatur-Fokus.
+- [ ] typecheck/lint/build für diese Runde wirklich ausführen und Zahlen melden.
