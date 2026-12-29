@@ -700,7 +700,9 @@ node .red-loop-anhang/skills/red-ui/scripts/fahren.mjs --url http://localhost:41
 
 Lint-Altbestand gilt als belegt, wenn (a) die Lint-Ausgabe genau 1 Fehler zeigt, (b) dieser in `src/services/workout/setNotes.ts` steht (`no-control-regex`) und (c) der `git log`-Befehl leer ist. Zeigt Lint mehr Fehler oder einen in einer Design-Datei, ist es kein Altbestand.
 
-Es fährt 6 Varianten (hell/dunkel × normal/kompakt/gedrückt) je Fenster und schreibt `nav-messung.json` mit: Radius Dock und Selektion, Abstand Selektion zur Aussenkante, Label `scrollWidth > clientWidth`, Platz und Textbreite je Label bei Ist-Grösse und bei 12 px, `transform` und `:active` beim Drücken, Dock ausserhalb des Fensters, letzter Inhalt hinter der Nav. Kompakt wird echt durch Scrollen erreicht; ist die Seite zu kurz, hängt es einen 2000-px-Platzhalter an und vermerkt `mitPlatzhalter: true`.
+Es fährt 6 Varianten (hell/dunkel × normal/kompakt/gedrückt) je Fenster und schreibt `nav-messung.json` mit: Radius Dock und Selektion, Abstand Selektion zur Aussenkante, Label `scrollWidth > clientWidth`, Platz und Textbreite je Label bei Ist-Grösse und bei 12 px, `transform` und `:active` beim Drücken, Dock ausserhalb des Fensters, letzter Inhalt hinter der Nav. Kompakt wird echt durch Scrollen erreicht; ist die Seite zu kurz, fügt es einen 2000-px-Platzhalter **vor dem letzten echten Kind** von `.app-shell__content` ein (`platzhalter: "vor-letztem-inhalt"`). Gibt es kein Kind, kommt er an `body` und `letzterInhaltVerdeckt` ist `null` (nicht verwertbar, nicht «nichts verdeckt»). «Verdeckt», `navOben` und `luftZurNav` stehen unter `unten` und werden erst **nach** dem Scrollen ans Seitenende und 500 ms Übergang gemessen, also im Kompakt-Zustand, den man unten wirklich sieht (`dockStateUnten`, `navHoeheUnten`).
+
+Korrektur am Skript (2026-12-30, Befund Tester): Vorher drückte «gedrückt» auf «Training» und liess auf dem Link los. Das war ein Klick, react-router wechselte auf `/training`, und Bild und Messung zeigten verschiedene Seiten, das gedrückte Item war zugleich das gewählte. Jetzt wird das erste **nicht gewählte** Item gedrückt, vor `mouse.up()` geht der Zeiger auf (1, 1), und je Fenster steht eine Zeile `*-gedrueckt-pfadcheck` mit `startPfad`, `pfadNachLoslassen` und `gleich` in `nav-messung.json`. Ist `gleich: false`, ist die Druck-Messung ungültig. Der Fehler wurde statisch gefunden, ein Lauf hat ihn nicht bestätigt.
 
 **Aus dem CSS abgeleitet (kein Messwert, `src/styles/mobile.css`):**
 
@@ -725,7 +727,9 @@ Grundlage für Schritt 3: 12 px für Nav-Labels nur, wenn bei 320 px Platz gesch
 **Was Tester konkret prüfen soll (beim Lauf):**
 1. 320 × 568, `/nutrition`, hell und dunkel: hat «Ernährung» heute schon «…»? (`abgeschnitten` in der Messung und Bild 2× vergrössern)
 2. Druck mit `--ruhig`: ist auf dem Bild `*-gedrueckt` irgendein Unterschied zu `*-normal`? Erwartet: nein.
-3. Kompakt auf einer leeren Seite (frische Datenbank, `/today` ohne Einträge): wird kompakt ohne Platzhalter überhaupt erreicht? Und auf einer vollen Liste (Ernährung mit 30 Einträgen): verdeckt die Nav den letzten Eintrag? (`letzterInhaltVerdeckt`)
+3. Kompakt auf einer leeren Seite (frische Datenbank, `/today` ohne Einträge): wird kompakt ohne Platzhalter überhaupt erreicht? Und auf einer vollen Liste (Ernährung mit 30 Einträgen): verdeckt die Nav den letzten Eintrag? (`unten.letzterInhaltVerdeckt`, `unten.luftZurNav`). Steht `platzhalter: "body"`, ist der Wert `null` und nicht verwertbar.
+3a. Nach `*-gedrueckt`: `pfadcheck.gleich` muss `true` sein (Pfad = Start-URL). Bei `false` die Druck-Bilder verwerfen.
+3b. `/nutrition` mit 30 Einträgen: `unten.dockStateUnten` muss `compact` sein, sonst misst «verdeckt» den falschen Zustand.
 4. Systemschrift gross (iOS Dynamic Type / Browser-Zoom 200 %): bricht der Text bei `max-height: 16px` unten ab (Unterlänge von «g» in «Ernährung», «Training»)?
 5. iPhone mit Home-Balken (Safe Area 34 px): Abstand Dock zur Unterkante = 10 + 34 px?
 6. Offene Tastatur: Nav versteckt (`mobile.css` um Zeile 364), danach wieder da?

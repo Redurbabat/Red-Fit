@@ -22,40 +22,84 @@ const setzeTheme = (theme) => async (page) => {
   await page.waitForTimeout(150);
 };
 
-/* Kompakt wird echt erreicht: nach unten scrollen. Ist die Seite zu kurz,
-   wird ein Abstandshalter angehängt und das in der Messung vermerkt. */
+/* Kompakt wird echt erreicht: nach unten scrollen. Ist die Seite zu kurz, wird ein
+   Abstandshalter VOR dem letzten echten Kind von .app-shell__content eingefügt. So liegt
+   der letzte echte Inhalt weiter am Seitenende und «verdeckt» bleibt aussagekräftig.
+   Gibt es keinen Inhalt, kommt der Halter an body und «verdeckt» wird null (nicht verwertbar). */
 const kompakt = async (page) => {
-  const mitPlatzhalter = await page.evaluate(() => {
+  const platzhalter = await page.evaluate(() => {
     const kurz = document.documentElement.scrollHeight <= innerHeight + 200;
-    if (kurz) {
-      const d = document.createElement('div');
-      d.id = 'nav-pruefung-platzhalter';
-      d.style.height = '2000px';
-      document.body.appendChild(d);
+    if (!kurz) return 'keiner';
+    const d = document.createElement('div');
+    d.id = 'nav-pruefung-platzhalter';
+    d.style.height = '2000px';
+    const inhalt = document.querySelector('.app-shell__content');
+    const letztes = inhalt?.lastElementChild;
+    if (inhalt && letztes) {
+      inhalt.insertBefore(d, letztes);
+      return 'vor-letztem-inhalt';
     }
-    return kurz;
+    document.body.appendChild(d);
+    return 'body';
   });
   for (let y = 100; y <= 900; y += 100) {
     await page.evaluate((v) => window.scrollTo(0, v), y);
     await page.waitForTimeout(60);
   }
   await page.waitForTimeout(400);
-  return mitPlatzhalter;
+  return platzhalter;
 };
 
-/* Gedrückt: Maus runter auf «Training», nicht loslassen, dann Bild. */
+/* Gedrückt: Maus runter auf das erste NICHT gewählte Item, nicht loslassen, dann Bild.
+   So ist im Bild der Druck-Zustand zu sehen und nicht ein Wechsel der Selektion. */
 const druecke = async (page) => {
   const r = await page.evaluate(() => {
-    const a = document.querySelectorAll('.bottom-nav__item')[1];
+    const items = [...document.querySelectorAll('.bottom-nav__item')];
+    const i = items.findIndex((a) => a.getAttribute('aria-current') !== 'page' && !a.classList.contains('active'));
+    const a = items[i];
     if (!a) return null;
     const b = a.getBoundingClientRect();
-    return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+    return { index: i, text: a.textContent?.trim() ?? '', x: b.x + b.width / 2, y: b.y + b.height / 2 };
   });
-  if (!r) return false;
+  if (!r) return null;
   await page.mouse.move(r.x, r.y);
   await page.mouse.down();
   await page.waitForTimeout(200);
-  return true;
+  return { index: r.index, text: r.text };
+};
+
+/* Loslassen ohne Klick: Zeiger erst aus dem Link ziehen (wie fahren.mjs), sonst navigiert react-router. */
+const loslassen = async (page) => {
+  await page.mouse.move(1, 1);
+  await page.mouse.up();
+  await page.waitForTimeout(400);
+};
+
+const pfad = (page) => page.evaluate(() => location.pathname);
+
+/* Zustand am Seitenende: erst scrollen, Kompakt-Übergang abwarten, DANN Nav und letzten Inhalt messen.
+   Sonst stammen navOben und «verdeckt» aus dem Zustand vor dem Scrollen (76 statt 60 px). */
+const missUnten = async (page, platzhalter) => {
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await page.waitForTimeout(500);
+  return page.evaluate((ph) => {
+    const nav = document.querySelector('.bottom-nav');
+    if (!nav) return null;
+    const nb = nav.getBoundingClientRect();
+    const letzter = [...document.querySelectorAll('.app-shell__content > *')]
+      .filter((el) => el.id !== 'nav-pruefung-platzhalter')
+      .pop();
+    const lb = letzter?.getBoundingClientRect();
+    const verwertbar = ph !== 'body' && !!lb;
+    return {
+      dockStateUnten: nav.getAttribute('data-dock-state'),
+      navHoeheUnten: Math.round(nb.height),
+      navOben: Math.round(nb.top),
+      letzterInhaltUnten: lb ? Math.round(lb.bottom) : null,
+      letzterInhaltVerdeckt: verwertbar ? Math.round(lb.bottom) > Math.round(nb.top) : null,
+      luftZurNav: verwertbar ? Math.round(nb.top - lb.bottom) : null,
+    };
+  }, platzhalter);
 };
 
 const miss = async (page, variante, extra) => {
@@ -95,10 +139,8 @@ const miss = async (page, variante, extra) => {
         aktiv: a.matches(':active'),
       };
     });
-    const letzter = [...document.querySelectorAll('.app-shell__content > *')].pop();
-    window.scrollTo(0, document.documentElement.scrollHeight);
-    const lb = letzter?.getBoundingClientRect();
     return {
+      pfad: location.pathname,
       theme: document.documentElement.getAttribute('data-theme'),
       dockState: nav.getAttribute('data-dock-state'),
       fenster: `${innerWidth}x${innerHeight}`,
@@ -121,12 +163,11 @@ const miss = async (page, variante, extra) => {
       },
       labels,
       nichtsAusserhalb: nb.left >= 0 && nb.right <= innerWidth && nb.bottom <= innerHeight,
-      letzterInhaltVerdeckt: lb ? Math.round(lb.bottom) > Math.round(nb.top) : null,
-      letzterInhaltUnten: lb ? Math.round(lb.bottom) : null,
-      navOben: Math.round(nb.top),
     };
   });
-  const zeile = { variante, ruhig: RUHIG, ...extra, ...m };
+  // Seitenende getrennt und erst nach dem Kompakt-Übergang messen.
+  const unten = m.fehler ? null : await missUnten(page, extra.platzhalter ?? 'keiner');
+  const zeile = { variante, ruhig: RUHIG, ...extra, ...m, unten };
   fs.mkdirSync(AUS, { recursive: true });
   fs.appendFileSync(path.join(AUS, 'nav-messung.json'), JSON.stringify(zeile) + '\n');
   console.log(`NAV ${variante} ${m.fenster ?? ''}: ${JSON.stringify(m.dock ?? m)}`);
@@ -134,17 +175,21 @@ const miss = async (page, variante, extra) => {
 
 const fahre = (theme, art) => async (page) => {
   await setzeTheme(theme)(page);
-  const extra = {};
-  if (art === 'kompakt') extra.mitPlatzhalter = await kompakt(page);
+  const extra = { startPfad: await pfad(page) };
+  if (art === 'kompakt') extra.platzhalter = await kompakt(page);
   if (art === 'gedrueckt') extra.gedrueckt = await druecke(page);
   await miss(page, `${theme}-${art}`, extra);
   if (art === 'gedrueckt') {
-    // Messung scrollt; Druck für das Bild erneut setzen.
+    // Messung scrollt; neben dem Link loslassen (kein Klick), Pfad prüfen, dann Druck für das Bild neu setzen.
     await page.evaluate(() => window.scrollTo(0, 0));
-    await page.mouse.up();
-    await page.waitForTimeout(400);
+    await loslassen(page);
+    const nachher = await pfad(page);
+    const zeile = { variante: `${theme}-${art}-pfadcheck`, startPfad: extra.startPfad, pfadNachLoslassen: nachher, gleich: nachher === extra.startPfad };
+    fs.appendFileSync(path.join(AUS, 'nav-messung.json'), JSON.stringify(zeile) + '\n');
+    if (!zeile.gleich) console.error(`NAV FEHLER: Loslassen hat navigiert (${extra.startPfad} -> ${nachher})`);
     await druecke(page);
   } else if (art === 'normal') {
+    // Kompakt bleibt bewusst unten stehen: Das Bild soll den Kompakt-Zustand am Seitenende zeigen.
     // Messung scrollt nach unten (Dock wird kompakt); für das Bild zurück und Übergang abwarten.
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.waitForTimeout(400);
