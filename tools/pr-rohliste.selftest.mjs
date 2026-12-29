@@ -3,9 +3,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  ageInDays, buildColumn, classifyFiles, conflictColumn, gitSupportsWriteTree, interpretMergeTree,
-  isOwnWorktreePath, overlappingFiles, parseArgs, parseDiffStat, parseMergeTreeConflicts, parseShortstat,
-  renderMarkdown, renderStatusBlock,
+  ageInDays, buildColumn, classifyFiles, conflictColumn, formatDuration, gitSupportsWriteTree, interpretMergeTree,
+  isOwnWorktreePath, matchesOnly, overlappingFiles, parseArgs, parseDiffStat, parseMergeTreeConflicts, parseOnly,
+  parseShortstat, renderMarkdown, renderStatusBlock, shouldBuild, SPARSE_DIRS, verifySummary,
 } from "./pr-rohliste.mjs";
 
 test("parseDiffStat splits git diff --stat into per-file lines and summary", () => {
@@ -48,10 +48,77 @@ test("buildColumn prefers own run, then foreign measurement with source, then ho
   assert.equal(buildColumn({ branch: "feat/x", buildSkipReason: "--no-build" }, known),
     "alles grün, 262 Tests (Messung Besitzer 2026-12-29)");
   assert.equal(buildColumn({ branch: "feat/y", buildSkipReason: "--no-build" }, known), "nicht geprüft (--no-build)");
-  assert.equal(buildColumn({ branch: "feat/y", buildSkipReason: "kein src/" }, null), "kein src/");
+  assert.equal(buildColumn({ branch: "feat/y", buildSkipReason: "kein src/" }, null), "nicht geprüft (kein src/)");
+  assert.equal(buildColumn({ branch: "feat/y", buildSkipReason: "nicht in --only" }, null), "nicht geprüft (nicht in --only)");
   assert.equal(buildColumn({ branch: "feat/y" }, null), "–");
   assert.equal(buildColumn({ branch: "feat/x", verify: { status: "passed", stages: { typecheck: "passed" } } }, known),
     "typecheck ✓, lint –, tests –, build –");
+});
+
+test("verifySummary: timeout and failed npm ci are «nicht geprüft», never ✗ or Fehler", () => {
+  const timeout = verifySummary({ status: "timeout", timeoutMin: 5, durationMs: 301_000, stages: {} });
+  assert.equal(timeout, "nicht geprüft (Zeitlimit 5 min, abgebrochen nach 5,0 min)");
+  assert.doesNotMatch(timeout, /✗|Fehler/);
+  assert.equal(verifySummary({ status: "install-failed", stages: { install: "failed" } }),
+    "nicht geprüft (npm ci fehlgeschlagen)");
+  // Real tool errors stay visible.
+  assert.equal(verifySummary({ status: "checkout-failed", stages: {} }), "Fehler: checkout-failed");
+  // Full run: stages · duration · install mode · branch-head reminder for --only builds.
+  const full = verifySummary({
+    status: "passed", durationMs: 192_000, install: "root node_modules verlinkt", selection: "--only",
+    stages: { install: "skipped", typecheck: "passed", lint: "passed", tests: "passed", build: "passed" },
+  });
+  assert.equal(full, "typecheck ✓, lint ✓, tests ✓, build ✓ · 3,2 min · root node_modules verlinkt · Branch-Head gebaut, nicht nur Teil-Dateien");
+  const auto = verifySummary({ status: "failed", durationMs: 40_000, install: "npm ci", selection: "auto",
+    stages: { typecheck: "passed", lint: "failed" } });
+  assert.equal(auto, "typecheck ✓, lint ✗, tests –, build – · 40 s · npm ci");
+  assert.equal(verifySummary(undefined), "nicht gebaut");
+});
+
+test("formatDuration prints seconds below a minute, else minutes with comma", () => {
+  assert.equal(formatDuration(0), "0 s");
+  assert.equal(formatDuration(42_000), "42 s");
+  assert.equal(formatDuration(192_000), "3,2 min");
+  assert.equal(formatDuration(NaN), "0 s");
+});
+
+test("parseOnly and matchesOnly accept numbers, #numbers and branch names", () => {
+  assert.deepEqual(parseOnly("18, #11,20"), ["18", "11", "20"]);
+  assert.deepEqual(parseOnly("feat/x,,"), ["feat/x"]);
+  assert.deepEqual(parseOnly(""), []);
+  const item = { number: 18, branch: "feat/red-id-home-web" };
+  assert.equal(matchesOnly(item, ["18"]), true);
+  assert.equal(matchesOnly(item, ["feat/red-id-home-web"]), true);
+  assert.equal(matchesOnly(item, ["origin/feat/red-id-home-web"]), true);
+  assert.equal(matchesOnly(item, ["11", "20"]), false);
+  assert.equal(matchesOnly(item, null), false);
+});
+
+test("shouldBuild: --only overrides «kein src/» and Sammel-PR, never Konflikt or missing branch", () => {
+  const ok = { missing: false, commits: [{}], conflict: false, classification: classifyFiles(["src/a.ts"]), containedIn: [] };
+  const auto = { maxBuild: 20, only: null };
+  const only = { maxBuild: 20, only: ["18", "11", "20"] };
+  // Default mode
+  assert.deepEqual(shouldBuild({ ...ok, number: 18 }, auto), { build: true, selection: "auto" });
+  assert.equal(shouldBuild({ ...ok, number: 20, classification: classifyFiles(["package.json"]) }, auto).reason, "kein src/");
+  assert.equal(shouldBuild({ ...ok, number: 18, containedIn: [17] }, auto).reason, "in #17 enthalten");
+  assert.equal(shouldBuild({ ...ok, number: 18 }, auto, 20).reason, "max-build erreicht");
+  // --only: package.json-only PR #20 and PRs contained in #17 are built on request
+  assert.deepEqual(shouldBuild({ ...ok, number: 20, classification: classifyFiles(["package.json", ".gitattributes"]) }, only),
+    { build: true, selection: "--only" });
+  assert.deepEqual(shouldBuild({ ...ok, number: 18, containedIn: [17] }, only), { build: true, selection: "--only" });
+  assert.equal(shouldBuild({ ...ok, number: 17 }, only).reason, "nicht in --only");
+  assert.equal(shouldBuild({ ...ok, number: 11, branch: "agent/x" }, { maxBuild: 20, only: ["agent/x"] }).build, true);
+  // Hard stops win in both modes
+  assert.equal(shouldBuild({ ...ok, number: 18, conflict: true }, only).reason, "Konflikt");
+  assert.match(shouldBuild({ ...ok, number: 18, conflict: null, conflictNote: "merge-tree exit 128" }, only).reason, /^Konflikt unbekannt: merge-tree exit 128/);
+  assert.equal(shouldBuild({ ...ok, number: 18, missing: true }, only).reason, "Branch fehlt");
+  assert.equal(shouldBuild({ ...ok, number: 18, commits: [] }, only).reason, "keine eigenen Commits");
+  assert.equal(shouldBuild({ ...ok, number: 18 }, only, 20).reason, "max-build erreicht");
+});
+
+test("SPARSE_DIRS is the cone from the Auftrag and never contains vendor", () => {
+  assert.deepEqual(SPARSE_DIRS, ["src", "public", "tools"]);
 });
 
 test("conflictColumn distinguishes merge-tree result, fallback and unknown", () => {
@@ -138,7 +205,21 @@ test("parseArgs handles flags and rejects unknown ones", () => {
   assert.equal(opts.maxBuild, 3);
   assert.equal(opts.check, false);
   assert.equal(parseArgs(["--check"]).check, true);
+  assert.equal(opts.only, null);
+  assert.equal(opts.buildTimeoutMin, 5);
   assert.throws(() => parseArgs(["--merge"]), /Unknown argument/);
+});
+
+test("parseArgs: --only and --build-timeout", () => {
+  const opts = parseArgs(["--no-build-base", "--only", "18,#11,20", "--build-timeout", "8"]);
+  assert.deepEqual(opts.only, ["18", "11", "20"]);
+  assert.equal(opts.buildTimeoutMin, 8);
+  assert.equal(opts.buildBase, false);
+  assert.deepEqual(parseArgs(["--only", "feat/red-id-home-web"]).only, ["feat/red-id-home-web"]);
+  assert.throws(() => parseArgs(["--only"]), /^Error: Usage:/);
+  assert.throws(() => parseArgs(["--only", ","]), /^Error: Usage:/);
+  assert.throws(() => parseArgs(["--build-timeout", "0"]), /^Error: Usage:/);
+  assert.throws(() => parseArgs(["--build-timeout", "x"]), /^Error: Usage:/);
 });
 
 test("parseArgs reports usage when a flag value is missing", () => {
@@ -235,10 +316,58 @@ test("renderMarkdown shows fallback conflicts and foreign build measurements hon
   assert.doesNotMatch(md, /\| --no-build \|/);
 });
 
+test("renderMarkdown shows timeout as «nicht geprüft» and the branch-head hint for --only builds", () => {
+  const data = sampleData("pr");
+  data.opts.only = ["11", "13"];
+  data.items[0].verify = { status: "passed", durationMs: 125_000, install: "root node_modules verlinkt", selection: "--only",
+    stages: { install: "skipped", typecheck: "passed", lint: "passed", tests: "passed", build: "passed" } };
+  data.items[2].conflict = false;
+  data.items[2].buildSkipReason = undefined;
+  data.items[2].verify = { status: "timeout", timeoutMin: 5, durationMs: 300_500, install: "npm ci", selection: "--only", stages: {},
+    note: "Zeitlimit 5 min erreicht nach 5,0 min" };
+  const md = renderMarkdown(data);
+  assert.match(md, /\| typecheck ✓, lint ✓, tests ✓, build ✓ · 2,1 min · root node_modules verlinkt · Branch-Head gebaut, nicht nur Teil-Dateien \|/);
+  assert.match(md, /\| nicht geprüft \(Zeitlimit 5 min, abgebrochen nach 5,0 min\) \|/);
+  assert.match(md, /geprüft wurde der komplette Branch-Head/);
+  assert.doesNotMatch(md, /Fehler: timeout/);
+});
+
 test("renderStatusBlock summarises counts without merging anything", () => {
   const block = renderStatusBlock(sampleData("pr"));
   assert.match(block, /^\n## 2026-12-29 — PR-Rohliste/);
   assert.match(block, /Root-PWA auf main:\*\* passed/);
-  assert.match(block, /#11 failed/);
+  assert.match(block, /1 geprüft, 0 nicht geprüft/);
+  assert.match(block, /- #11 · `feat\/a` · typecheck ✓, lint ✗, tests –, build – · 0 s · root node_modules verlinkt/);
+  assert.match(block, /Nicht gebaut:\*\* #12 \(Branch fehlt\), #13 \(Konflikt unbekannt/);
   assert.match(block, /nichts gemergt/);
+  assert.doesNotMatch(block, /Auswahl:/);
+});
+
+test("renderStatusBlock lists --only selection, per-PR check lines, timeout and npm-ci as «nicht geprüft»", () => {
+  const data = sampleData("pr");
+  data.opts.only = ["11", "13", "20"];
+  data.opts.buildTimeoutMin = 5;
+  data.items[0].verify = { status: "passed", durationMs: 125_000, install: "root node_modules verlinkt", selection: "--only",
+    stages: { install: "skipped", typecheck: "passed", lint: "passed", tests: "passed", build: "passed" } };
+  data.items[2].conflict = false;
+  data.items[2].buildSkipReason = undefined;
+  data.items[2].verify = { status: "timeout", timeoutMin: 5, durationMs: 300_500, install: "npm ci", selection: "--only", stages: {},
+    note: "Zeitlimit 5 min erreicht nach 5,0 min; auf Windows laufen npm-Kindprozesse evtl. weiter" };
+  data.items.push({
+    number: 20, branch: "claude/fuenfzig", title: "fuenfzig", isDraft: false, url: "", author: "",
+    ref: "origin/claude/fuenfzig", head: "fff", missing: false, commits: [{ sha: "f", date: "2026-12-22T00:00:00Z", subject: "z" }],
+    files: ["package.json"], shortstat: { files: 1, insertions: 1, deletions: 0 },
+    classification: classifyFiles(["package.json"]), conflict: false, conflictFiles: [], containedIn: [],
+    verify: { status: "install-failed", durationMs: 20_000, install: "npm ci", selection: "--only", stages: { install: "failed" } },
+  });
+  const block = renderStatusBlock(data);
+  assert.match(block, /Auswahl:\*\* `--only 11,13,20`/);
+  assert.match(block, /Zeitlimit 5 min je PR\):\*\* 1 geprüft, 2 nicht geprüft/);
+  assert.match(block, /- #11 · `feat\/a` · typecheck ✓, lint ✓, tests ✓, build ✓ · 2,1 min · root node_modules verlinkt/);
+  assert.match(block, /- #13 · `feat\/c` · nicht geprüft \(Zeitlimit 5 min, abgebrochen nach 5,0 min\) · Zeitlimit 5 min erreicht/);
+  assert.match(block, /- #20 · `claude\/fuenfzig` · nicht geprüft \(npm ci fehlgeschlagen\)/);
+  assert.match(block, /Zeitlimit-Hinweis:\*\* spawnSync/);
+  assert.match(block, /Nicht gebaut:\*\* #12 \(Branch fehlt\)/);
+  assert.match(block, /Spalte «Build», übertragen/);
+  assert.doesNotMatch(block, /Fehler: timeout|Fehler: install-failed/);
 });
