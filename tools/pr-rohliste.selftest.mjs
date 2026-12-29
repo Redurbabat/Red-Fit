@@ -3,10 +3,113 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  ageInDays, buildColumn, classifyFiles, conflictColumn, formatDuration, gitSupportsWriteTree, interpretMergeTree,
-  isOwnWorktreePath, matchesOnly, overlappingFiles, parseArgs, parseDiffStat, parseMergeTreeConflicts, parseOnly,
-  parseShortstat, renderMarkdown, renderStatusBlock, shouldBuild, SPARSE_DIRS, verifySummary,
+  ageInDays, branchMatchesExpected, buildColumn, classifyFiles, compareMapping, conflictColumn,
+  DEFAULT_EXPECTED_MAPPING, formatDuration, gitSupportsWriteTree, guessBranchByTitle, interpretMergeTree,
+  isOwnWorktreePath, MAPPING_BRANCH_PREFIXES, matchesOnly, overlappingFiles, parseArgs, parseDiffStat,
+  parseMergeTreeConflicts, parseOnly, parseShortstat, renderMappingSection, renderMarkdown, renderStatusBlock,
+  shouldBuild, SPARSE_DIRS, summarizeMapping, verifySummary,
 } from "./pr-rohliste.mjs";
+
+/** The eight PRs from the owner's list with the branches measured on 2026-12-29. */
+const MEASURED_ITEMS = [
+  { number: 20, branch: "claude/fuenfzig", branchSource: "gh pr list (headRefName)" },
+  { number: 14, branch: "agent/redfit-05-windows-quality", branchSource: "gh pr list (headRefName)" },
+  { number: 18, branch: "feat/red-id-home-web", branchSource: "gh pr list (headRefName)" },
+  { number: 17, branch: "integration/red-fit-opengym-iphone-20261110", branchSource: "gh pr list (headRefName)" },
+  { number: 15, branch: "agent/redfit-03-nutrition", branchSource: "gh pr list (headRefName)" },
+  { number: 13, branch: "agent/redfit-04-ios-android", branchSource: "gh pr list (headRefName)" },
+  { number: 12, branch: "agent/redfit-01-opengym-training", branchSource: "gh pr list (headRefName)" },
+  { number: 11, branch: "agent/redfit-02-red-morph-ui", branchSource: "gh pr list (headRefName)" },
+];
+
+test("branchMatchesExpected: exact or word-boundary prefix, origin/ ignored", () => {
+  assert.equal(branchMatchesExpected("agent/redfit-01-opengym-training", "agent/redfit-01"), true);
+  assert.equal(branchMatchesExpected("origin/feat/red-id-home-web", "feat/red-id-home-web"), true);
+  assert.equal(branchMatchesExpected("feat/red-morph-bottom-dock-20261108", "feat/red-morph-bottom-dock"), true);
+  assert.equal(branchMatchesExpected("agent/redfit-010", "agent/redfit-01"), false);
+  assert.equal(branchMatchesExpected("agent/redfit-02-red-morph-ui", "feat/red-morph-bottom-dock"), false);
+  assert.equal(branchMatchesExpected(null, "feat/x"), false);
+  assert.equal(branchMatchesExpected("feat/x", null), false);
+});
+
+test("compareMapping: the eight owner PRs → 5 bestätigt, #11 korrigiert, #17/#20 ergänzt", () => {
+  const rows = compareMapping(MEASURED_ITEMS, DEFAULT_EXPECTED_MAPPING.expected);
+  assert.deepEqual(rows.map((r) => r.number), [11, 12, 13, 14, 15, 17, 18, 20]);
+  const by = Object.fromEntries(rows.map((r) => [r.number, r]));
+  assert.equal(by[12].result, "bestätigt");
+  assert.equal(by[13].result, "bestätigt");
+  assert.equal(by[14].result, "bestätigt");
+  assert.equal(by[15].result, "bestätigt");
+  assert.equal(by[18].result, "bestätigt");
+  assert.equal(by[11].result, "korrigiert (erwartet feat/red-morph-bottom-dock, ist agent/redfit-02-red-morph-ui)");
+  assert.equal(by[17].result, "ergänzt (vorher unbekannt)");
+  assert.equal(by[17].actual, "integration/red-fit-opengym-iphone-20261110");
+  assert.equal(by[20].result, "ergänzt (vorher unbekannt)");
+  assert.equal(by[20].actual, "claude/fuenfzig");
+  assert.equal(by[12].source, "gh pr list (headRefName)");
+  assert.equal(summarizeMapping(rows), "5 bestätigt, 1 korrigiert (#11), 2 ergänzt, 0 nicht bestimmbar");
+});
+
+test("compareMapping: missing PR or branch is «nicht bestimmbar» with prefix candidates, never a claim", () => {
+  const rows = compareMapping(
+    [{ number: 12, branch: null, branchNote: "ohne gh kein PR-Titel" }],
+    { 12: "agent/redfit-01", 18: "feat/red-id-home-web", 20: null },
+    { remoteBranches: ["origin/agent/redfit-01-opengym-training", "agent/redfit-02-red-morph-ui", "feat/red-id-home-web"] },
+  );
+  assert.equal(rows[0].result, "nicht bestimmbar");
+  assert.equal(rows[0].note, "ohne gh kein PR-Titel; Kandidaten nach Präfix: agent/redfit-01-opengym-training");
+  assert.equal(rows[1].result, "nicht bestimmbar");
+  assert.equal(rows[1].note, "PR nicht in der Liste; Kandidaten nach Präfix: feat/red-id-home-web");
+  assert.equal(rows[2].result, "nicht bestimmbar");
+  assert.equal(rows[2].note, "PR nicht in der Liste");
+  assert.deepEqual(compareMapping([], {}), []);
+  assert.deepEqual(compareMapping([], undefined), []);
+});
+
+test("guessBranchByTitle: hit only on an identical commit title; ambiguity and no hit return null", () => {
+  const logs = {
+    "claude/fuenfzig": ["Fuenfzig Selbsttests bündeln", "chore: gitattributes"],
+    "agent/redfit-01-opengym-training": ["Training nach openGym", "wip"],
+    "feat/red-id-home-web": ["RED ID Home Web", "Training nach openGym"],
+  };
+  assert.deepEqual(guessBranchByTitle("Fuenfzig Selbsttests bündeln", logs), { branch: "claude/fuenfzig", reason: "" });
+  assert.deepEqual(guessBranchByTitle("  RED ID Home Web ", logs), { branch: "feat/red-id-home-web", reason: "" });
+  const ambiguous = guessBranchByTitle("Training nach openGym", logs);
+  assert.equal(ambiguous.branch, null);
+  assert.equal(ambiguous.reason, "mehrdeutig: agent/redfit-01-opengym-training, feat/red-id-home-web");
+  const none = guessBranchByTitle("Training nach opengym", logs); // case differs → no hit
+  assert.equal(none.branch, null);
+  assert.equal(none.reason, "kein Commit-Titel gleich dem PR-Titel");
+  assert.equal(guessBranchByTitle("", logs).reason, "kein PR-Titel");
+  assert.equal(guessBranchByTitle("x", undefined).branch, null);
+});
+
+test("MAPPING_BRANCH_PREFIXES and DEFAULT_EXPECTED_MAPPING match the Auftrag", () => {
+  assert.deepEqual(MAPPING_BRANCH_PREFIXES, ["agent/", "feat/", "integration/", "claude/"]);
+  assert.deepEqual(Object.keys(DEFAULT_EXPECTED_MAPPING.expected).map(Number).sort((a, b) => a - b), [11, 12, 13, 14, 15, 17, 18, 20]);
+  assert.equal(DEFAULT_EXPECTED_MAPPING.expected[17], null);
+  assert.equal(DEFAULT_EXPECTED_MAPPING.expected[20], null);
+  assert.equal(DEFAULT_EXPECTED_MAPPING.expected[11], "feat/red-morph-bottom-dock");
+});
+
+test("renderMappingSection: table with Nr, erwartet, ermittelt, Quelle, Ergebnis; empty without mapping", () => {
+  assert.deepEqual(renderMappingSection(undefined), []);
+  assert.deepEqual(renderMappingSection({ rows: [] }), []);
+  const rows = compareMapping(MEASURED_ITEMS, DEFAULT_EXPECTED_MAPPING.expected);
+  const md = renderMappingSection({ source: "Besitzerliste 2026-12-29", mode: "pr", rows }).join("\n");
+  assert.match(md, /^## Zuordnung PR → Branch/);
+  assert.match(md, /gh pr list --json headRefName/);
+  assert.match(md, /\| Nr \| erwartet \| ermittelt \| Quelle \| Ergebnis \|/);
+  assert.match(md, /\| #11 \| `feat\/red-morph-bottom-dock` \| `agent\/redfit-02-red-morph-ui` \| gh pr list \(headRefName\) \| korrigiert \(erwartet feat\/red-morph-bottom-dock, ist agent\/redfit-02-red-morph-ui\) \|/);
+  assert.match(md, /\| #17 \| unbekannt \| `integration\/red-fit-opengym-iphone-20261110` \| gh pr list \(headRefName\) \| ergänzt \(vorher unbekannt\) \|/);
+  assert.match(md, /\| #12 \| `agent\/redfit-01` \| `agent\/redfit-01-opengym-training` \| gh pr list \(headRefName\) \| bestätigt \|/);
+  assert.match(md, /Summe: 5 bestätigt, 1 korrigiert \(#11\), 2 ergänzt, 0 nicht bestimmbar\./);
+  // Branch mode: note is shown inline, source «–» when nothing was determined.
+  const fallbackRows = compareMapping([{ number: 20, branch: null, branchNote: "ohne gh kein PR-Titel" }], { 20: null });
+  const fb = renderMappingSection({ source: "Besitzerliste", mode: "branches", rows: fallbackRows }).join("\n");
+  assert.match(fb, /ohne gh über Commit-Titel/);
+  assert.match(fb, /\| #20 \| unbekannt \| – \| – \| nicht bestimmbar — ohne gh kein PR-Titel \|/);
+});
 
 test("parseDiffStat splits git diff --stat into per-file lines and summary", () => {
   const out = [
@@ -330,6 +433,19 @@ test("renderMarkdown shows timeout as «nicht geprüft» and the branch-head hin
   assert.match(md, /\| nicht geprüft \(Zeitlimit 5 min, abgebrochen nach 5,0 min\) \|/);
   assert.match(md, /geprüft wurde der komplette Branch-Head/);
   assert.doesNotMatch(md, /Fehler: timeout/);
+});
+
+test("renderMarkdown and renderStatusBlock carry the mapping section and summary line", () => {
+  const plain = renderMarkdown(sampleData("pr"));
+  assert.doesNotMatch(plain, /Zuordnung PR → Branch/);
+  const data = sampleData("pr");
+  data.mapping = { source: "Besitzerliste 2026-12-29", mode: "pr", rows: compareMapping(MEASURED_ITEMS, DEFAULT_EXPECTED_MAPPING.expected) };
+  const md = renderMarkdown(data);
+  assert.match(md, /## Übersicht[\s\S]*## Zuordnung PR → Branch[\s\S]*## Details je PR\/Branch/);
+  assert.match(md, /\| #20 \| unbekannt \| `claude\/fuenfzig` \| gh pr list \(headRefName\) \| ergänzt \(vorher unbekannt\) \|/);
+  const block = renderStatusBlock(data);
+  assert.match(block, /- \*\*Zuordnung PR → Branch \(Besitzerliste 2026-12-29, gh headRefName\):\*\* 5 bestätigt, 1 korrigiert \(#11\), 2 ergänzt, 0 nicht bestimmbar\. #11 → `agent\/redfit-02-red-morph-ui` \(korrigiert \(erwartet feat\/red-morph-bottom-dock, ist agent\/redfit-02-red-morph-ui\)\); #17 → `integration\/red-fit-opengym-iphone-20261110` \(ergänzt \(vorher unbekannt\)\); #20 → `claude\/fuenfzig` \(ergänzt \(vorher unbekannt\)\)\./);
+  assert.doesNotMatch(renderStatusBlock(sampleData("pr")), /Zuordnung PR → Branch/);
 });
 
 test("renderStatusBlock summarises counts without merging anything", () => {

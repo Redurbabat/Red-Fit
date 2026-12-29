@@ -517,3 +517,34 @@ Tatsächlich ausgeführte Befehle: keine (Programmierer-Schritt ohne Befehlsausf
   - Mess-Skript: kaputte `vite.config.ts` → «Nicht gelaufen», nicht alte Zahlen; `--skip-test` ohne `artifacts/` → kein Crash; `--branch gibt/es/nicht` → Stat leer, «FEHLT», kein Abbruch; `gh.exe` fehlt → Fallback `--branch`; `--test-timeout 0.05` → Task-Manager ohne Vitest-Reste; untracked `src/x.ts` → Warnung «Arbeitsbaum weicht ab»; Testtitel mit `|` → Tabellen ganz.
   - `.gitattributes` aus #20 (`* -text`): Massen-Diff auf CRLF-Checkout erwartet, nur mit frischem Clone; danach lint und build ohne neue Fehler durch Zeilenenden.
 - **Nicht geprüft:** keine Befehle ausgeführt (kein `node --test`, kein Lauf des Skripts); `result.pid` von `spawnSync` nach Zeitlimit und `taskkill /T` auf verwaisten Kindern sind Annahmen aus der Node-/Windows-Doku; Lookbehind-Regex im Selbsttest braucht Node ≥ 10 (CI nutzt 22). Red-UI entfällt, nichts Sichtbares gebaut.
+
+## 2026-12-29 — PR-zu-Branch-Zuordnung bestätigt/korrigiert (Werkzeug erweitert, Lauf offen)
+
+```text
+Datum: 2026-12-29
+Branch/Commit: red-loop/76f975fc16 (Basis main 0154d7b5)
+Ziel: Erwartete Zuordnung der acht Besitzer-PRs zu Remote-Branches am Branch-Namen bestätigen oder korrigieren und in die Rohliste aufnehmen.
+Dateien: tools/pr-rohliste.mjs, tools/pr-rohliste.selftest.mjs, .red-loop-anhang/pr-zuordnung-erwartet.json (neu, untracked), obsidian/08-STATUS-UND-TESTS.md
+Tatsächlich ausgeführte Befehle: keine (Programmierer-Schritt ohne Befehlsausführung). Kein fetch, kein gh, kein git log.
+```
+
+**Zuordnung gegen die Messung vom 2026-12-29 (Tabelle «Rohliste (Messung)» oben), noch nicht in diesem Worktree per `gh` bestätigt:**
+
+| PR | erwartet (Besitzerliste) | gemessen (Branch) | Ergebnis |
+|---|---|---|---|
+| #12 | `agent/redfit-01` | `agent/redfit-01-opengym-training` | bestätigt |
+| #13 | `agent/redfit-04` | `agent/redfit-04-ios-android` | bestätigt |
+| #14 | `agent/redfit-05` | `agent/redfit-05-windows-quality` | bestätigt |
+| #15 | `agent/redfit-03` | `agent/redfit-03-nutrition` | bestätigt |
+| #18 | `feat/red-id-home-web` | `feat/red-id-home-web` | bestätigt |
+| #11 | `feat/red-morph-bottom-dock` | `agent/redfit-02-red-morph-ui` | **korrigiert** |
+| #17 | unbekannt | `integration/red-fit-opengym-iphone-20261110` | ergänzt |
+| #20 | unbekannt | `claude/fuenfzig` | ergänzt |
+
+- **#11 ist nicht `feat/red-morph-bottom-dock`.** `feat/red-morph-bottom-dock-20261108` ist ein eigener Branch ohne offene PR; sein Inhalt kam über PR #8 nach `main` (Eintrag «RED Morph / BBT-Bit inspiriertes Bottom Dock» oben). PR #11 hängt am Agenten-Branch `agent/redfit-02-red-morph-ui` (29 Dateien, 19 `vendor/`, 6 `src/`). Wer #11 bewertet, muss diesen Branch lesen, nicht den Dock-Branch vom 08.11.
+- **Werkzeug:** `tools/pr-rohliste.mjs` vergleicht jetzt je Lauf die erwartete Zuordnung mit dem echten Head-Branch. Quelle im PR-Modus: `headRefName` aus `gh pr list`. Ohne gh: Fallback über Commit-Titel (`git log origin/<branch> --format=%s -5` für `agent/*`, `feat/*`, `integration/*`, `claude/*`), Treffer nur bei identischem Titel; weil PR-Titel ohne gh nirgends im Repo liegen, braucht der Fallback das Feld `titles` in `pr-zuordnung-erwartet.json`, sonst steht «nicht bestimmbar» mit den Branch-Kandidaten nach Präfix. Reine Helfer `compareMapping()`, `guessBranchByTitle()`, `branchMatchesExpected()`, `summarizeMapping()`; Präfix-Vergleich an Wortgrenze (`agent/redfit-01` passt auf `…-01-opengym-training`, nicht auf `…-010`).
+- **Erwartete Liste:** `.red-loop-anhang/pr-zuordnung-erwartet.json` (Quelle «Besitzerliste 2026-12-29»). Weil `.red-loop-anhang/` untracked ist, steckt dieselbe Liste als `DEFAULT_EXPECTED_MAPPING` im Skript; die Datei hat Vorrang, wenn sie da ist.
+- **Ausgabe:** Rohliste `.md` bekommt den Abschnitt «Zuordnung PR → Branch» (Nr, erwartet, ermittelt, Quelle, Ergebnis), die `.json` das Feld `mapping`, der Statusblock hier eine Zeile mit Summe und den korrigierten/ergänzten PRs. Ältere Läufe ohne Zuordnung rendern unverändert.
+- **Selbsttest:** 31 Testfälle (neu 7: `branchMatchesExpected`, `compareMapping` mit den acht Fällen oben und mit «nicht bestimmbar», `guessBranchByTitle` Treffer/mehrdeutig/kein Treffer, Konstanten, `renderMappingSection`, Markdown + Statusblock mit Zuordnung). **Nicht ausgeführt.**
+- **Nächster Schritt (System, im Projektordner):** `git fetch --all --prune` → `node --test tools/pr-rohliste.selftest.mjs` → `node tools/pr-rohliste.mjs --no-build --no-build-base --no-status --out .red-loop-anhang/pr-rohliste.md`. Erwartung mit gh: Abschnitt «Zuordnung PR → Branch» zeigt «5 bestätigt, 1 korrigiert (#11), 2 ergänzt, 0 nicht bestimmbar». Ohne gh: 8 × «nicht bestimmbar» mit Kandidaten; dann PR-Titel in `titles` eintragen und erneut laufen lassen. Erst dieser Lauf macht aus «gemessen vom Besitzer» ein «hier bestätigt». Abweichung von der Tabelle oben hier vermerken.
+- **Nicht geprüft:** ob gh auf diesem Windows installiert und angemeldet ist; ob die acht PRs noch offen sind und ihre Head-Branches seit der Messung gewechselt haben; Selbsttest nicht gelaufen. Red-UI entfällt, nichts Sichtbares gebaut.
