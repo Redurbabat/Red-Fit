@@ -24,11 +24,16 @@
  *      origin/<branch>: `git status --porcelain`, split into «allein durch Zeilenenden»
  *      (path also listed i/lf w/crlf by `git ls-files --eol`) and «andere Ursache»;
  *      `git diff --stat` summary; .gitattributes present in the worktree and identical to
- *      `git show`; core.autocrlf with --show-origin; vendor/ files outside the allowed
- *      subtree; paths the branch's selftests read outside tools/ that are missing in
- *      the cone. That is the «frisch ausgecheckt» number.
+ *      `git show`; core.autocrlf with --show-origin; vendor/ files ON DISK outside the
+ *      allowed subtree (`git ls-files -t`, only `H` entries — plain ls-files lists the
+ *      sparse `S` entries too); paths the branch's selftests read outside tools/ that
+ *      are missing in the cone. That is the «frisch ausgecheckt» number.
+ *      `ls-files --eol` lines are split at the last TAB because the attr column may
+ *      contain spaces (`attr/text eol=lf`) and `w/` is empty for skip-worktree files.
  *   7. `npm run test:selftests` in the worktree (node_modules via junction when the
  *      dependencies did not change, otherwise npm ci), bounded by --test-timeout.
+ *      The limit kills the LIVE process tree (taskkill /T /F on Windows, process group
+ *      on POSIX) — spawnSync's own timeout would only end the shell and orphan vitest.
  *      Pass/fail counts are parsed from the node --test / vitest output.
  *   8. node_modules link removed (link only, never a real directory; if the link is
  *      stuck the worktree is left standing instead of `remove --force` recursing into
@@ -45,7 +50,7 @@
  *
  * Pure helpers are exported and covered by tools/pr-gitattributes-massendiff.selftest.mjs.
  */
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import {
   existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, realpathSync, rmdirSync, rmSync, symlinkSync,
   unlinkSync, writeFileSync,
@@ -153,23 +158,45 @@ export function classifyGitattributes(text) {
 }
 
 /**
+ * One line of `git ls-files --eol`:
+ *   i/<eolinfo> <spaces> w/<eolinfo> <spaces> attr/<eolattr> <spaces> <TAB> <path>
+ * The attribute column may contain spaces (`attr/text eol=lf`, per git-ls-files(1)),
+ * and `w/` is empty for skip-worktree entries (sparse checkout, file not on disk).
+ * Therefore the path is taken after the LAST tab, never via a whitespace regex.
+ * Returns null for lines that are not ls-files output.
+ */
+export function parseEolLine(line) {
+  const raw = (line ?? "").replace(/\r$/, "");
+  const tab = raw.lastIndexOf("\t");
+  if (tab < 0) return null;
+  const file = raw.slice(tab + 1);
+  const m = raw.slice(0, tab).trim().match(/^i\/(\S*)\s+w\/(\S*)\s+attr\/(.*)$/);
+  if (!m || !file) return null;
+  return { index: m[1], work: m[2], attr: m[3].trim(), file, onDisk: m[2] !== "" };
+}
+
+/**
  * `git ls-files --eol` output → counts. Lines look like
  *   i/lf    w/crlf   attr/text=auto   	src/App.tsx
+ *   i/lf    w/crlf   attr/text eol=lf 	src/App.tsx
  *   i/-text w/-text  attr/-text       	vendor/x.png
+ *   i/lf    w/       attr/            	vendor/skipped.js   (skip-worktree, not on disk)
  * A file counts as «würde als geändert erscheinen» when the index says lf and the
  * working tree says crlf (or the other way round). Grouped by top directory so
- * vendor/ can be reported separately.
+ * vendor/ can be reported separately. `total` includes skip-worktree entries,
+ * `skipWorktree` says how many of them are not on disk.
  */
 export function countEol(text) {
   const result = {
-    total: 0, indexLfWorkCrlf: 0, indexCrlfWorkLf: 0, workCrlf: 0, mixed: 0,
+    total: 0, skipWorktree: 0, indexLfWorkCrlf: 0, indexCrlfWorkLf: 0, workCrlf: 0, mixed: 0,
     byTopDir: {}, withoutVendor: 0,
   };
-  for (const line of lines(text)) {
-    const m = line.match(/^i\/(\S+)\s+w\/(\S+)\s+attr\/(\S*)\s+(.+)$/);
-    if (!m) continue;
-    const [, index, work, , file] = m;
+  for (const line of (text ?? "").split(/\r?\n/)) {
+    const e = parseEolLine(line);
+    if (!e) continue;
+    const { index, work, file } = e;
     result.total += 1;
+    if (!e.onDisk) result.skipWorktree += 1;
     const top = file.includes("/") ? file.slice(0, file.indexOf("/")) : "(root)";
     const bump = (key) => {
       result[key] += 1;
@@ -203,10 +230,10 @@ export function parseStatusPorcelain(text) {
  */
 export function splitEolChanges(statusPaths, eolText) {
   const eolOnly = new Set();
-  for (const line of lines(eolText)) {
-    const m = line.match(/^i\/(\S+)\s+w\/(\S+)\s+attr\/(\S*)\s+(.+)$/);
-    if (!m) continue;
-    const [, index, work, , file] = m;
+  for (const line of (eolText ?? "").split(/\r?\n/)) {
+    const e = parseEolLine(line);
+    if (!e) continue;
+    const { index, work, file } = e;
     if ((index === "lf" && work === "crlf") || (index === "crlf" && work === "lf")) eolOnly.add(file.trim());
   }
   const eol = [];
@@ -215,11 +242,28 @@ export function splitEolChanges(statusPaths, eolText) {
   return { eol: eol.length, other: other.length, otherPaths: other.slice(0, 20) };
 }
 
-/** `git ls-files -- vendor` of the fresh checkout → files outside the allowed vendor subtree. */
+/**
+ * `git ls-files -t -- vendor` of the fresh checkout → vendor files ON DISK outside the
+ * allowed subtree. Plain `git ls-files` ignores sparse-checkout and lists every index
+ * entry (all ~8.8k vendor files) even when they are not checked out; only the `-t` tag
+ * tells them apart: `H <path>` is cached and present, `S <path>` has the skip-worktree
+ * bit (sparse, not on disk). Only non-`S` entries count. Lines without a tag (plain
+ * `ls-files` output) are treated as present, so a wrong call can never hide a leak.
+ */
 export function vendorOutsideCone(lsFilesText, allowed = VENDOR_ALLOWED_PREFIXES) {
-  const files = lines(lsFilesText);
-  const outside = files.filter((f) => !allowed.some((p) => f.startsWith(p)));
-  return { total: files.length, outside: outside.length, sample: outside.slice(0, 5) };
+  let total = 0;
+  let skipped = 0;
+  const outside = [];
+  for (const line of (lsFilesText ?? "").split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    const m = line.match(/^([HSMRCK?!]) (.+)$/);
+    const tag = m ? m[1] : "H";
+    const file = (m ? m[2] : line).trim();
+    total += 1;
+    if (tag === "S") { skipped += 1; continue; }
+    if (!allowed.some((p) => file.startsWith(p))) outside.push(file);
+  }
+  return { total, skipped, onDisk: total - skipped, outside: outside.length, sample: outside.slice(0, 5) };
 }
 
 /**
@@ -394,14 +438,15 @@ export function renderMarkdown(d) {
   else {
     out.push("| Messung | Wert |", "|---|---|");
     out.push(`| Cone | ${SPARSE_DIRS.join(", ")} + Root-Dateien |`);
-    out.push(`| vendor/-Dateien im Worktree | ${fr.vendor?.total ?? 0} (ausserhalb des erlaubten Teilbaums: ${fr.vendor?.outside ?? 0}${fr.vendor?.outside ? ` — FEHLER, z. B. ${fr.vendor.sample.join(", ")}` : ""}) |`);
+    out.push(`| vendor/-Einträge im Index (ls-files -t) | ${fr.vendor?.total ?? 0}, davon Sparse/nicht auf Platte (S): ${fr.vendor?.skipped ?? 0}, auf Platte (H): ${fr.vendor?.onDisk ?? 0} |`);
+    out.push(`| vendor/-Dateien auf Platte ausserhalb des erlaubten Teilbaums | ${fr.vendor?.outside ?? 0}${fr.vendor?.outside ? ` — FEHLER, z. B. ${fr.vendor.sample.join(", ")} (per existsSync bestätigt: ${fr.vendor.sampleOnDisk ?? "?"} von ${fr.vendor.sample.length})` : ""} |`);
     out.push(`| .gitattributes im Worktree | ${fr.gitattributesPresent ? (fr.gitattributesMatches ? "ja, Inhalt = git show" : "ja, Inhalt WEICHT AB") : "NEIN (Messung ungültig)"} |`);
     out.push(`| core.autocrlf im Worktree (--show-origin) | ${cell(fr.autocrlfOrigin || "(nicht gesetzt)")} |`);
     out.push(`| git status --porcelain Einträge | **${fr.status_.total}** (davon untracked ${fr.status_.untracked}, tracked ${fr.status_.tracked}) |`);
     out.push(`| davon allein durch Zeilenenden | **${fr.split?.eol ?? 0}** |`);
     out.push(`| davon andere Ursache | ${fr.split?.other ?? 0}${fr.split?.other ? ` (${fr.split.otherPaths.join(", ")})` : ""} |`);
     out.push(`| git diff --stat | ${cell(fr.diffStat.summary || "(leer)")} |`);
-    out.push(`| ls-files --eol: Arbeitsbaum crlf | ${fr.eol.workCrlf} · Index lf / Arbeitsbaum crlf: ${fr.eol.indexLfWorkCrlf} |`);
+    out.push(`| ls-files --eol: Einträge ${fr.eol.total} (davon Sparse/nicht auf Platte ${fr.eol.skipWorktree ?? 0}) | Arbeitsbaum crlf: ${fr.eol.workCrlf} · Index lf / Arbeitsbaum crlf: ${fr.eol.indexLfWorkCrlf} |`);
     if (fr.requiredPaths) {
       out.push(`| Von Selbsttests gelesene Pfade ausserhalb tools/ | ${fr.requiredPaths.length} geprüft, fehlend: ${fr.missingPaths.length}${fr.missingPaths.length ? ` — ${fr.missingPaths.join(", ")}` : ""} |`);
     }
@@ -424,27 +469,86 @@ export function renderMarkdown(d) {
 
 // ---------------------------------------------------------------- process helpers
 
+/** Short synchronous commands (git) without a time limit. */
 function run(cmd, args, options = {}) {
   const result = spawnSync(cmd, args, {
     cwd: options.cwd ?? root,
     encoding: "utf8",
     maxBuffer: 64 * 1024 * 1024,
     stdio: "pipe",
-    shell: options.shell ?? false,
+    shell: false,
     env: options.env,
-    ...(options.timeout ? { timeout: options.timeout } : {}),
   });
   return {
     ok: result.status === 0,
     status: result.status ?? -1,
-    pid: result.pid,
     stdout: (result.stdout ?? "").toString(),
     stderr: (result.stderr ?? "").toString(),
     error: result.error,
-    timedOut: result.error?.code === "ETIMEDOUT",
   };
 }
 const git = (args, options) => run("git", args, options);
+
+/**
+ * How to kill a whole process tree while it is still alive. Windows: `taskkill /T /F`
+ * on the live cmd.exe pid takes npm, node and vitest with it. POSIX: the child is
+ * spawned detached (own process group), so the negative pid kills the group.
+ */
+export function treeKillCommand(pid, platform = process.platform) {
+  if (platform === "win32") return { cmd: "taskkill", args: ["/PID", String(pid), "/T", "/F"] };
+  return { signal: "SIGKILL", target: -pid };
+}
+
+/**
+ * Long-running commands (npm ci, npm run …) with a time limit that kills the tree.
+ * `spawnSync` with `timeout` would only end the shell and leave node/vitest orphaned;
+ * a `taskkill` afterwards hits a dead pid. Here the timer fires while the tree is alive,
+ * kills it, and the promise resolves once the pipes close (or after a grace period).
+ */
+function runTree(cmd, args, { cwd, env, timeoutMs }) {
+  const win = process.platform === "win32";
+  return new Promise((done) => {
+    let stdout = "";
+    let stderr = "";
+    let timedOut = false;
+    let killNote = "";
+    let settled = false;
+    const child = spawn(cmd, args, {
+      cwd, env, stdio: ["ignore", "pipe", "pipe"], shell: win, detached: !win, windowsHide: true,
+    });
+    const finish = (status, error) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      clearTimeout(grace);
+      done({ ok: status === 0 && !timedOut, status, pid: child.pid, stdout, stderr, error, timedOut, killNote });
+    };
+    child.stdout.setEncoding("utf8");
+    child.stderr.setEncoding("utf8");
+    child.stdout.on("data", (d) => { stdout += d; });
+    child.stderr.on("data", (d) => { stderr += d; });
+    let grace;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      killNote = killTree(child);
+      // if orphans keep the pipes open, do not wait forever
+      grace = setTimeout(() => finish(-1, new Error("ETIMEDOUT")), 10_000);
+    }, timeoutMs);
+    child.on("error", (err) => finish(-1, err));
+    child.on("close", (code) => finish(code ?? -1, timedOut ? new Error("ETIMEDOUT") : undefined));
+  });
+}
+
+function killTree(child) {
+  const k = treeKillCommand(child.pid);
+  if (k.cmd) {
+    const r = spawnSync(k.cmd, k.args, { encoding: "utf8", stdio: "pipe", windowsHide: true });
+    try { child.kill("SIGKILL"); } catch { /* already gone */ }
+    return `${k.cmd} ${k.args.join(" ")}: ${r.status === 0 ? "Prozessbaum beendet" : `FEHLGESCHLAGEN (${(r.stderr || r.stdout || "").trim()}) — Task-Manager prüfen`}`;
+  }
+  try { process.kill(k.target, k.signal); return `kill ${k.signal} Prozessgruppe ${k.target}: beendet`; }
+  catch (err) { try { child.kill("SIGKILL"); } catch { /* gone */ } return `kill Prozessgruppe fehlgeschlagen (${err.message})`; }
+}
 
 function isOwnWorktreePath(path) {
   const fold = (p) => (process.platform === "win32" ? p.toLowerCase() : p);
@@ -532,7 +636,7 @@ function readJsonSafe(text) {
 
 // ---------------------------------------------------------------- main
 
-function main(argv) {
+async function main(argv) {
   const args = parseArgs(argv);
   const log = [];
   const data = {
@@ -633,7 +737,9 @@ function main(argv) {
       if (!existsSync(join(wt, "package.json"))) {
         fresh.status = "checkout-failed"; fresh.note += "kein package.json im Worktree";
       } else {
-        fresh.vendor = vendorOutsideCone(git(["ls-files", "--", "vendor"], { cwd: wt }).stdout);
+        // -t: only `H` entries are on disk; `S` (skip-worktree) entries are the sparse rest
+        fresh.vendor = vendorOutsideCone(git(["ls-files", "-t", "--", "vendor"], { cwd: wt }).stdout);
+        fresh.vendor.sampleOnDisk = fresh.vendor.sample.filter((p) => existsSync(join(wt, p))).length;
         fresh.vendorPresent = fresh.vendor.outside > 0;
         fresh.gitattributesPresent = existsSync(join(wt, ".gitattributes"));
         fresh.gitattributesMatches = fresh.gitattributesPresent && data.gitattributesText !== null
@@ -665,19 +771,22 @@ function main(argv) {
           else {
             st.install = depsChanged ? "npm ci (Dependencies geändert)" : "npm ci (Junction nicht möglich)";
             log.push(`Selbsttests: ${st.install}`);
-            const ci = run("npm", ["ci", "--no-audit", "--no-fund"], { cwd: wt, shell: process.platform === "win32", timeout: args.testTimeoutMin * 60_000 });
-            if (!ci.ok) { st.status = ci.timedOut ? "timeout" : "install-failed"; st.note = lines(ci.stderr).slice(-3).join(" | "); }
+            const ci = await runTree("npm", ["ci", "--no-audit", "--no-fund"], { cwd: wt, timeoutMs: args.testTimeoutMin * 60_000 });
+            if (!ci.ok) {
+              st.status = ci.timedOut ? "timeout" : "install-failed";
+              st.note = ci.timedOut ? `npm ci Zeitlimit ${args.testTimeoutMin} min; ${ci.killNote}` : lines(ci.stderr).slice(-3).join(" | ");
+            }
           }
           if (st.status === "not-run") {
             const started = Date.now();
             const env = { ...process.env }; delete env.NODE_TEST_CONTEXT;
-            const t = run("npm", ["run", args.script], { cwd: wt, shell: process.platform === "win32", timeout: args.testTimeoutMin * 60_000, env });
+            const t = await runTree("npm", ["run", args.script], { cwd: wt, timeoutMs: args.testTimeoutMin * 60_000, env });
             st.durationMs = Date.now() - started;
             const output = `${t.stdout}\n${t.stderr}`;
             st.tail = lines(output).slice(-12);
             if (t.timedOut) {
-              st.status = "timeout"; st.note = `Zeitlimit ${args.testTimeoutMin} min; auf Windows Reste im Task-Manager prüfen`;
-              if (process.platform === "win32" && t.pid) run("taskkill", ["/PID", String(t.pid), "/T", "/F"]);
+              // the tree was killed while alive (see runTree); the note says whether that worked
+              st.status = "timeout"; st.note = `Zeitlimit ${args.testTimeoutMin} min; ${t.killNote}`;
             } else {
               const summary = parseTestSummary(output, t.status);
               Object.assign(st, summary, { status: "ran", exitCode: t.status });
@@ -732,10 +841,8 @@ function writeReport(args, data) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  try {
-    process.exit(main(process.argv.slice(2)));
-  } catch (err) {
-    console.error(err.message);
-    process.exit(2);
-  }
+  main(process.argv.slice(2)).then(
+    (code) => process.exit(code),
+    (err) => { console.error(err.message); process.exit(2); },
+  );
 }
