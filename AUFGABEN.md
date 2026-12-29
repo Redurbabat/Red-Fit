@@ -127,6 +127,12 @@
       Mit laufender App messen, Hell + Dunkel, Bottom Nav normal/kompakt, gewählt, Tastatur-Fokus.
 - [ ] typecheck/lint/build für diese Runde wirklich ausführen und Zahlen melden.
       Erst danach ChatGPT «Tokens stehen, Build grün» melden.
+      Stand 2026-12-30: nur statisch geprüft, nicht gelaufen (Agent kann keine Befehle ausführen).
+      Statisch: alle Farb-Tokens in Seiten-TSX (`--on-accent`, `--media-bg`, `--accent-soft`,
+      `--accent-shadow`, `--text-soft`, `--text-muted`) sind in `tokens.css` definiert; Änderungen
+      sind reine String-Werte in `style`, also kein Typ-Risiko. Auszuführen:
+      `npm run typecheck`, `npm run lint`, `npm run build` — Fehlerzahl, Warnungszahl und
+      Bundle-Grösse hier eintragen.
 - [x] Rot-Hardcodes in Seiten-TSX auf Tokens: `TrainingPage.tsx:97`, `PlanListPage.tsx:30`,
       `OnboardingPage.tsx:106`/`:296` erledigt. Weiss/Schwarz-Hex auf `--on-accent`/`--media-bg`.
 - [ ] `WorkoutPage.tsx:80-81` Puls-Keyframe noch mit festem `rgba(239,68,68,…)`
