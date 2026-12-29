@@ -123,6 +123,29 @@ export function parseMergeTreeConflicts(stdout) {
   return paths.filter((l) => !/^[0-9a-f]{40,64}$/.test(l));
 }
 
+/**
+ * Interprets a `git merge-tree --write-tree --name-only` result.
+ * Exit 0 = clean, 1 = content conflicts, anything else = git could not merge at all
+ * (missing objects, old git, bad ref). The reason is kept so the table never says
+ * "unbekannt" silently. Pure, tested in pr-rohliste.selftest.mjs.
+ */
+export function interpretMergeTree(result) {
+  if (!result) return { conflict: null, conflictFiles: [], note: "merge-tree nicht ausgeführt" };
+  if (result.error) {
+    return { conflict: null, conflictFiles: [], note: `merge-tree nicht startbar: ${result.error.message ?? String(result.error)}` };
+  }
+  if (result.status === 0) return { conflict: false, conflictFiles: [], note: "" };
+  if (result.status === 1) {
+    return { conflict: true, conflictFiles: parseMergeTreeConflicts(result.stdout ?? ""), note: "" };
+  }
+  const detail = ((result.stderr ?? "").trim() || (result.stdout ?? "").trim()).split(/\r?\n/)[0] ?? "";
+  return {
+    conflict: null,
+    conflictFiles: [],
+    note: `merge-tree exit ${result.status}${detail ? `: ${detail}` : ""}`,
+  };
+}
+
 export function ageInDays(isoDate, now = new Date()) {
   if (!isoDate) return null;
   const then = new Date(isoDate);
@@ -221,12 +244,12 @@ function listRemoteBranches(base) {
     }));
 }
 
-function analyseItem(item, base, opts, gitSupportsMergeTree) {
+function analyseItem(item, base, opts, gitSupportsMergeTree, log) {
   const ref = `origin/${item.branch}`;
   const exists = git(["rev-parse", "--verify", "--quiet", `${ref}^{commit}`]);
   if (!exists.ok) {
     return { ...item, ref, missing: true, commits: [], files: [], classification: classifyFiles([]),
-      conflict: null, conflictFiles: [], shortstat: parseShortstat("") };
+      conflict: null, conflictFiles: [], conflictNote: "Branch fehlt", shortstat: parseShortstat("") };
   }
   const head = exists.stdout.trim();
   const log = git(["log", "--reverse", "--format=%H|%aI|%s", `${base}..${ref}`]);
@@ -237,13 +260,12 @@ function analyseItem(item, base, opts, gitSupportsMergeTree) {
   const files = lines(git(["diff", "--name-only", `${base}...${ref}`]).stdout);
   const shortstat = parseShortstat(git(["diff", "--shortstat", `${base}...${ref}`]).stdout);
 
-  let conflict = null;
-  let conflictFiles = [];
+  let merge = { conflict: null, conflictFiles: [], note: "git < 2.38, merge-tree --write-tree fehlt" };
   if (gitSupportsMergeTree) {
-    const mt = git(["merge-tree", "--write-tree", "--name-only", base, ref]);
-    if (mt.status === 0) conflict = false;
-    else if (mt.status === 1) { conflict = true; conflictFiles = parseMergeTreeConflicts(mt.stdout); }
+    merge = interpretMergeTree(git(["merge-tree", "--write-tree", "--name-only", base, ref]));
   }
+  if (merge.conflict === null) log.push(`Konflikt für ${ref} unbekannt: ${merge.note}`);
+  const { conflict, conflictFiles, note: conflictNote } = merge;
   const firstCommitDate = commits[0]?.date ?? item.createdAt;
   return {
     ...item,
@@ -256,6 +278,7 @@ function analyseItem(item, base, opts, gitSupportsMergeTree) {
     classification: classifyFiles(files),
     conflict,
     conflictFiles,
+    conflictNote,
     firstCommitDate,
     ageDays: ageInDays(firstCommitDate),
     lastCommitDate: commits.at(-1)?.date ?? null,
@@ -377,7 +400,7 @@ export function renderMarkdown(data) {
   out.push("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
   for (const it of items) {
     const c = it.classification;
-    const conflict = it.missing ? "Branch fehlt" : it.conflict === null ? "unbekannt" : it.conflict ? `JA (${it.conflictFiles.length})` : "nein";
+    const conflict = it.missing ? "Branch fehlt" : it.conflict === null ? `unbekannt (${it.conflictNote || "ohne Grund"})` : it.conflict ? `JA (${it.conflictFiles.length})` : "nein";
     out.push(`| ${it.number} | \`${it.branch}\` | ${it.title.replace(/\|/g, "\\|")}${it.isDraft ? " (Draft)" : ""} | ${it.ageDays ?? "?"} | ${it.commits.length} | ${conflict} | ${it.shortstat.files} (+${it.shortstat.insertions}/−${it.shortstat.deletions}) | ${yesNo(c.src)} | ${yesNo(c.storage)} | ${yesNo(c.vendor)} | ${yesNo(c.packageFiles)} | ${yesNo(c.gitattributes)} | ${it.containedIn?.length ? it.containedIn.map((n) => `#${n}`).join(", ") : "–"} | ${it.verify ? stageSummary(it.verify) : it.buildSkipReason ?? "–"} |`);
   }
   out.push("");
@@ -392,7 +415,7 @@ export function renderMarkdown(data) {
     if (it.missing) { out.push("- **Remote-Branch nicht gefunden** (nach fetch --prune)."); continue; }
     out.push(`- Erster Commit: ${it.firstCommitDate ?? "?"} · letzter: ${it.lastCommitDate ?? "?"} · ${it.behindBase} Commits hinter main`);
     if (mode === "pr") out.push(`- GitHub: mergeable=${it.githubMergeable}, state=${it.githubMergeState}`);
-    out.push(`- Konflikt (merge-tree): ${it.conflict === null ? "unbekannt" : it.conflict ? "JA" : "nein"}`);
+    out.push(`- Konflikt (merge-tree): ${it.conflict === null ? `unbekannt — ${it.conflictNote || "ohne Grund"}` : it.conflict ? "JA" : "nein"}`);
     if (it.conflictFiles.length) out.push(`  - Konfliktdateien: ${it.conflictFiles.map((f) => `\`${f}\``).join(", ")}`);
     if (it.classification.docsOnly) out.push("- Nur Doku/Markdown.");
     out.push(`- Commits (${it.commits.length}):`);
@@ -466,7 +489,7 @@ export function main(argv = process.argv.slice(2)) {
   if (!rawItems) rawItems = listRemoteBranches(opts.base);
   log.push(`${rawItems.length} ${mode === "pr" ? "offene PRs" : "Remote-Branches"} gefunden`);
 
-  const items = rawItems.map((it) => analyseItem(it, opts.base, opts, gitSupportsMergeTree));
+  const items = rawItems.map((it) => analyseItem(it, opts.base, opts, gitSupportsMergeTree, log));
   markContained(items);
 
   let baseVerify = null;
@@ -478,7 +501,7 @@ export function main(argv = process.argv.slice(2)) {
       if (it.missing) { it.buildSkipReason = "Branch fehlt"; continue; }
       if (it.commits.length === 0) { it.buildSkipReason = "keine eigenen Commits"; continue; }
       if (!it.classification.src) { it.buildSkipReason = "kein src/"; continue; }
-      if (it.conflict !== false) { it.buildSkipReason = it.conflict ? "Konflikt" : "Konflikt unbekannt"; continue; }
+      if (it.conflict !== false) { it.buildSkipReason = it.conflict ? "Konflikt" : `Konflikt unbekannt: ${it.conflictNote || "ohne Grund"}`; continue; }
       if (it.containedIn?.length) { it.buildSkipReason = `in #${it.containedIn[0]} enthalten`; continue; }
       if (built >= opts.maxBuild) { it.buildSkipReason = "max-build erreicht"; continue; }
       built += 1;

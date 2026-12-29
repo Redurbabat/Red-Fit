@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  ageInDays, classifyFiles, parseArgs, parseMergeTreeConflicts, parseShortstat,
+  ageInDays, classifyFiles, interpretMergeTree, parseArgs, parseMergeTreeConflicts, parseShortstat,
   renderMarkdown, renderStatusBlock,
 } from "./pr-rohliste.mjs";
 
@@ -44,6 +44,24 @@ test("parseMergeTreeConflicts returns only the conflicted paths", () => {
   ].join("\n");
   assert.deepEqual(parseMergeTreeConflicts(out), ["src/app/AppShell.tsx", "src/styles/tokens.css"]);
   assert.deepEqual(parseMergeTreeConflicts("abc\n"), []);
+});
+
+test("interpretMergeTree keeps the reason when git exits with neither 0 nor 1", () => {
+  assert.deepEqual(interpretMergeTree({ status: 0, stdout: "abc\n", stderr: "" }),
+    { conflict: false, conflictFiles: [], note: "" });
+  assert.deepEqual(interpretMergeTree({ status: 1, stdout: "abc\nsrc/a.ts\n\nCONFLICT", stderr: "" }),
+    { conflict: true, conflictFiles: ["src/a.ts"], note: "" });
+  const missing = interpretMergeTree({ status: 128, stdout: "",
+    stderr: "fatal: could not resolve 'origin/gone'\nmore" });
+  assert.equal(missing.conflict, null);
+  assert.deepEqual(missing.conflictFiles, []);
+  assert.equal(missing.note, "merge-tree exit 128: fatal: could not resolve 'origin/gone'");
+  const oldGit = interpretMergeTree({ status: 129, stdout: "usage: git merge-tree <base> <branch1> <branch2>", stderr: "" });
+  assert.match(oldGit.note, /merge-tree exit 129: usage/);
+  const notStartable = interpretMergeTree({ status: -1, stdout: "", stderr: "", error: new Error("ENOENT") });
+  assert.equal(notStartable.conflict, null);
+  assert.match(notStartable.note, /nicht startbar: ENOENT/);
+  assert.equal(interpretMergeTree(undefined).note, "merge-tree nicht ausgeführt");
 });
 
 test("ageInDays rounds to whole days and tolerates bad input", () => {
@@ -88,6 +106,16 @@ function sampleData(mode) {
       shortstat: { files: 0, insertions: 0, deletions: 0 },
       classification: classifyFiles([]), conflict: null, conflictFiles: [], containedIn: [],
       buildSkipReason: "Branch fehlt",
+    }, {
+      number: 13, branch: "feat/c", title: "Feature C", isDraft: false, url: "", author: "",
+      ref: "origin/feat/c", head: "def", missing: false,
+      commits: [{ sha: "0123456789abcdef", date: "2026-12-21T00:00:00Z", subject: "y" }],
+      files: ["src/c.ts"], shortstat: { files: 1, insertions: 1, deletions: 1 },
+      classification: classifyFiles(["src/c.ts"]), conflict: null, conflictFiles: [],
+      conflictNote: "merge-tree exit 128: fatal: could not resolve 'origin/feat/c'",
+      firstCommitDate: "2026-12-21T00:00:00Z", lastCommitDate: "2026-12-21T00:00:00Z",
+      ageDays: 8, behindBase: 0, containedIn: [],
+      buildSkipReason: "Konflikt unbekannt: merge-tree exit 128: fatal: could not resolve 'origin/feat/c'",
     }],
   };
 }
@@ -98,6 +126,9 @@ test("renderMarkdown marks PR vs branch mode and escapes table pipes", () => {
   assert.match(pr, /Feature \\\| A/);
   assert.match(pr, /typecheck ✓, lint ✗, tests –, build –/);
   assert.match(pr, /Branch fehlt/);
+  assert.match(pr, /\| unbekannt \(merge-tree exit 128: fatal: could not resolve 'origin\/feat\/c'\) \|/);
+  assert.match(pr, /Konflikt \(merge-tree\): unbekannt — merge-tree exit 128/);
+  assert.doesNotMatch(pr, /\| unbekannt \|/);
   const br = renderMarkdown(sampleData("branches"));
   assert.match(br, /Branch-Liste statt PR-Liste/);
 });
