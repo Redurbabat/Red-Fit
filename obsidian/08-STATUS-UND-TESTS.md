@@ -446,3 +446,10 @@ Tatsächlich ausgeführte Befehle: keine (Programmierer-Schritt ohne Befehlsausf
   5. Gegen die Messung abgleichen: 8 PRs, #17 enthält #11–#15 und #18, keine Konflikte, kein storage/. Abweichungen hier vermerken.
   6. Übersicht + Details als Text an ChatGPT (Teil 3). Nicht mergen, nicht schliessen, nicht kommentieren, nicht pushen, nichts löschen.
 - **Nicht geprüft:** ob `gh` installiert und angemeldet ist; ob `merge-tree --write-tree` auf diesem Git läuft; ob der Selbsttest grün ist; ob `git fetch` aus dem Loop-Worktree heraus (gemeinsames `.git`) ohne Rückfrage durchläuft. Red-UI entfällt, nichts Sichtbares gebaut.
+
+**Nachbesserung 2026-12-29 (Fehlerbehebung, wieder ohne Befehlsausführung):**
+
+- **Befund «diff --stat fehlt» behoben:** `analyseItem()` ruft jetzt `git diff --stat=400,300 main...origin/branch` (wie im Auftrag) statt `--shortstat`. Neuer reiner Helfer `parseDiffStat()` trennt Stat-Zeile je Datei und Summe. Der Detailblock je PR zeigt die Stat-Zeilen als Codeblock. Die Dateiliste kommt weiterhin aus `--name-only`, weil `--stat` lange Pfade kürzen kann.
+- **Umgebungsfragen prüfbar:** `node tools/pr-rohliste.mjs --check` meldet nur lesend Git-Version und ob `merge-tree --write-tree` (≥ 2.38) da ist, ob `gh` installiert und angemeldet ist, und `git worktree list`. Kein fetch, kein prune, kein Worktree. Helfer `gitSupportsWriteTree()` ersetzt die Inline-Versionsprüfung.
+- **Selbsttest:** 16 Testfälle (neu: `parseDiffStat`, `gitSupportsWriteTree`, `--check` in `parseArgs`, Stat-Block im Markdown). **Weiterhin nicht ausgeführt**, nur gelesen.
+- **Nicht behebbar in diesem Schritt:** Befunde 1 bis 3 und 5 brauchen Befehlsausführung (`worktree prune`, `fetch`, `gh pr list`, Skriptlauf, Selbsttest). Die Rohliste bleibt Platzhalter; Titel und Alter je PR liegen nirgends im Repo. Reihenfolge für den Lauf: `--check` → `npm run test:pr-rohliste` → `git worktree list`/`prune` → `node tools/pr-rohliste.mjs --no-build --no-build-base`.

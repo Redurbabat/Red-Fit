@@ -2,7 +2,8 @@
 /**
  * RED Fit — raw list of open PRs (or remote branches) compared against main.
  *
- * Run: node tools/pr-rohliste.mjs
+ * Run: node tools/pr-rohliste.mjs --check          (only: git version, gh, worktree list)
+ *      node tools/pr-rohliste.mjs
  *      node tools/pr-rohliste.mjs --no-fetch --no-build --no-build-base --no-status
  *      node tools/pr-rohliste.mjs --base origin/main --out .red-loop-anhang/pr-rohliste.md
  *
@@ -11,7 +12,7 @@
  *   2. git fetch --all --prune
  *   3. gh auth status      → gh pr list/view (PR list) or, as fallback,
  *                            refs/remotes/origin/* (clearly marked "Branch-Liste").
- *   4. per PR/branch: commits, age, diff stat, file list, merge-tree conflicts
+ *   4. per PR/branch: commits, age, `git diff --stat` (per-file lines + summary), file list, merge-tree conflicts
  *      (git < 2.38: fallback merge-base + shared file names = "möglicher Konflikt"),
  *      touched areas (src/, src/services/storage/ + migrations, vendor/, package*,
  *      .gitattributes), and whether another PR already contains all its commits.
@@ -49,10 +50,10 @@ const KNOWN_BUILDS_FILE = join(root, ".red-loop-anhang", "pr-build-messung.json"
 
 export function parseArgs(argv) {
   const opts = {
-    fetch: true, build: true, buildBase: true, status: true,
+    fetch: true, build: true, buildBase: true, status: true, check: false,
     base: "origin/main", out: DEFAULT_OUT, maxBuild: 20, maxFiles: 80,
   };
-  const usage = () => new Error("Usage: node tools/pr-rohliste.mjs [--no-fetch] [--no-build] [--no-build-base] [--no-status] [--base <ref>] [--out <file>] [--max-build <n>]");
+  const usage = () => new Error("Usage: node tools/pr-rohliste.mjs [--check] [--no-fetch] [--no-build] [--no-build-base] [--no-status] [--base <ref>] [--out <file>] [--max-build <n>]");
   // Returns the value after a flag; a missing value yields the usage error, not a TypeError.
   const value = (i) => {
     const v = argv[i + 1];
@@ -62,6 +63,7 @@ export function parseArgs(argv) {
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     switch (arg) {
+      case "--check": opts.check = true; break;
       case "--no-fetch": opts.fetch = false; break;
       case "--no-build": opts.build = false; break;
       case "--no-build-base": opts.buildBase = false; break;
@@ -112,6 +114,14 @@ function lines(text) {
   return text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
 }
 
+/** "git version 2.47.1.windows.1" → true when merge-tree --write-tree exists (≥ 2.38). Pure, tested. */
+export function gitSupportsWriteTree(versionText) {
+  const m = (versionText ?? "").match(/(\d+)\.(\d+)/);
+  if (!m) return false;
+  const [major, minor] = [Number(m[1]), Number(m[2])];
+  return major > 2 || (major === 2 && minor >= 38);
+}
+
 /** Path classification for one PR/branch. Pure, tested in pr-rohliste.selftest.mjs. */
 export function classifyFiles(files) {
   const has = (fn) => files.some(fn);
@@ -135,6 +145,22 @@ export function parseShortstat(text) {
     insertions: n(/(\d+) insertions?\(\+\)/),
     deletions: n(/(\d+) deletions?\(-\)/),
   };
+}
+
+/**
+ * Splits `git diff --stat` output (per Auftrag) into the per-file stat lines and
+ * the summary. The summary is the last non-empty line ("N files changed, …");
+ * everything before it is one line per file ("path | 12 +++---"). Binary files
+ * show "Bin" instead of a count and are kept as-is. Pure, tested.
+ */
+export function parseDiffStat(text) {
+  const all = lines(text);
+  if (all.length === 0) return { statLines: [], shortstat: parseShortstat("") };
+  const last = all.at(-1);
+  if (/\d+ files? changed/.test(last)) {
+    return { statLines: all.slice(0, -1), shortstat: parseShortstat(last) };
+  }
+  return { statLines: all, shortstat: parseShortstat("") };
 }
 
 /** Conflicted paths from `git merge-tree --write-tree --name-only` output (exit 1). */
@@ -325,8 +351,12 @@ function analyseItem(item, base, opts, gitSupportsMergeTree, log) {
     const [sha, date, ...subject] = l.split("|");
     return { sha, date, subject: subject.join("|") };
   });
+  // File list from --name-only (full paths, never abbreviated); stat lines per
+  // file and the summary from one `git diff --stat` call, as the Auftrag asks.
+  // --stat=<width>,<name-width> keeps long vendor/ paths readable instead of "…/x.js".
   const files = lines(git(["diff", "--name-only", `${base}...${ref}`]).stdout);
-  const shortstat = parseShortstat(git(["diff", "--shortstat", `${base}...${ref}`]).stdout);
+  const { statLines, shortstat } = parseDiffStat(
+    git(["diff", "--stat=400,300", `${base}...${ref}`]).stdout);
 
   let merge = { conflict: null, conflictFiles: [], note: "git < 2.38, merge-tree --write-tree fehlt" };
   let conflictMode = "merge-tree";
@@ -360,6 +390,7 @@ function analyseItem(item, base, opts, gitSupportsMergeTree, log) {
     missing: false,
     commits,
     files,
+    statLines,
     shortstat,
     classification: classifyFiles(files),
     conflict,
@@ -528,6 +559,14 @@ export function renderMarkdown(data) {
     out.push(`- Dateien (${it.files.length}):`);
     for (const f of it.files.slice(0, opts.maxFiles)) out.push(`  - \`${f}\``);
     if (it.files.length > opts.maxFiles) out.push(`  - … ${it.files.length - opts.maxFiles} weitere`);
+    if (it.statLines?.length) {
+      out.push(`- \`git diff --stat ${base}...${it.ref}\` (${it.shortstat.files} Dateien, +${it.shortstat.insertions}/−${it.shortstat.deletions}):`);
+      out.push("");
+      out.push("  ```");
+      for (const s of it.statLines.slice(0, opts.maxFiles)) out.push(`  ${s}`);
+      if (it.statLines.length > opts.maxFiles) out.push(`  … ${it.statLines.length - opts.maxFiles} weitere Zeilen`);
+      out.push("  ```");
+    }
     if (it.verify) {
       out.push(`- Prüflauf: **${it.verify.status}** — ${stageSummary(it.verify)} (${it.verify.install ?? ""})${it.verify.note ? ` · ${it.verify.note}` : ""}`);
     } else if (knownBuilds?.builds?.[it.branch]) {
@@ -566,8 +605,29 @@ export function renderStatusBlock(data) {
 
 // ---------------------------------------------------------------- main
 
+/**
+ * `--check`: answers the environment questions without touching anything
+ * (no fetch, no prune, no worktree). Prints git version, merge-tree support,
+ * gh presence/login and the current worktree list, then exits 0.
+ */
+function checkEnvironment() {
+  const out = [];
+  const gitVersion = git(["--version"]).stdout.trim() || "git nicht gefunden";
+  out.push(`${gitVersion} → merge-tree --write-tree ${gitSupportsWriteTree(gitVersion) ? "verfügbar (≥ 2.38)" : "FEHLT (< 2.38), Fallback merge-base"}`);
+  const auth = run("gh", ["auth", "status"]);
+  if (auth.error) out.push("gh: nicht installiert → Lauf liefert Branch-Liste statt PR-Liste");
+  else if (!auth.ok) out.push(`gh: installiert, aber nicht angemeldet (exit ${auth.status}) → Branch-Liste statt PR-Liste`);
+  else out.push("gh: installiert und angemeldet → PR-Liste");
+  const wt = git(["worktree", "list"]);
+  out.push(`git worktree list:\n${wt.stdout.trim() || "(leer)"}`);
+  out.push(`Eigene Worktree-Reste würden nur unter ${WORKTREE_DIR} entfernt.`);
+  console.log(out.join("\n"));
+  return out;
+}
+
 export function main(argv = process.argv.slice(2)) {
   const opts = parseArgs(argv);
+  if (opts.check) return { check: checkEnvironment() };
   const log = [];
   const generatedAt = new Date().toISOString();
 
@@ -582,11 +642,8 @@ export function main(argv = process.argv.slice(2)) {
   const baseHead = baseExists.stdout.trim();
 
   const gitVersion = git(["--version"]).stdout.trim();
-  const versionMatch = gitVersion.match(/(\d+)\.(\d+)/);
-  const gitSupportsMergeTree = versionMatch
-    ? Number(versionMatch[1]) > 2 || (Number(versionMatch[1]) === 2 && Number(versionMatch[2]) >= 38)
-    : false;
-  log.push(`${gitVersion} · merge-tree --write-tree ${gitSupportsMergeTree ? "verfügbar" : "NICHT verfügbar (Konflikt = unbekannt)"}`);
+  const gitSupportsMergeTree = gitSupportsWriteTree(gitVersion);
+  log.push(`${gitVersion} · merge-tree --write-tree ${gitSupportsMergeTree ? "verfügbar" : "NICHT verfügbar (Fallback merge-base = «möglicher Konflikt»)"}`);
 
   let mode = "branches";
   let rawItems = null;

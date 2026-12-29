@@ -3,9 +3,39 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  ageInDays, buildColumn, classifyFiles, conflictColumn, interpretMergeTree, isOwnWorktreePath,
-  overlappingFiles, parseArgs, parseMergeTreeConflicts, parseShortstat, renderMarkdown, renderStatusBlock,
+  ageInDays, buildColumn, classifyFiles, conflictColumn, gitSupportsWriteTree, interpretMergeTree,
+  isOwnWorktreePath, overlappingFiles, parseArgs, parseDiffStat, parseMergeTreeConflicts, parseShortstat,
+  renderMarkdown, renderStatusBlock,
 } from "./pr-rohliste.mjs";
+
+test("parseDiffStat splits git diff --stat into per-file lines and summary", () => {
+  const out = [
+    " src/a.ts                 |  4 ++--",
+    " src/services/storage/db.ts | 12 ++++++++++--",
+    " public/icon.png           | Bin 0 -> 1234 bytes",
+    " 3 files changed, 14 insertions(+), 4 deletions(-)",
+    "",
+  ].join("\n");
+  const r = parseDiffStat(out);
+  assert.equal(r.statLines.length, 3);
+  assert.match(r.statLines[0], /^src\/a\.ts\s+\|\s+4 \+\+--$/);
+  assert.match(r.statLines[2], /Bin 0 -> 1234 bytes/);
+  assert.deepEqual(r.shortstat, { files: 3, insertions: 14, deletions: 4 });
+  assert.deepEqual(parseDiffStat(""), { statLines: [], shortstat: { files: 0, insertions: 0, deletions: 0 } });
+  // No summary line (should not happen, but never crash or miscount)
+  const noSummary = parseDiffStat(" src/a.ts | 1 +\n");
+  assert.deepEqual(noSummary.statLines, ["src/a.ts | 1 +"]);
+  assert.equal(noSummary.shortstat.files, 0);
+});
+
+test("gitSupportsWriteTree needs git 2.38 or newer", () => {
+  assert.equal(gitSupportsWriteTree("git version 2.47.1.windows.1"), true);
+  assert.equal(gitSupportsWriteTree("git version 2.38.0"), true);
+  assert.equal(gitSupportsWriteTree("git version 2.37.3"), false);
+  assert.equal(gitSupportsWriteTree("git version 3.0.0"), true);
+  assert.equal(gitSupportsWriteTree(""), false);
+  assert.equal(gitSupportsWriteTree(undefined), false);
+});
 
 test("overlappingFiles returns PR files that main also changed since merge-base", () => {
   assert.deepEqual(overlappingFiles(["src/a.ts", "src/b.ts", "docs/x.md"], ["src/b.ts", "README.md"]), ["src/b.ts"]);
@@ -106,6 +136,8 @@ test("parseArgs handles flags and rejects unknown ones", () => {
   assert.equal(opts.build, false);
   assert.equal(opts.buildBase, true);
   assert.equal(opts.maxBuild, 3);
+  assert.equal(opts.check, false);
+  assert.equal(parseArgs(["--check"]).check, true);
   assert.throws(() => parseArgs(["--merge"]), /Unknown argument/);
 });
 
@@ -141,6 +173,7 @@ function sampleData(mode) {
       ref: "origin/feat/a", head: "abc", missing: false,
       commits: [{ sha: "abcdef0123456789", date: "2026-12-20T00:00:00Z", subject: "x" }],
       files: ["src/a.ts"], shortstat: { files: 1, insertions: 2, deletions: 0 },
+      statLines: ["src/a.ts | 2 ++"],
       classification: classifyFiles(["src/a.ts"]), conflict: false, conflictFiles: [],
       firstCommitDate: "2026-12-20T00:00:00Z", lastCommitDate: "2026-12-20T00:00:00Z",
       ageDays: 9, behindBase: 2, containedIn: [], githubMergeable: "MERGEABLE", githubMergeState: "CLEAN",
@@ -175,6 +208,11 @@ test("renderMarkdown marks PR vs branch mode and escapes table pipes", () => {
   assert.match(pr, /\| unbekannt \(merge-tree exit 128: fatal: could not resolve 'origin\/feat\/c'\) \|/);
   assert.match(pr, /Konflikt \(merge-tree\): unbekannt — merge-tree exit 128/);
   assert.doesNotMatch(pr, /\| unbekannt \|/);
+  // Per-file stat lines from `git diff --stat` appear in the details block.
+  assert.match(pr, /`git diff --stat origin\/main\.\.\.origin\/feat\/a` \(1 Dateien, \+2\/−0\):/);
+  assert.match(pr, /\n  src\/a\.ts \| 2 \+\+\n/);
+  // Item #13 has no statLines: no empty stat block is rendered for it.
+  assert.doesNotMatch(pr, /git diff --stat origin\/main\.\.\.origin\/feat\/c/);
   const br = renderMarkdown(sampleData("branches"));
   assert.match(br, /Branch-Liste statt PR-Liste/);
 });
