@@ -62,7 +62,9 @@
   --space-5: 20px;
   --space-6: 24px;
 
-  /* Type scale (UI text, body = md). */
+  /* Type scale (UI text, body = md).
+     --text-xs is below the 13px readability floor: only for secondary
+     meta text (badges, captions) — never for body text or buttons. */
   --text-xs: 12px;
   --text-sm: 13px;
   --text-md: 15px;
@@ -97,7 +99,9 @@
   --fit-glass-shadow: rgba(22, 26, 40, 0.16);
 
   /* Semantic colors darkened for >= 4.5:1 text contrast on white surfaces
-     (also used as text color, e.g. rest-timer "Pause vorbei!", warnings). */
+     (also used as text color, e.g. rest-timer "Pause vorbei!", warnings).
+     Deliberate deviation from the brief: #16a34a / #d97706 / #0284c7 only
+     reach ~3.3 / ~3.2 / ~4.1 : 1 on white, so the next darker shades are used. */
   --accent: #dc2626;  /* ~4.8:1 */
   --danger: #dc2626;  /* ~4.8:1 */
   --success: #15803d; /* ~5.0:1 */
