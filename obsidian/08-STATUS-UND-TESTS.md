@@ -286,7 +286,7 @@ Am Code dieses Worktrees bestätigt: `src/styles/components.css:20` und `:76` so
 |---|---|---|---|---|
 | #18 Fix-Teil (4 Dateien) | **übernehmen** | nein (Backup nur Testdatei) | ja | Macht main grün. Zuerst. |
 | #18 Feature-Teil (5 Dateien, 3 `src/`) | **warten** | nein laut Messung | nein, ungelesen | «RED ID» könnte Konto/Dienst sein; Dateiliste nötig. |
-| #11 `src/`-Teil (6 Dateien) | **umbauen** (gemeinsam beschlossen 2026-12-29, vorher «übernehmen») | nein | nur Datei für Datei | Repariert den `data-pressed`-Zweig der `:active`-Regeln; `mobile.css` berührt nur den Gedrückt-Zustand des Dock-Items, kein Layout- oder Farbwechsel. Je Datei siehe Spalte «umbauen: was davon» in der PR-Tabelle unten. Lint/Test erst zusammen mit #18 grün. |
+| #11 `src/`-Teil (6 Dateien) | **umbauen** (gemeinsam beschlossen 2026-12-29, vorher «übernehmen») | nein | nur Datei für Datei | Repariert den `data-pressed`-Zweig der `:active`-Regeln; `mobile.css` berührt nur den Gedrückt-Zustand des Dock-Items, kein Layout- oder Farbwechsel. Je Datei siehe Spalte «umbauen: was davon» in der PR-Tabelle unten; die Spalte ist bis zum Lauf von `tools/pr11-src-abgleich.mjs` eine ungemessene Vorhersage. Lint/Test erst zusammen mit #18 grün. |
 | #11 `vendor/`-Teil (19 Dateien) | **warten** | nein | nein | openGym-Produktpfad. |
 | #12 | **umbauen** | nein (openGym-Store) | nein | Quelle für Übernahmeliste Training; in `src/services/calculations/` neu bauen. |
 | #13 (Agent 04) | **umbauen** (beschlossen 2026-12-29; `src/`-Dateien einzeln prüfen, `vendor/`-Teil entfällt; Dateiprüfung weiterhin offen) | laut Messung nein (nichts unter `src/services/storage/`, keine Migration) | nicht beurteilbar | Urteil bewusst nicht gefällt: die 5 `src/`-Dateien konnten in diesem Lauf nicht gelesen werden (keine Befehlsausführung, Branch-Inhalt nur in Git-Objekten). Doku weist #13 dem openGym-iPhone-Pfad zu, das ersetzt die Dateiprüfung aber nicht. Befehle siehe «Offene Dateiprüfung» unten. |
@@ -383,7 +383,7 @@ Basis `main 0154d7b5`. Konflikt gemessen über `git merge-tree`; Stores/Migratio
 |---|---|---|---|---|---|---|---|---|---|
 | #18 Fix-Teil | `feat/red-id-home-web` | nicht gemessen | nicht gemessen | nein | ja, 4 Dateien (`setNotes.ts`, `vite.config.ts`, `vitest.setup.ts`, `photoBackupService.test.ts`) | nein (Backup nur Testdatei) | alles grün, 262 Tests | **übernehmen**, zuerst; macht main grün | – (ganz übernehmen) |
 | #18 Feature-Teil | `feat/red-id-home-web` | nicht gemessen | nicht gemessen | nein | ja, 3 von 5 Dateien | nein laut Messung | alles grün | **warten**; «RED ID» könnte Konto/Dienst sein, Dateiliste nötig | – |
-| #11 `src/`-Teil | `agent/redfit-02-red-morph-ui` | nicht gemessen | nicht gemessen | nein | ja, 6 Dateien | nein | grün/rot/rot/grün (wie main) | **umbauen** (beschlossen 2026-12-29, vorher «übernehmen»); Datei für Datei, `vendor/`-Teil entfällt; grün erst mit #18 | **noch nützlich:** `components.css` nur Selektor-Zeilen 20 und 76 (`\n` raus), `mobile.css` nur Zeile 104 (Gedrückt-Zustand, von der Dock-Sperre ausgenommen). **Überholt:** `Modal.tsx` `as const` (typecheck auf main grün, kein Effekt; mitnehmen optional). **Offen, erst lesen:** `Modal.test.tsx` (neu), `Button.test.tsx` (neu), `BottomNav.test.tsx` (erweitert; nur Gedrückt-Zustand-Fälle nützlich, Dock-Markup-Annahmen gegen heutigen Stand prüfen). Keine Datei ganz per `git show` übernehmen, nur Zeilen-Patch. Details im Abschnitt «#11 src/-Dateien gegen gemergtes #10». |
+| #11 `src/`-Teil | `agent/redfit-02-red-morph-ui` | nicht gemessen | nicht gemessen | nein | ja, 6 Dateien | nein | grün/rot/rot/grün (wie main) | **umbauen** (beschlossen 2026-12-29, vorher «übernehmen»); Datei für Datei, `vendor/`-Teil entfällt; grün erst mit #18 | **ungemessen, Lauf offen:** `npm run pr:11-abgleich` schreibt den Spaltentext aus dem echten Diff hierher (Abschnitt «#11 src/-Dateien gegen gemergtes #10»). Vorhersage bis dahin, kein Messwert: `components.css` Zeilen 20/76 und `mobile.css` Zeile 104 vermutlich noch nützlich (Selektor-Fix), `Modal.tsx` `as const` vermutlich überholt, `Modal.test.tsx`/`Button.test.tsx`/`BottomNav.test.tsx` ohne Urteil. Keine Datei ganz per `git show` übernehmen, bevor der Lauf die Zusatz-Hunks ausgewiesen hat. |
 | #11 `vendor/`-Teil | `agent/redfit-02-red-morph-ui` | nicht gemessen | nicht gemessen | nein | nein, 19 `vendor/`-Dateien | nein | – | **warten**; openGym-Produktpfad | – (entfällt) |
 | #12 | `agent/redfit-01-opengym-training` | nicht gemessen | nicht gemessen | nein | nein (13 von 14 `vendor/`) | nein; openGym-Store `useUI.js` liegt in `vendor/` | nicht geprüft | **umbauen**; Quelle für Übernahmeliste Training, neu in `src/services/calculations/` | siehe Übernahmeliste openGym → src/ (Recap, Challenges, SwipeCards, FocusView) |
 | #13 | `agent/redfit-04-ios-android` | nicht gemessen | nicht gemessen | nein | ja, 5 Dateien (Inhalt ungelesen) | nein laut Messung | alles grün, 263 Tests | **umbauen** (beschlossen 2026-12-29): `src/`-Dateien einzeln prüfen, `vendor/`-Teil entfällt; Doku weist #13 dem openGym-iPhone-Pfad zu | offen, die 5 `src/`-Dateien sind ungelesen (Befehle unter «Offene Dateiprüfung #13 und #17») |
@@ -607,21 +607,36 @@ Tatsächlich ausgeführte Befehle: keine (Programmierer-Schritt ohne Befehlsausf
 - **Nicht geprüft:** keine Befehle ausgeführt; `git ls-files -t`-Tags und `--eol`-Spaltenformat aus der Git-Doku; ob `taskkill /T` auf die `cmd.exe`-PID bei `shell: true` wirklich `npm.cmd → node → vitest` mitnimmt, ist aus der Windows-Doku angenommen, nicht gemessen.
 - **Dateien:** `tools/pr-gitattributes-massendiff.mjs`, `tools/pr-gitattributes-massendiff.selftest.mjs`, `obsidian/08-STATUS-UND-TESTS.md`.
 
-## 2026-12-29 — #11 src/-Dateien gegen gemergtes #10 (Agent Programmierer, statisch, Branch-Diff nicht gezogen)
+## 2026-12-29 — #11 src/-Dateien gegen gemergtes #10 (Messwerkzeug gebaut, Lauf offen; Vorhersage unten ist KEIN Messwert)
 
 ```text
-Datum: 2026-12-29
-Branch/Commit: red-loop/2d11ff5140 (Basis main nach Merge PR #10, HEAD 2befeeda)
+Datum: 2026-12-29 (Nachtrag nach Befund «FEHLER»: Kernaufgabe nicht ausgeführt)
+Branch/Commit: red-loop/2d11ff5140 (Basis main nach Merge PR #10, HEAD c8808801)
 Ziel: Die 6 src/-Dateien aus PR #11 (agent/redfit-02-red-morph-ui) je einzeln einordnen: schon in main, abweichend aber überholt, oder noch nützlich; Ergebnis in Spalte «umbauen: was davon».
-Dateien: obsidian/08-STATUS-UND-TESTS.md (nur diese Datei). Nichts gemergt, kein Code geändert.
-Tatsächlich ausgeführte Befehle: keine. Kein git fetch, kein git diff, kein git show. Der Branch liegt nur in komprimierten Git-Objekten und war ohne Befehl nicht lesbar.
+Dateien: tools/pr11-src-abgleich.mjs (neu), tools/pr11-src-abgleich.selftest.mjs (neu), package.json (2 Skripte), obsidian/08-STATUS-UND-TESTS.md. Nichts gemergt, kein src/-Code geändert.
+Tatsächlich ausgeführte Befehle: keine. Dieser Schritt läuft ohne Befehlsausführung; Lesezugriff ausserhalb des Worktrees (Hauptrepo .git, andere Ordner) ist gesperrt. Der Branch liegt nur in Git-Objekten und war nicht lesbar.
 ```
 
-**Sechste Datei:** `src/components/feedback/Modal.test.tsx`. Herkunft: die Rohliste nennt 6 `src/`-Dateien, der Auftrag fünf; Zeile «#11 gegen #10» oben nennt «neue Tests für Modal und Button», `Button.test.tsx` steht in der Liste, `Modal.test.tsx` fehlte. Im Worktree existiert weder `Modal.test.tsx` noch `Button.test.tsx` (Glob: nur `BottomNav.test.tsx` unter `src/components/`). Der Dateiname ist damit abgeleitet, nicht aus `git diff --name-only` gelesen.
+**Stand nach dem Befund (ehrlich):** Der Auftrag ist eine Messung (`git diff` über die sechs Dateien). Sie ist in diesem Schritt **nicht ausführbar** und wurde **nicht ausgeführt**. Was unten steht, ist eine statische Vorhersage aus dem main-Stand; sie darf **nicht** in die Spalte «umbauen: was davon» übernommen werden, solange der Lauf fehlt. Damit die Messung beim nächsten Lauf nicht wieder an Zeit oder Hand scheitert, gibt es jetzt ein Werkzeug, das genau den geforderten Vergleich ausführt und das Ergebnis fertig für die Spalte schreibt:
 
-**Herkunft der Urteile:** Jedes Urteil stammt aus dem Vergleich der Worktree-Dateien (Stand main nach #10) mit dem, was die Rohliste und die Messung über #11 sagen. Der echte Diff `origin/main...origin/agent/redfit-02-red-morph-ui -- src/` ist **nicht gelesen**. Was #11 in den sechs Dateien **zusätzlich** ändert, ist unbekannt; darum lautet die Mechanik überall «Zeilen-Patch von Hand, nie ganze Datei per `git show`».
+```
+npm run test:pr11-abgleich      # Selbsttest der reinen Helfer (node --test, kein git)
+npm run pr:11-abgleich          # fetch → gh pr view 11 → name-status → je Datei show/diff → Urteil
+node tools/pr11-src-abgleich.mjs --check     # nur: git, gh, Refs vorhanden?
+```
 
-| Datei | Stand main nach #10 (gelesen) | Urteil | Was davon, wie |
+Der Lauf schreibt `.red-loop-anhang/pr11-src-abgleich.gemessen.md` (+ `.json`) und hängt hier einen Block «#11 src/-Dateien gegen origin/main gemessen» an, dessen Zeile «Spalte «umbauen: was davon»» wörtlich in die PR-Tabelle gehört. So beantwortet das Werkzeug die vier Punkte des Befunds:
+
+1. **Kernaufgabe:** `git diff --name-status -M origin/main...origin/<branch> -- src/`, dann je Datei `git show` beider Seiten, `git diff --quiet base ref -- <Datei>` («schon in main» = identisch) und `git diff -U0 base...ref -- <Datei>`. Nur lesend, kein checkout, kein merge.
+2. **Urteil für alle Dateien, auch die drei Tests:** neue Testdateien werden auf ihre Markup-Marker (Klassen, Attribute, aria-Werte aus `querySelector`/`getAttribute`/`toHaveClass` …) geprüft und gegen die Komponente **auf main** gesucht. Alles gefunden → «noch nützlich»; etwas fehlt → «noch nützlich, anpassen» mit Liste der fehlenden Marker. Ein erweiterter Test (BottomNav) wird hunkweise geprüft: neue `it`-Blöcke gezählt, deren Marker gegen `BottomNav.tsx` auf main.
+3. **Sechste Datei:** kommt aus der gemessenen Dateiliste, nicht aus der Formulierung. Die fünf im Auftrag genannten Dateien sind im Werkzeug fest hinterlegt; jede weitere `src/`-Datei im Diff wird als «die sechste Datei aus der Rohliste» ausgewiesen, fehlende genannte Dateien ebenfalls.
+4. **Zusatzänderungen in CSS und Modal.tsx:** jeder Hunk wird getaggt: Selektor-Fix (wörtliches `\n` in zwei Zeilen getrennt), nur `as const`, schon in main, andere. Nur bei «0 andere» gibt es «noch nützlich» bzw. «überholt»; sonst «abweichend, Zusatz einzeln bewerten» mit den Hunk-Köpfen. Zusätzlich wird gemeldet, ob die Branch-Datei `GlassSurface` nicht kennt (Stand vor #10) und ob der Merge-Commit von #10 im Branch enthalten ist.
+
+**Sechste Datei (Vorhersage, nicht gemessen):** vermutlich `src/components/feedback/Modal.test.tsx`, abgeleitet aus «neue Tests für Modal und Button» in der Zeile «#11 gegen #10» oben. Im Worktree existiert weder `Modal.test.tsx` noch `Button.test.tsx`. Der Lauf ersetzt diese Vermutung durch die Dateiliste.
+
+**Herkunft der Vorhersage unten:** Vergleich der Worktree-Dateien (Stand main nach #10) mit dem, was Rohliste und Messung über #11 sagen. Der echte Diff ist **nicht gelesen**. Was #11 in den sechs Dateien zusätzlich ändert, ist unbekannt.
+
+| Datei | Stand main nach #10 (gelesen) | Urteil (Vorhersage, ungemessen) | Was davon, wie (Vorhersage) |
 |---|---|---|---|
 | `src/styles/components.css` | Zeile 20 `.btn:active,\n.btn[data-pressed="true"]`, Zeile 76 `.icon-btn:active,\n.icon-btn[data-pressed="true"]`. `\n` steht wörtlich im Selektor. Zeilen 663 bis 671 (reduced motion) sind korrekt. | **noch nützlich** | Nur die zwei Selektor-Zeilen: `\n` durch Zeilenumbruch ersetzen. Ursache: ein Tool hat `\n` als Text statt als Umbruch geschrieben; gleiche Ursache in `mobile.css`. Alles Weitere aus #11 an dieser Datei: unbekannt, erst im Diff lesen; Farben/Abstände wären gegen den GlassSurface-Stand nach #10 «überholt». |
 | `src/styles/mobile.css` | Zeile 104 `.bottom-nav__item:active,\n.bottom-nav__item[data-pressed="true"]`, gleicher Fehler. | **noch nützlich, nur diese Zeile** | Nur Zeile 104. Alle anderen Dock-Regeln in `mobile.css` sind bis Schritt 5 gesperrt (Eigener Entscheid, Tabelle oben); der Gedrückt-Zustand ist die ausdrücklich erlaubte Ausnahme. |
@@ -630,19 +645,10 @@ Tatsächlich ausgeführte Befehle: keine. Kein git fetch, kein git diff, kein gi
 | `src/components/ui/Button.test.tsx` (neu) | fehlt auf main. `Button.tsx` nutzt `usePress` (`data-pressed` bei Pointer/Space/Enter), Klassen `btn`, `btn--<variant>`, `btn--small`, `btn--auto`; `IconButton` mit `aria-label` und `icon-btn`. | **offen, Inhalt ungelesen; nützlich, falls er zum heutigen Markup passt** | Gleiche Prüfung wie bei `Modal.test.tsx`. Ein Test auf `data-pressed` ist nur mit echten Events (happy-dom) sinnvoll, nicht statisch. Prüfen, ob `vitest.setup.ts` nach dem #18-Fix die nötige Umgebung liefert. |
 | `src/components/layout/BottomNav.test.tsx` (erweitert) | 3 Fälle auf main: fünf Links mit Labels, `aria-current` inkl. `/progress` → `/body`, `data-dock-state="expanded"`. Rendert mit `renderToStaticMarkup`. | **teils überholt, teils nützlich** | Nützlich: Fälle zum Gedrückt-Zustand (`data-pressed` am `bottom-nav__item`, Tastatur Space/Enter). Überholt: jeder Fall, der ein anderes Dock-Markup annimmt als `nav[aria-label='Hauptnavigation']` mit `bottom-nav__inner`, `bottom-nav__selection`, `data-dock-state`, `data-active-index` (Stand #8/#10, `BottomNav.tsx` ist nicht unter den 6 Dateien, #11 ändert das Dock also nicht). Nur die zusätzlichen `it`-Blöcke einzeln übertragen, die drei bestehenden Fälle behalten. |
 
-**Zusammenfassung für die Spalte:** 2 Dateien noch nützlich (je 1 bis 2 Zeilen), 1 Datei überholt (optionaler Ein-Wort-Patch), 3 Testdateien offen bis zum Lesen; «schon in main» trifft auf keine zu. Kein Fall rechtfertigt eine ganze Dateiübernahme.
+**Zusammenfassung der Vorhersage (kein Messwert):** 2 Dateien vermutlich noch nützlich (je 1 bis 2 Zeilen), 1 vermutlich überholt, 3 Testdateien ohne Urteil, weil ungelesen. Die Spalte «umbauen: was davon» in der PR-Tabelle trägt deshalb den Vermerk «ungemessen» und wird erst durch den Lauf gefüllt.
 
-**Befehle für den bestätigenden Lauf (im Projektordner, nur lesend, nicht gelaufen):**
+**Erwartung an den Lauf, damit man Abweichungen erkennt:** die Dateiliste hat 6 Einträge, davon 5 genannt und 1 sechste; `components.css` und `mobile.css` zeigen nur Selektor-Fix-Hunks (sonst «einzeln bewerten»); `Modal.tsx` nur den `as const`-Hunk; die drei Tests bekommen über die Marker ein Urteil. Zeigt der Lauf etwas anderes, gilt der Lauf.
 
-```
-git fetch origin --prune
-git diff --name-only origin/main...origin/agent/redfit-02-red-morph-ui -- src/
-git diff origin/main...origin/agent/redfit-02-red-morph-ui -- src/styles/components.css src/styles/mobile.css src/components/feedback/Modal.tsx
-git show origin/agent/redfit-02-red-morph-ui:src/components/feedback/Modal.test.tsx
-git show origin/agent/redfit-02-red-morph-ui:src/components/ui/Button.test.tsx
-git diff origin/main...origin/agent/redfit-02-red-morph-ui -- src/components/layout/BottomNav.test.tsx
-```
+**Werkzeug, Grenzen:** Marker-Prüfung ist Textsuche in der Komponente auf main, keine DOM-Prüfung; dynamisch gebaute Klassen (`btn--${variant}`) werden als «nur als Präfix gefunden» gemeldet, nicht als fehlend; `aria-current`, `page` und `href` gelten als Framework-Marker (react-router) und zählen als gefunden. Kein Vitest-Lauf, keine Bilder. Selbsttest deckt alle reinen Helfer ab (Parser für name-status und Unified Diff, Hunk-Tags, Marker, Urteil je Fall, Spaltentext, Report-Wortlaut), ist in diesem Schritt aber **nicht gelaufen** (statisch geprüft, nicht ausgeführt).
 
-Erwartung: `--name-only` liefert genau die 6 Namen oben; die drei CSS-/TSX-Diffs enthalten nur die genannten Zeilen (sonst Zusatz einzeln bewerten). Abweichungen hier eintragen und die Spalte «umbauen: was davon» anpassen.
-
-**Nicht geprüft:** echter Branch-Diff und Inhalt der drei Testdateien; ob die Tests aus #11 auf dem heutigen main grün laufen (Messung: #11 rot «wie main», also dieselben 6 `photoBackupService`-Fehler, kein eigener roter Test erkennbar, aber nicht belegt); ob `\n` im Browser wirklich wie beschrieben wirkt (Syntax-Ableitung, kein Screenshot); Merge-Base von #11 (vor oder nach #10). Red-UI entfällt, nichts Sichtbares gebaut.
+**Nicht geprüft:** echter Branch-Diff und Inhalt der drei Testdateien; ob die Tests aus #11 auf dem heutigen main grün laufen; ob `\n` im Browser wirklich wie beschrieben wirkt; Merge-Base von #11 (vor oder nach #10, der Lauf misst es); Selbsttest und Werkzeug nicht ausgeführt. Red-UI entfällt, nichts Sichtbares gebaut.
