@@ -2,6 +2,12 @@ import { Component, type ErrorInfo, type ReactNode } from "react";
 
 interface ErrorBoundaryProps {
   children: ReactNode;
+  /**
+   * Optional inline fallback (e.g. route level). Receives a reset callback
+   * that clears the error and remounts the children. Without it the boundary
+   * renders the global full-screen fallback.
+   */
+  fallback?: (reset: () => void) => ReactNode;
 }
 
 interface ErrorBoundaryState {
@@ -27,8 +33,13 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     });
   };
 
+  private reset = () => {
+    this.setState({ error: null });
+  };
+
   render() {
     if (!this.state.error) return this.props.children;
+    if (this.props.fallback) return this.props.fallback(this.reset);
     return (
       <div className="app-shell">
         <div className="app-shell__content app-shell__content--full">
@@ -41,7 +52,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
               <button
                 type="button"
                 className="btn btn--primary"
-                onClick={() => this.setState({ error: null })}
+                onClick={this.reset}
               >
                 Erneut versuchen
               </button>

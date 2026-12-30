@@ -1,6 +1,7 @@
 import { lazy, Suspense, type ReactNode } from "react";
-import { createBrowserRouter, createHashRouter, Navigate } from "react-router-dom";
-import { LoadingState } from "../components/feedback/states";
+import { createBrowserRouter, createHashRouter, Navigate, useLocation } from "react-router-dom";
+import { ErrorBoundary } from "../components/feedback/ErrorBoundary";
+import { ErrorState, LoadingState } from "../components/feedback/states";
 import { getPlatform, shouldUseHashRouter } from "../core/platform/platform";
 import { AppShell } from "./AppShell";
 import { StartRedirect } from "./StartRedirect";
@@ -36,8 +37,29 @@ const PrivacyPage = lazy(() => import("../features/more/PrivacyPage"));
 const AboutPage = lazy(() => import("../features/more/AboutPage"));
 const ThreeDDemoPage = lazy(() => import("../features/more/ThreeDDemoPage"));
 
+/**
+ * Route-level boundary: a failing query (useLiveQuery rethrows in render)
+ * replaces only the page, never the shell or the bottom nav. The key resets
+ * the boundary on navigation; "Erneut versuchen" remounts the page so the
+ * live queries subscribe again. The global ErrorBoundary in providers.tsx
+ * stays as the last resort.
+ */
+function Page({ children }: { children: ReactNode }) {
+  const { pathname } = useLocation();
+  return (
+    <ErrorBoundary
+      key={pathname}
+      fallback={(reset) => (
+        <ErrorState text="Diese Seite konnte nicht geladen werden." onRetry={reset} />
+      )}
+    >
+      <Suspense fallback={<LoadingState rows={4} />}>{children}</Suspense>
+    </ErrorBoundary>
+  );
+}
+
 function page(node: ReactNode): ReactNode {
-  return <Suspense fallback={<LoadingState rows={4} />}>{node}</Suspense>;
+  return <Page>{node}</Page>;
 }
 
 const routes = [
