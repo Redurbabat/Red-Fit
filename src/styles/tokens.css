@@ -72,6 +72,7 @@
   --text-md: 15px;
   --text-lg: 17px;
   --text-xl: 22px;
+  --text-2xl: 26px; /* page titles, desktop brand */
 
   /* Accent/danger used as small TEXT need more contrast than fills/icons.
      #f87171: ~6.8:1 on --bg, ~5.0:1 on --surface-3 (toast).
