@@ -124,7 +124,7 @@ export default function FoodListPage() {
             text={
               trimmedQuery === ""
                 ? "Lege dein erstes Lebensmittel an, um Mahlzeiten zu erfassen."
-                : `Für „${trimmedQuery}“ gibt es keinen Treffer.`
+                : `Für „${trimmedQuery}“ wurde nichts gefunden.`
             }
             action={{
               label: "Lebensmittel erstellen",

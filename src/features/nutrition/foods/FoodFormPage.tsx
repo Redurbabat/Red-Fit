@@ -253,9 +253,9 @@ export default function FoodFormPage() {
       <>
         <PageHeader title="Lebensmittel" back />
         <EmptyState
-          title="Lebensmittel nicht gefunden."
-          text="Der Eintrag existiert nicht mehr."
-          action={{ label: "Zur Liste", onClick: () => navigate("/nutrition/foods") }}
+          title="Lebensmittel nicht gefunden"
+          text="Es wurde vielleicht gelöscht. Erfasste Mahlzeiten behalten ihre Werte."
+          action={{ label: "Lebensmittelliste öffnen", onClick: () => navigate("/nutrition/foods") }}
         />
       </>
     );
