@@ -274,8 +274,8 @@ export default function NutritionPage() {
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
-          gap: 8,
-          marginBottom: 14,
+          gap: "var(--space-2)",
+          marginBottom: "var(--space-4)",
         }}
       >
         <IconButton
@@ -300,7 +300,7 @@ export default function NutritionPage() {
         {goal === null || mealLogs === undefined ? (
           <LoadingState rows={2} />
         ) : goal ? (
-          <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 12 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)", marginTop: "var(--space-3)" }}>
             <MacroBar
               label="Kalorien"
               current={totals.kcal}
@@ -342,7 +342,7 @@ export default function NutritionPage() {
           />
         )}
         {mealLogs !== undefined && uncertainty.uncertainEntries > 0 ? (
-          <p style={{ marginTop: 14, color: "var(--text-muted)", fontSize: 13 }}>
+          <p style={{ marginTop: "var(--space-4)", color: "var(--text-muted)", fontSize: 13 }}>
             {uncertainty.uncertainEntries} geschätzte Mengen:
             rechnerische Unschärfe von ungefähr ±{Math.round(uncertainty.caloriesSigma)} kcal.
             Diese Orientierung berücksichtigt keine Fehler der Nährwertangaben.
@@ -374,7 +374,7 @@ export default function NutritionPage() {
             display: "flex",
             alignItems: "baseline",
             justifyContent: "space-between",
-            gap: 10,
+            gap: "var(--space-3)",
           }}
         >
           <span style={cardLabelStyle}>Wasser</span>
@@ -385,11 +385,11 @@ export default function NutritionPage() {
           </span>
         </div>
         {waterTargetMl > 0 ? (
-          <div style={{ marginTop: 10 }}>
+          <div style={{ marginTop: "var(--space-3)" }}>
             <ProgressBar fraction={waterTotalMl / waterTargetMl} color="var(--water)" />
           </div>
         ) : null}
-        <div style={{ display: "flex", gap: 8, marginTop: 14, flexWrap: "wrap" }}>
+        <div style={{ display: "flex", gap: "var(--space-2)", marginTop: "var(--space-4)", flexWrap: "wrap" }}>
           <Button variant="secondary" small onClick={() => void addWater(250)}>
             +250 ml
           </Button>
@@ -444,7 +444,7 @@ export default function NutritionPage() {
       >
         {editing ? (
           <>
-            <p style={{ fontSize: 14, color: "var(--text-muted)", marginBottom: 12 }}>
+            <p style={{ fontSize: 14, color: "var(--text-muted)", marginBottom: "var(--space-3)" }}>
               {mealTypeLabels[editing.mealType]} ·{" "}
               {isToday ? "Heute" : formatDateGerman(selectedDate)}
             </p>
@@ -463,7 +463,7 @@ export default function NutritionPage() {
               )}
             </Field>
             {editing.entry.weighedAs === "cooked" ? (
-              <p style={{ fontSize: 13, color: "var(--text-muted)", marginTop: 8 }}>
+              <p style={{ fontSize: 13, color: "var(--text-muted)", marginTop: "var(--space-2)" }}>
                 Gekocht gewogen · gespeicherter Umrechnungsfaktor{" "}
                 {editing.entry.cookingYieldFactor?.toLocaleString("de-DE", {
                   maximumFractionDigits: 2,
@@ -472,7 +472,7 @@ export default function NutritionPage() {
               </p>
             ) : null}
             <EntryPreview entry={editing.entry} food={editing.food} amountInput={amountInput} />
-            <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 16 }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)", marginTop: "var(--space-4)" }}>
               <Button onClick={() => void saveEntryAmount()}>Speichern</Button>
               <Button variant="danger" onClick={() => setConfirmDeleteOpen(true)}>
                 <Trash2 size={18} aria-hidden="true" />
@@ -512,14 +512,14 @@ export default function NutritionPage() {
             />
           )}
         </Field>
-        <div style={{ marginTop: 12 }}>
+        <div style={{ marginTop: "var(--space-3)" }}>
           <Button onClick={() => void submitCustomWater()}>Hinzufügen</Button>
         </div>
-        <p style={{ ...cardLabelStyle, marginTop: 18 }}>
+        <p style={{ ...cardLabelStyle, marginTop: "var(--space-5)" }}>
           Einträge {isToday ? "heute" : `am ${formatDateGerman(selectedDate)}`}
         </p>
         {sortedWaterLogs.length === 0 ? (
-          <p style={{ fontSize: 14, color: "var(--text-soft)", marginTop: 8 }}>
+          <p style={{ fontSize: 14, color: "var(--text-soft)", marginTop: "var(--space-2)" }}>
             Noch kein Wasser eingetragen.
           </p>
         ) : (
@@ -564,7 +564,7 @@ function MealSection({ type, log, onAdd, onEntryClick }: MealSectionProps) {
           display: "flex",
           alignItems: "baseline",
           justifyContent: "space-between",
-          gap: 10,
+          gap: "var(--space-3)",
         }}
       >
         <span style={cardLabelStyle}>{mealTypeLabels[type]}</span>
@@ -573,7 +573,7 @@ function MealSection({ type, log, onAdd, onEntryClick }: MealSectionProps) {
         ) : null}
       </div>
       {entries.length > 0 ? (
-        <div style={{ marginTop: 2 }}>
+        <div style={{ marginTop: "var(--space-1)" }}>
           {log &&
             entries.map((entry) => (
               <button
@@ -599,11 +599,11 @@ function MealSection({ type, log, onAdd, onEntryClick }: MealSectionProps) {
             ))}
         </div>
       ) : (
-        <p style={{ fontSize: 14, color: "var(--text-soft)", marginTop: 8 }}>
+        <p style={{ fontSize: 14, color: "var(--text-soft)", marginTop: "var(--space-2)" }}>
           Noch nichts eingetragen.
         </p>
       )}
-      <div style={{ marginTop: 10 }}>
+      <div style={{ marginTop: "var(--space-3)" }}>
         <Button variant="ghost" small autoWidth onClick={onAdd}>
           <Plus size={16} aria-hidden="true" />
           Hinzufügen
@@ -638,7 +638,7 @@ function EntryPreview({
   if (amountG <= 0) return null;
   const n = food ? buildEntryNutrition(food, amountG) : scaleSnapshot(entry, amountG);
   return (
-    <p style={{ fontSize: 14, color: "var(--text-muted)", marginTop: 4 }}>
+    <p style={{ fontSize: 14, color: "var(--text-muted)", marginTop: "var(--space-1)" }}>
       {formatKcal(n.kcal)} · {formatGrams(n.protein)} Protein · {formatGrams(n.carbs)} KH ·{" "}
       {formatGrams(n.fat)} Fett
     </p>

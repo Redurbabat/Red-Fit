@@ -165,7 +165,7 @@ export default function TodayPage() {
 
       {activeWorkout ? (
         <Card style={{ borderColor: "var(--accent)" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 14 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)", marginBottom: "var(--space-4)" }}>
             <Dumbbell size={26} color="var(--accent)" aria-hidden="true" />
             <div style={{ minWidth: 0 }}>
               <p style={{ fontWeight: 700 }}>Du hast ein laufendes Training</p>
@@ -204,7 +204,7 @@ export default function TodayPage() {
         {goal === null ? (
           <LoadingState rows={2} />
         ) : goal ? (
-          <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 12 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)", marginTop: "var(--space-3)" }}>
             <MacroBar
               label="Kalorien"
               current={totals.kcal}
@@ -253,7 +253,7 @@ export default function TodayPage() {
             display: "flex",
             alignItems: "baseline",
             justifyContent: "space-between",
-            gap: 10,
+            gap: "var(--space-3)",
           }}
         >
           <span style={cardLabelStyle}>Wasser</span>
@@ -264,14 +264,14 @@ export default function TodayPage() {
           </span>
         </div>
         {waterTargetMl > 0 ? (
-          <div style={{ marginTop: 10 }}>
+          <div style={{ marginTop: "var(--space-3)" }}>
             <ProgressBar
               fraction={waterTotalMl / waterTargetMl}
               color="var(--water)"
             />
           </div>
         ) : null}
-        <div style={{ display: "flex", gap: 8, marginTop: 14, flexWrap: "wrap" }}>
+        <div style={{ display: "flex", gap: "var(--space-2)", marginTop: "var(--space-4)", flexWrap: "wrap" }}>
           <Button variant="secondary" small onClick={() => void addWater(250)}>
             +250 ml
           </Button>
@@ -298,10 +298,10 @@ export default function TodayPage() {
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
-            gap: 12,
+            gap: "var(--space-3)",
           }}
         >
-          <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-1)", minWidth: 0 }}>
             <span style={cardLabelStyle}>Gewicht</span>
             <span style={{ fontSize: 22, fontWeight: 700 }}>
               {latestWeight === null
@@ -322,7 +322,7 @@ export default function TodayPage() {
         </div>
       </Card>
 
-      <div className="stat-grid" style={{ marginTop: 14 }}>
+      <div className="stat-grid" style={{ marginTop: "var(--space-4)" }}>
         <StatCard
           label="Trainingswochen-Streak"
           value={streak === 1 ? "1 Woche" : `${streak} Wochen`}
@@ -384,7 +384,7 @@ export default function TodayPage() {
             />
           )}
         </Field>
-        <div style={{ display: "flex", gap: 10, marginTop: 16 }}>
+        <div style={{ display: "flex", gap: "var(--space-3)", marginTop: "var(--space-4)" }}>
           <Button onClick={() => void submitCustomWater()}>Hinzufügen</Button>
         </div>
       </BottomSheet>
@@ -404,7 +404,7 @@ export default function TodayPage() {
             />
           )}
         </Field>
-        <div style={{ display: "flex", gap: 10, marginTop: 16 }}>
+        <div style={{ display: "flex", gap: "var(--space-3)", marginTop: "var(--space-4)" }}>
           <Button onClick={() => void submitWeight()}>Speichern</Button>
         </div>
       </BottomSheet>
@@ -470,8 +470,8 @@ function TodayWorkoutCard({
   return (
     <Card>
       <span style={cardLabelStyle}>Training</span>
-      <p style={{ fontSize: 20, fontWeight: 700, marginTop: 4 }}>{session.name}</p>
-      <p style={{ fontSize: 14, color: "var(--text-muted)", marginTop: 2, marginBottom: 14 }}>
+      <p style={{ fontSize: 20, fontWeight: 700, marginTop: "var(--space-1)" }}>{session.name}</p>
+      <p style={{ fontSize: 14, color: "var(--text-muted)", marginTop: "var(--space-1)", marginBottom: "var(--space-4)" }}>
         {exerciseCount} {exerciseCount === 1 ? "Übung" : "Übungen"} · ca. {minutes} Min
       </p>
       {hasActiveWorkout ? (
