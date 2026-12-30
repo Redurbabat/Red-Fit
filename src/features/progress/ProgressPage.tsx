@@ -242,21 +242,21 @@ export default function ProgressPage() {
               hint="seit letzter Messung"
             />
           </div>
-          <Card style={{ marginTop: 10 }}>
+          <Card style={{ marginTop: "var(--space-3)" }}>
             <span style={{ fontSize: 13, fontWeight: 600, color: "var(--text-muted)" }}>
               Gewichtsverlauf
             </span>
             {weightPoints.length >= 2 ? (
-              <div style={{ marginTop: 10 }}>
+              <div style={{ marginTop: "var(--space-3)" }}>
                 <WeightChart points={weightPoints} />
               </div>
             ) : (
-              <p style={{ fontSize: 14, color: "var(--text-muted)", marginTop: 8 }}>
+              <p style={{ fontSize: 14, color: "var(--text-muted)", marginTop: "var(--space-2)" }}>
                 Ab zwei Gewichtseinträgen siehst du hier deinen Verlauf.
               </p>
             )}
           </Card>
-          <div style={{ marginTop: 12 }}>
+          <div style={{ marginTop: "var(--space-3)" }}>
             <Button variant="secondary" onClick={() => navigate("/progress/body")}>
               Körperwerte
             </Button>
@@ -297,11 +297,11 @@ export default function ProgressPage() {
               value={formatDurationLong(trainingStats.avgDurationSeconds)}
             />
           </div>
-          <div className="stat-card" style={{ marginTop: 10 }}>
+          <div className="stat-card" style={{ marginTop: "var(--space-3)" }}>
             <span className="stat-card__label">Trainingswochen-Streak</span>
             <span
               className="stat-card__value"
-              style={{ display: "flex", alignItems: "center", gap: 8 }}
+              style={{ display: "flex", alignItems: "center", gap: "var(--space-2)" }}
             >
               <Flame size={22} color="var(--accent-2)" aria-hidden="true" />
               {weekStreak} {weekStreak === 1 ? "Woche" : "Wochen"}
@@ -310,9 +310,9 @@ export default function ProgressPage() {
               Wochen in Folge mit mindestens einem Training
             </span>
           </div>
-          <Card style={{ marginTop: 10 }}>
+          <Card style={{ marginTop: "var(--space-3)" }}>
             <span className="stat-card__label">Aktivität</span>
-            <div style={{ marginTop: 10 }}>
+            <div style={{ marginTop: "var(--space-3)" }}>
               <TrainingHeatmap logs={completedLogs} />
             </div>
           </Card>
@@ -322,7 +322,7 @@ export default function ProgressPage() {
       {topExercises.length > 0 ? (
         <>
           <SectionHeader title="Kraft" />
-          <Card style={{ paddingTop: 4, paddingBottom: 4 }}>
+          <Card style={{ paddingTop: "var(--space-1)", paddingBottom: "var(--space-1)" }}>
             {topExercises.map((exercise) => (
               <div key={exercise.exerciseId} className="list-row">
                 <div className="list-row__body">
@@ -344,12 +344,12 @@ export default function ProgressPage() {
           {records.map((record) => (
             <Card
               key={record.exerciseId}
-              style={{ display: "flex", alignItems: "center", gap: 12 }}
+              style={{ display: "flex", alignItems: "center", gap: "var(--space-3)" }}
             >
               <Trophy size={22} color="var(--carbs)" aria-hidden="true" />
               <div style={{ minWidth: 0 }}>
                 <p style={{ fontWeight: 600 }}>{record.exerciseName}</p>
-                <p style={{ fontSize: 14, color: "var(--text-muted)", marginTop: 2 }}>
+                <p style={{ fontSize: 14, color: "var(--text-muted)", marginTop: "var(--space-1)" }}>
                   {formatKg(record.maxWeightKg)} × {record.maxRepsAtMaxWeight}
                 </p>
               </div>
@@ -381,7 +381,7 @@ export default function ProgressPage() {
               value={formatGrams(nutritionAverages.avgProtein)}
             />
           </div>
-          <p style={{ fontSize: 13, color: "var(--text-soft)", marginTop: 8 }}>
+          <p style={{ fontSize: 13, color: "var(--text-soft)", marginTop: "var(--space-2)" }}>
             Basierend auf {nutritionAverages.daysWithLogs}{" "}
             {nutritionAverages.daysWithLogs === 1 ? "Tag" : "Tagen"} mit Einträgen.
           </p>
