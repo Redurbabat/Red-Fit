@@ -77,3 +77,20 @@
 .rounded-md { border-radius: var(--radius-md); }
 .rounded-lg { border-radius: var(--radius-lg); }
 .rounded-xl { border-radius: var(--radius-xl); }
+
+/*
+ * Visually hidden: text stays in the accessibility tree (screen readers,
+ * live regions) but takes no visible space. Exception to the "no fixed
+ * pixel values" rule above: 1px is the standard, required size.
+ */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
