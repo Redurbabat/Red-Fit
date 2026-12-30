@@ -193,3 +193,40 @@ Rechnung aus `mobile.css` und `components.css` (alle Werte über `--safe-bottom`
   wartet, gibt es im Code. Die Bilder zählen nicht. RED UI bleibt **nicht OK**, bis der Lauf oben mit
   `--vorher` gelaufen ist und die 40 Bilder angesehen sind.
 - Offen: Bottom Nav «kompakt» ist im Modul nicht eingestellt; kompakt fehlt im Lauf noch.
+
+## Schriftgrössen der fünf Hauptseiten auf Tokens — Stand 2026-12-30
+
+Status: **geprüft, nicht gelaufen.** typecheck, lint und build hat der Agent nicht ausgeführt.
+Grep: in Today, Training, Nutrition und Progress steht bei `fontSize` in style-Objekten keine Zahl mehr.
+MorePage hatte schon vorher keine. Übrig sind nur die SVG-Attribute `ProgressPage.tsx:104/114/137/144`
+(`fontSize={12}`, bleiben absichtlich so).
+
+### Bilder: warum sie «RED Fit lädt …» zeigten
+- Ursache: Das `--vorher`-Modul `scripts/red-ui/hauptseiten.mjs` hat nur geprüft, ob `#root` ein Kind hat.
+  Der Ladetext `<p class="boot-fallback">` aus `index.html` ist selbst so ein Kind. Die Prüfung war also
+  schon beim Ladebildschirm erfüllt.
+- Behoben: Das Modul wartet jetzt, bis `.boot-fallback` weg ist, `.app-shell` und `nav.bottom-nav` da sind
+  und in `.app-shell__content` kein `.skeleton` mehr steht. Sonst bricht es mit einer Meldung ab.
+  `/more` ist dazugekommen (vorher fehlte die fünfte Hauptseite).
+- `scripts/red-ui-hauptseiten.mjs`: kam in dieser Runde als zweites Wartemodul dazu, ist ein Werkzeug und
+  ändert nichts an der Oberfläche. Es ist jetzt nur noch ein Verweis auf `scripts/red-ui/hauptseiten.mjs`,
+  damit es nicht zwei Fassungen gibt.
+- [ ] Lauf ausführen und Bilder ansehen (noch nicht gelaufen):
+  `node .red-loop-anhang/skills/red-ui/scripts/fahren.mjs --url http://localhost:5173/ --aus .red-loop-anhang/schrift --vorher scripts/red-ui-hauptseiten.mjs --fenster 320x640@2,390x844@2`
+
+### Änderungen ausserhalb der Tabelle
+- `overflowWrap: "anywhere"` an `TodayPage.tsx:473`, `TrainingPage.tsx:198` und `:216`. Grund: Mit der
+  grösseren Schrift (14 → 15, 16 → 17) sollen lange Plan- und Workout-Namen umbrechen statt über den
+  Kartenrand zu laufen. Behalten.
+- `TrainingPage.tsx:62` Wochentag-Kürzel: `--text-xs` (12) → `--text-sm` (13), weil Text unter 13 px
+  nicht erlaubt ist. Zwei Buchstaben in sieben Spalten passen auch bei 320 px.
+
+### Offen
+- [ ] `TrainingPage.tsx:216` Name des aktiven Plans ist von 19 auf 17 px (`--text-lg`) geschrumpft, die
+      einzige Stelle, die kleiner wird. Im Bild bei 390 px neben den 22 px auf Heute ansehen. Wirkt er zu
+      schwach, `--text-xl` nehmen.
+- [ ] Eigener Schritt: `--text-soft` im Dunkelmodus (`tokens.css:15`, `#71717a`) hat nur 3,6 : 1 auf
+      `--surface` und 2,9 : 1 auf `--surface-3`. Auf etwa `#8b8b94` anheben (≥ 4,5 : 1 auf `#1a1b1f`),
+      danach hell (`tokens.css:117`) gegenprüfen. Betrifft u. a. `TrainingPage.tsx:62/77`,
+      `NutritionPage.tsx:522/602`, `ProgressPage.tsx:384`, `TodayPage.tsx:313`. Fehler war schon vorher da.
+- [ ] Token `--text-2xl` (26px) fehlt noch in `tokens.css` (Teil von Claude, CSS-Dateien).

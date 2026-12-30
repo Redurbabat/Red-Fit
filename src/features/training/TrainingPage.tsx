@@ -59,7 +59,7 @@ function WeekOverview() {
               style={{ textAlign: "center", flex: 1, minWidth: 0 }}
               aria-label={`${weekdayNameDe(i)}: ${trained ? "trainiert" : isToday ? "heute" : "kein Training"}`}
             >
-              <div style={{ fontSize: "var(--text-xs)", color: "var(--text-soft)", marginBottom: "var(--space-2)" }}>
+              <div style={{ fontSize: "var(--text-sm)", color: "var(--text-soft)", marginBottom: "var(--space-2)" }}>
                 {weekdayNameDe(i).slice(0, 2)}
               </div>
               <div
