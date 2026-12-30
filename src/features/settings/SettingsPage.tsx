@@ -102,7 +102,7 @@ export default function SettingsPage() {
     });
   }, [goal, goalDraft]);
 
-  // Deep link /settings#goal: jump to the goal section once it is rendered.
+  // Deep link with hash "#goal": jump to the goal section once it is rendered.
   // Uses the router location (not window.location) because the native shell
   // runs on createHashRouter. Scroll only once per hash, not on every edit.
   const scrolledHash = useRef<string | null>(null);
