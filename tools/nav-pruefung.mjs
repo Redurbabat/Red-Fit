@@ -6,8 +6,9 @@
        --aus .red-loop-anhang/nav-bilder --projekt . --vorher tools/nav-pruefung.mjs \
        --fenster 320x568@2,390x844@3
    Danach dasselbe mit --ruhig (prefers-reduced-motion) und --aus .red-loop-anhang/nav-bilder-ruhig,
-   und beides noch einmal mit --url http://localhost:4173/nutrition und /settings
-   (Settings zeigt den Segment-Schalter mit dem neuen Radius 10px).
+   und beides noch einmal mit --url http://localhost:4173/nutrition und /settings, je mit EIGENEM
+   --aus (z. B. nav-bilder-nutrition): Bildnamen enthalten die URL nicht, und nav-messung.json wird
+   je Lauf geleert. (Settings zeigt den Segment-Schalter mit dem neuen Radius 10px.)
    Die Varianten *-ruhig-druck setzen data-reduced-motion und data-pressed selbst, brauchen also kein --ruhig.
    Fehlt die Nav nach 15 s, steht der Grund als variante "laden" in nav-messung.json (weisses Bild = Ladefehler).
    Messwerte landen in <aus>/nav-messung.json (eine JSON-Zeile je Variante und Fenster). */
@@ -19,6 +20,13 @@ const AUS = (() => {
   return i > 0 ? process.argv[i + 1] : '.red-loop-anhang/nav-bilder';
 })();
 const RUHIG = process.argv.includes('--ruhig');
+const MESSDATEI = path.join(AUS, 'nav-messung.json');
+
+/* fahren.mjs importiert dieses Modul genau einmal je Lauf. Hier leeren, nicht im
+   Default-Export (der läuft je Variante und Fenster). Sonst hängt jeder Lauf 20 Zeilen
+   an die alten an, und wer nach einem Fix neu misst, liest alte und neue Werte gemischt. */
+fs.mkdirSync(AUS, { recursive: true });
+fs.rmSync(MESSDATEI, { force: true });
 
 const setzeTheme = (theme) => async (page) => {
   await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme);
@@ -99,8 +107,7 @@ export default async (page) => {
     await page.waitForTimeout(250);
   }
   if (!zustand?.nav) {
-    fs.mkdirSync(AUS, { recursive: true });
-    fs.appendFileSync(path.join(AUS, 'nav-messung.json'), JSON.stringify({ variante: 'laden', fehler: 'keine .bottom-nav nach 15 s', ...zustand }) + '\n');
+    fs.appendFileSync(MESSDATEI, JSON.stringify({ variante: 'laden', fehler: 'keine .bottom-nav nach 15 s', ...zustand }) + '\n');
     console.error(`NAV FEHLER: keine .bottom-nav nach 15 s (${JSON.stringify(zustand)})`);
     return;
   }
@@ -232,8 +239,7 @@ const miss = async (page, variante, extra) => {
   // Seitenende getrennt und erst nach dem Kompakt-Übergang messen.
   const unten = m.fehler ? null : await missUnten(page, extra.platzhalter ?? 'keiner');
   const zeile = { variante, ruhig: RUHIG, ...extra, ...m, unten };
-  fs.mkdirSync(AUS, { recursive: true });
-  fs.appendFileSync(path.join(AUS, 'nav-messung.json'), JSON.stringify(zeile) + '\n');
+  fs.appendFileSync(MESSDATEI, JSON.stringify(zeile) + '\n');
   console.log(`NAV ${variante} ${m.fenster ?? ''}: ${JSON.stringify(m.dock ?? m)}`);
 };
 
@@ -256,7 +262,7 @@ const fahre = (theme, art) => async (page) => {
     await loslassen(page);
     const nachher = await pfad(page);
     const zeile = { variante: `${theme}-${art}-pfadcheck`, startPfad: extra.startPfad, pfadNachLoslassen: nachher, gleich: nachher === extra.startPfad };
-    fs.appendFileSync(path.join(AUS, 'nav-messung.json'), JSON.stringify(zeile) + '\n');
+    fs.appendFileSync(MESSDATEI, JSON.stringify(zeile) + '\n');
     if (!zeile.gleich) console.error(`NAV FEHLER: Loslassen hat navigiert (${extra.startPfad} -> ${nachher})`);
     await druecke(page);
   } else if (art === 'normal') {

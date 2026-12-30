@@ -5,9 +5,11 @@
  *     --vorher scripts/red-ui/hauptseiten.mjs --fenster 320x568@2,390x844@3
  *
  * Variants: 6 pages × dark/light × top/bottom (24 per viewport) plus
- * `ernaehrung-datum-{dunkel,hell}` (nutrition header with the longest date).
- * Every variant appends one line to <aus>/hauptseiten-messung.json: scrollbar,
- * gap to nav, FAB over last content, date lines, nav labels cut or wrapped.
+ * `ernaehrung-datum-{dunkel,hell}` (nutrition header with a "Donnerstag, 31."
+ * date). Every variant appends one line to <aus>/hauptseiten-messung.json:
+ * scrollbar, gap to nav, FAB over last content, date lines and whether
+ * "Donnerstag, 31. Dezember" fits, nav labels cut or wrapped. The file is
+ * cleared once per run, so it always holds exactly 52 lines for two viewports.
  *
  * Why this exists: fahren.mjs screenshots 600 ms after "load". On a cold Vite
  * dev server the module graph (and with it every CSS file, see src/main.tsx)
@@ -35,6 +37,14 @@ const AUS = (() => {
   const i = process.argv.indexOf("--aus");
   return i > 0 ? process.argv[i + 1] : ".red-loop-anhang/hauptseiten";
 })();
+const MESSDATEI = path.join(AUS, "hauptseiten-messung.json");
+
+// fahren.mjs imports this module exactly once per run, so clearing here (not in
+// `vorher`, which runs per variant and viewport) gives every run a fresh file.
+// Without this a second run appended another 52 lines and old and new numbers
+// got mixed when reading "52 Zeilen".
+fs.mkdirSync(AUS, { recursive: true });
+fs.rmSync(MESSDATEI, { force: true });
 
 const PAGES = [
   ["heute", "/today"],
@@ -160,6 +170,16 @@ const messung = () => {
   const datum = document.querySelector("button[aria-label='Nächster Tag']")?.previousElementSibling;
   const db = datum?.getBoundingClientRect();
   const dlh = datum ? parseFloat(getComputedStyle(datum).lineHeight) : NaN;
+  // Width the longest possible label needs in the span's own font, independent
+  // of which date is on screen. Only 31-day months can show "31.", and
+  // "Dezember" is the longest of them, so this is the true 320 px worst case.
+  const zielBreite = (() => {
+    if (!datum) return null;
+    const s = getComputedStyle(datum);
+    const c = document.createElement("canvas").getContext("2d");
+    c.font = `${s.fontStyle} ${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+    return Math.round(c.measureText("Donnerstag, 31. Dezember").width * 10) / 10;
+  })();
   const labels = [...document.querySelectorAll(".bottom-nav__label")].map((l) => {
     const lh = parseFloat(getComputedStyle(l).lineHeight); // NaN for "normal"
     return {
@@ -195,6 +215,9 @@ const messung = () => {
           hoehe: r(db.height),
           zeilen: Number.isFinite(dlh) ? r(db.height / dlh) : null,
           abgeschnitten: datum.scrollWidth > datum.clientWidth + 0.5,
+          platz: r(datum.clientWidth),
+          zielBreite,
+          zielPasst: zielBreite === null ? null : zielBreite <= datum.clientWidth,
         }
       : null,
     navLabels: labels,
@@ -204,10 +227,11 @@ const messung = () => {
 async function messe(page, variante) {
   const m = await page.evaluate(messung);
   fs.mkdirSync(AUS, { recursive: true });
-  fs.appendFileSync(path.join(AUS, "hauptseiten-messung.json"), JSON.stringify({ variante, ...m }) + "\n");
+  fs.appendFileSync(MESSDATEI, JSON.stringify({ variante, ...m }) + "\n");
   const warn = [];
   if (m.fab?.letzterInhaltVerdeckt) warn.push("FAB verdeckt letzten Inhalt");
   if (m.datum && m.datum.zeilen > 1) warn.push(`Datum auf ${m.datum.zeilen} Zeilen`);
+  if (m.datum?.zielPasst === false) warn.push(`«Donnerstag, 31. Dezember» braucht ${m.datum.zielBreite} px, Platz ${m.datum.platz} px`);
   for (const l of m.navLabels) if (l.abgeschnitten || l.zeilen > 1) warn.push(`Nav-Label «${l.text}» ${l.abgeschnitten ? "abgeschnitten" : "umgebrochen"}`);
   console.log(`MESSUNG ${variante} ${m.fenster}: ${warn.length ? warn.join(" · ") : "ok (am Bild bestätigen)"}`);
 }
@@ -232,28 +256,52 @@ async function open(page, theme, route, position, variante) {
   if (variante) await messe(page, variante);
 }
 
-/** Nutrition: step the day picker until the longest German date label shows
- *  ("Donnerstag, 31. Dezember"), the 320px worst case for the header row. */
-//  Worst case: 400 clicks × 120 ms ≈ 48 s. fahren.mjs has no per-variant
-//  timeout (only 30 s for the initial goto), so this never aborts the variant;
-//  it only delays the two date screenshots. Next Thursday, 31 December after
-//  2026-12-30 is 2026-12-31, so normally it is a single click.
+/** Nearest "Donnerstag, 31." to today, forwards or backwards, within ±MAX days.
+ *  A December hit wins when one is in range (longest month name), otherwise the
+ *  nearest 31-day month. Returns the signed click count (negative = back). */
+const MAX_SCHRITTE = 400;
+function naechsterDonnerstag31(heute = new Date()) {
+  const start = new Date(heute.getFullYear(), heute.getMonth(), heute.getDate());
+  let bester = null;
+  for (let k = 1; k <= MAX_SCHRITTE; k += 1) {
+    for (const schritt of [k, -k]) {
+      const d = new Date(start);
+      d.setDate(start.getDate() + schritt);
+      if (d.getDay() !== 4 || d.getDate() !== 31) continue;
+      if (d.getMonth() === 11) return schritt; // nearest December wins
+      bester ??= schritt;
+    }
+  }
+  return bester;
+}
+
+/** Nutrition: show a "Donnerstag, 31. <Monat>" label, the 320px worst case for
+ *  the header row. The old loop insisted on December and only clicked forwards;
+ *  from 2027-01-01 on that was ~4000 clicks (next Thu 31 Dec is 2037), so both
+ *  date variants failed with "ging nicht". Now the click count is computed in
+ *  Node (same machine, same local date as the app), both arrows are used, and
+ *  the measurement carries `datum.zielBreite`/`zielPasst` for the December
+ *  string regardless of the month on screen. Max ≈ 305 clicks × 60 ms ≈ 18 s
+ *  (largest gap between Thursday-the-31sts is 2026-12-31 → 2028-08-31). */
 async function openNutritionDate(page, theme, variante) {
   await open(page, theme, "/nutrition", "oben");
-  const target = "Donnerstag, 31. Dezember";
-  for (let i = 0; i < 400; i += 1) {
-    const label = await page.evaluate(
-      () => document.querySelector("button[aria-label='Nächster Tag']")?.previousElementSibling?.textContent ?? "",
-    );
-    if (label.startsWith(target)) {
-      await page.waitForTimeout(300);
-      await messe(page, variante);
-      return;
-    }
-    await page.click("button[aria-label='Nächster Tag']");
-    await page.waitForTimeout(120);
+  const schritte = naechsterDonnerstag31();
+  if (schritte === null) {
+    throw new Error(`Kein «Donnerstag, 31.» innerhalb von ±${MAX_SCHRITTE} Tagen gefunden`);
   }
-  throw new Error(`Datum «${target}» nach 400 Schritten nicht erreicht`);
+  const knopf = schritte > 0 ? "button[aria-label='Nächster Tag']" : "button[aria-label='Vorheriger Tag']";
+  for (let i = 0; i < Math.abs(schritte); i += 1) {
+    await page.click(knopf);
+    await page.waitForTimeout(60);
+  }
+  await page.waitForTimeout(400);
+  const label = await page.evaluate(
+    () => document.querySelector("button[aria-label='Nächster Tag']")?.previousElementSibling?.textContent ?? "",
+  );
+  if (!label.startsWith("Donnerstag, 31.")) {
+    throw new Error(`Datum nach ${schritte} Schritten ist «${label}», erwartet «Donnerstag, 31. …»`);
+  }
+  await messe(page, variante);
 }
 
 export const varianten = {
