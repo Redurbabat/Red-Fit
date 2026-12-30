@@ -86,10 +86,10 @@ export function RecoveryCheckinSheet({ open, onClose, onSaved }: RecoveryCheckin
 
   return (
     <BottomSheet open={open} title="Recovery Check-in" onClose={onClose}>
-      <p style={{ fontSize: 14, color: "var(--text-muted)", margin: "0 0 14px" }}>
+      <p style={{ fontSize: "var(--text-md)", color: "var(--text-muted)", margin: "0 0 var(--space-4)" }}>
         Wie erholt bist du heute? 1 bis 5 — höher ist besser.
       </p>
-      <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
         {RATING_ROWS.map((row) => (
           <div key={row.key} className="field">
             <span className="field__label">

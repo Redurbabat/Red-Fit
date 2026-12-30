@@ -68,7 +68,7 @@ export default function BodyHomePage() {
         </div>
       ) : (
         <Card>
-          <p style={{ fontSize: 14, color: "var(--text-muted)", margin: 0 }}>
+          <p style={{ fontSize: "var(--text-md)", color: "var(--text-muted)", margin: 0 }}>
             Noch kein Gewicht erfasst. Trage dein erstes Gewicht unter „Messwerte &
             Verlauf“ ein — oder über das Plus unten rechts.
           </p>

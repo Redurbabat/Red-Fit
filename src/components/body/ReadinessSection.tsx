@@ -36,7 +36,7 @@ export function ReadinessSection({ compact = false }: { compact?: boolean }) {
     <>
       <Card>
         {readiness ? (
-          <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "var(--space-4)" }}>
             <div style={{ textAlign: "center", flexShrink: 0 }}>
               <div
                 style={{
@@ -49,12 +49,12 @@ export function ReadinessSection({ compact = false }: { compact?: boolean }) {
               >
                 {readiness.score}
               </div>
-              <div style={{ fontSize: 12, color: "var(--text-soft)" }}>
+              <div style={{ fontSize: "var(--text-xs)", color: "var(--text-soft)" }}>
                 {readinessVerdict(readiness.score)}
               </div>
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-2)" }}>
                 {readiness.factors.map((factor) => {
                   const text = describeReadinessFactor(factor);
                   if (!text) return null;
@@ -63,7 +63,7 @@ export function ReadinessSection({ compact = false }: { compact?: boolean }) {
                       key={factor.key}
                       className="chip"
                       style={{
-                        fontSize: 12,
+                        fontSize: "var(--text-xs)",
                         color: factor.delta > 0 ? "var(--success)" : "var(--danger)",
                       }}
                     >
@@ -76,13 +76,13 @@ export function ReadinessSection({ compact = false }: { compact?: boolean }) {
                 type="button"
                 onClick={() => setCheckinOpen(true)}
                 style={{
-                  marginTop: 8,
+                  marginTop: "var(--space-2)",
                   minHeight: 44,
                   padding: 0,
                   background: "none",
                   border: "none",
                   color: "var(--text-muted)",
-                  fontSize: 13,
+                  fontSize: "var(--text-sm)",
                   fontWeight: 600,
                 }}
               >
@@ -91,12 +91,12 @@ export function ReadinessSection({ compact = false }: { compact?: boolean }) {
             </div>
           </div>
         ) : (
-          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)" }}>
             <HeartPulse size={26} color="var(--accent)" aria-hidden="true" />
             <div style={{ flex: 1, minWidth: 0 }}>
-              <strong style={{ fontSize: 15 }}>Wie erholt bist du heute?</strong>
+              <strong style={{ fontSize: "var(--text-md)" }}>Wie erholt bist du heute?</strong>
               {!compact ? (
-                <p style={{ fontSize: 13, color: "var(--text-muted)", margin: "2px 0 0" }}>
+                <p style={{ fontSize: "var(--text-sm)", color: "var(--text-muted)", margin: "var(--space-1) 0 0" }}>
                   Kurzer Check-in — dein Readiness-Score zeigt, wie hart du heute
                   trainieren kannst.
                 </p>

@@ -69,15 +69,15 @@ export function CoachInsightsCard() {
 
   return (
     <Card>
-      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", marginBottom: "var(--space-3)" }}>
         <Sparkles size={18} color="var(--accent-2)" aria-hidden="true" />
-        <span style={{ fontSize: 13, fontWeight: 600, color: "var(--text-muted)" }}>
+        <span style={{ fontSize: "var(--text-sm)", fontWeight: 600, color: "var(--text-muted)" }}>
           Coach
         </span>
       </div>
-      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)" }}>
         {insights.map((insight) => (
-          <p key={insight.kind} style={{ fontSize: 15, margin: 0 }}>
+          <p key={insight.kind} style={{ fontSize: "var(--text-md)", margin: 0 }}>
             {insightText(insight)}
           </p>
         ))}

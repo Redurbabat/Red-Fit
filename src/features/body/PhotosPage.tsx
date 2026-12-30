@@ -69,9 +69,9 @@ function PhotoThumb({ photo, onClick }: { photo: ProgressPhoto; onClick: () => v
           position: "absolute",
           left: 6,
           bottom: 6,
-          fontSize: 11,
+          fontSize: "var(--text-xs)",
           fontWeight: 600,
-          padding: "2px 8px",
+          padding: "var(--space-1) var(--space-2)",
           borderRadius: 999,
           background: "rgba(15, 16, 18, 0.75)",
           color: "var(--text)",
@@ -88,7 +88,7 @@ function CompareView({ oldest, newest }: { oldest: ProgressPhoto; newest: Progre
   const oldUrl = usePhotoUrl(oldest.assetId);
   const newUrl = usePhotoUrl(newest.assetId);
   return (
-    <div style={{ display: "flex", gap: 10 }}>
+    <div style={{ display: "flex", gap: "var(--space-3)" }}>
       {[
         { url: oldUrl, photo: oldest, label: "Vorher" },
         { url: newUrl, photo: newest, label: "Nachher" },
@@ -114,7 +114,7 @@ function CompareView({ oldest, newest }: { oldest: ProgressPhoto; newest: Progre
             )}
           </div>
           <figcaption
-            style={{ fontSize: 13, color: "var(--text-muted)", textAlign: "center", marginTop: 6 }}
+            style={{ fontSize: "var(--text-sm)", color: "var(--text-muted)", textAlign: "center", marginTop: "var(--space-2)" }}
           >
             {label} · {formatDateShortGerman(photo.date)}
           </figcaption>
@@ -193,7 +193,7 @@ export default function PhotosPage() {
         style={{ display: "none" }}
         onChange={(e) => void handleFile(e.target.files?.[0])}
       />
-      <div style={{ display: "flex", gap: 10, marginTop: 12 }}>
+      <div style={{ display: "flex", gap: "var(--space-3)", marginTop: "var(--space-3)" }}>
         <Button
           autoWidth
           style={{ flex: 1 }}
@@ -224,7 +224,7 @@ export default function PhotosPage() {
           style={{
             display: "grid",
             gridTemplateColumns: "repeat(3, 1fr)",
-            gap: 10,
+            gap: "var(--space-3)",
           }}
         >
           {photos.map((photo) => (
@@ -233,7 +233,7 @@ export default function PhotosPage() {
         </div>
       )}
 
-      <p style={{ fontSize: 13, color: "var(--text-soft)", marginTop: 14 }}>
+      <p style={{ fontSize: "var(--text-sm)", color: "var(--text-soft)", marginTop: "var(--space-4)" }}>
         Fortschrittsfotos bleiben lokal in IndexedDB und gehören nicht zum
         regulären JSON-Backup. Unter „Mehr → Backup & Import“ kannst du sie
         separat als private, unverschlüsselte Datei exportieren und auf

@@ -97,11 +97,11 @@ function OptionCard({ icon: Icon, title, text, selected, onClick }: OptionCardPr
       style={{
         display: "flex",
         alignItems: "center",
-        gap: 14,
+        gap: "var(--space-4)",
         width: "100%",
         textAlign: "left",
         minHeight: 68,
-        padding: "12px 16px",
+        padding: "var(--space-3) var(--space-4)",
         borderRadius: "var(--radius-md)",
         background: selected ? "var(--accent-soft)" : "var(--surface)",
         border: `1px solid ${selected ? "var(--accent)" : "var(--border-soft)"}`,
@@ -130,13 +130,13 @@ function OptionCard({ icon: Icon, title, text, selected, onClick }: OptionCardPr
         <Icon size={22} />
       </span>
       <span style={{ flex: 1, minWidth: 0 }}>
-        <span style={{ display: "block", fontSize: 16, fontWeight: 700 }}>{title}</span>
+        <span style={{ display: "block", fontSize: "var(--text-lg)", fontWeight: 700 }}>{title}</span>
         <span
           style={{
             display: "block",
-            fontSize: 13,
+            fontSize: "var(--text-sm)",
             color: "var(--text-muted)",
-            marginTop: 2,
+            marginTop: "var(--space-1)",
           }}
         >
           {text}
@@ -149,9 +149,9 @@ function OptionCard({ icon: Icon, title, text, selected, onClick }: OptionCardPr
 
 function StepHeading({ title, text }: { title: string; text: string }) {
   return (
-    <div style={{ margin: "18px 0" }}>
-      <h1 style={{ fontSize: 26, fontWeight: 800, letterSpacing: "-0.01em" }}>{title}</h1>
-      <p style={{ fontSize: 15, color: "var(--text-muted)", marginTop: 6 }}>{text}</p>
+    <div style={{ margin: "var(--space-5) 0" }}>
+      <h1 style={{ fontSize: "var(--text-2xl)", fontWeight: 800, letterSpacing: "-0.01em" }}>{title}</h1>
+      <p style={{ fontSize: "var(--text-md)", color: "var(--text-muted)", marginTop: "var(--space-2)" }}>{text}</p>
     </div>
   );
 }
@@ -170,7 +170,7 @@ function SummaryRow({ label, value }: { label: string; value: string }) {
 const optionListStyle: CSSProperties = {
   display: "flex",
   flexDirection: "column",
-  gap: 10,
+  gap: "var(--space-3)",
 };
 
 export default function OnboardingPage() {
@@ -241,7 +241,7 @@ export default function OnboardingPage() {
   return (
     <div style={{ paddingBottom: step === 1 ? 0 : 96 }}>
       {/* Progress header — back button from step 2 on. */}
-      <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "6px 0 2px" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)", padding: "var(--space-2) 0 var(--space-1)" }}>
         {step > 1 ? (
           <IconButton label="Zurück" onClick={() => setStep(step - 1)} disabled={saving}>
             <ChevronLeft size={24} />
@@ -250,10 +250,10 @@ export default function OnboardingPage() {
         <div style={{ flex: 1 }}>
           <div
             style={{
-              fontSize: 13,
+              fontSize: "var(--text-sm)",
               fontWeight: 600,
               color: "var(--text-muted)",
-              marginBottom: 6,
+              marginBottom: "var(--space-2)",
             }}
           >
             Schritt {step} von {TOTAL_STEPS}
@@ -278,7 +278,7 @@ export default function OnboardingPage() {
               alignItems: "center",
               justifyContent: "center",
               textAlign: "center",
-              gap: 18,
+              gap: "var(--space-5)",
               padding: "28px 0",
             }}
           >
@@ -318,12 +318,12 @@ export default function OnboardingPage() {
               </span>{" "}
               Fit
             </h1>
-            <p style={{ fontSize: 17, color: "var(--text-muted)", maxWidth: 300 }}>
+            <p style={{ fontSize: "var(--text-lg)", color: "var(--text-muted)", maxWidth: 300 }}>
               Training und Ernährung in einer App.
             </p>
           </div>
 
-          <div style={{ display: "flex", flexDirection: "column", gap: 10, paddingTop: 20 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)", paddingTop: "var(--space-5)" }}>
             <Button
               onClick={() => {
                 setDemoChoice(false);
@@ -346,7 +346,7 @@ export default function OnboardingPage() {
             </Button>
             <p
               style={{
-                fontSize: 13,
+                fontSize: "var(--text-sm)",
                 color: "var(--text-soft)",
                 textAlign: "center",
                 maxWidth: 320,
@@ -396,9 +396,9 @@ export default function OnboardingPage() {
               onChange={setTrainingLocation}
             />
           </div>
-          <div className="field" style={{ marginTop: 20 }}>
+          <div className="field" style={{ marginTop: "var(--space-5)" }}>
             <span className="field__label">Wie viele Tage pro Woche?</span>
-            <div style={{ display: "flex", gap: 8 }} role="group" aria-label="Trainingstage pro Woche">
+            <div style={{ display: "flex", gap: "var(--space-2)" }} role="group" aria-label="Trainingstage pro Woche">
               {DAY_OPTIONS.map((days) => (
                 <button
                   key={days}
@@ -410,7 +410,7 @@ export default function OnboardingPage() {
                     flex: 1,
                     minHeight: 52,
                     justifyContent: "center",
-                    fontSize: 17,
+                    fontSize: "var(--text-lg)",
                     fontWeight: 700,
                     padding: 0,
                   }}
@@ -419,7 +419,7 @@ export default function OnboardingPage() {
                 </button>
               ))}
             </div>
-            <p style={{ fontSize: 13, color: "var(--text-muted)", marginTop: 4 }}>
+            <p style={{ fontSize: "var(--text-sm)", color: "var(--text-muted)", marginTop: "var(--space-1)" }}>
               {trainingDaysPerWeek} Trainingstage pro Woche
             </p>
           </div>
@@ -472,7 +472,7 @@ export default function OnboardingPage() {
               value={demoChoice ? "Werden eingerichtet" : "Keine"}
             />
           </div>
-          <p style={{ fontSize: 13, color: "var(--text-soft)", marginTop: 14 }}>
+          <p style={{ fontSize: "var(--text-sm)", color: "var(--text-soft)", marginTop: "var(--space-4)" }}>
             Alle Daten bleiben lokal auf deinem Gerät gespeichert.
           </p>
         </>
