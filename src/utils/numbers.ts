@@ -56,6 +56,31 @@ export function parseDecimalInput(raw: string): number | null {
   return Number.isFinite(value) ? value : null;
 }
 
+export const WATER_MIN_ML = 10;
+export const WATER_MAX_ML = 5000;
+
+/**
+ * Thousands grouping like "1.500", "1'500" or "1’500". Below 10 ml no
+ * water amount makes sense, so reading "1.500" as 1500 ml (not 1.5 ml)
+ * is unambiguous here.
+ */
+const WATER_THOUSANDS_PATTERN = /^\d{1,3}([.'’]\d{3})+$/;
+
+/**
+ * Parse a user-typed water amount in ml; accepts thousands separators,
+ * rounds to whole ml and returns null outside WATER_MIN_ML..WATER_MAX_ML.
+ */
+export function parseWaterMl(raw: string): number | null {
+  const text = raw.trim();
+  const value = WATER_THOUSANDS_PATTERN.test(text)
+    ? Number(text.replace(/[.'’]/g, ""))
+    : parseDecimalInput(text);
+  if (value === null) return null;
+  const ml = Math.round(value);
+  if (ml < WATER_MIN_ML || ml > WATER_MAX_ML) return null;
+  return ml;
+}
+
 const EXPONENT_PATTERN = /^(-?)(\d+)(?:\.(\d+))?e([+-]\d+)$/;
 
 /**

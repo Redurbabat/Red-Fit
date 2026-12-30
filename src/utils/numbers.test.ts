@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseDecimalInput, toDecimalInputValue } from "./numbers";
+import { parseDecimalInput, parseWaterMl, toDecimalInputValue } from "./numbers";
 
 describe("toDecimalInputValue", () => {
   it.each([
@@ -52,5 +52,24 @@ describe("parseDecimalInput", () => {
     ".",
   ])("rejects %j", (raw) => {
     expect(parseDecimalInput(raw)).toBeNull();
+  });
+});
+
+describe("parseWaterMl", () => {
+  it.each([
+    ["250", 250],
+    ["1.500", 1500],
+    ["1'500", 1500],
+    ["1’500", 1500],
+    ["250,4", 250],
+    ["0.250", 250],
+    ["10", 10],
+    ["5000", 5000],
+  ])("accepts %j as %d ml", (raw, expected) => {
+    expect(parseWaterMl(raw)).toBe(expected);
+  });
+
+  it.each(["1,5", "1.5", "9", "5001", "12.345", "", "abc"])("rejects %j", (raw) => {
+    expect(parseWaterMl(raw)).toBeNull();
   });
 });
