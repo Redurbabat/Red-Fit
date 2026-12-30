@@ -228,7 +228,7 @@ textarea.input {
 .segmented__option {
   flex: 1;
   min-height: 44px; /* touch target ≥ 44px */
-  border-radius: 8px; /* concentric in .segmented (10px - 3px padding - 0 border = 7px); token 10px would be too round */
+  border-radius: var(--radius-sm); /* 8px was within 2px of the token; concentric 7px would need calc(var(--radius-sm) - 3px), pending owner approval */
   font-size: 14px;
   font-weight: 600;
   color: var(--text-muted);
@@ -248,7 +248,7 @@ textarea.input {
   gap: 6px;
   min-height: 44px; /* touch target ≥ 44px; compact look via padding/font */
   padding: 0 14px;
-  border-radius: 999px; /* pill, kein Token */
+  border-radius: 999px; /* pill, no token on purpose */
   background: var(--surface-2);
   border: 1px solid var(--border-soft);
   font-size: 14px;
@@ -278,14 +278,14 @@ textarea.input {
 /* ============ Progress / Macro bars ============ */
 .progress-bar {
   height: 8px;
-  border-radius: 999px; /* pill, kein Token */
+  border-radius: 999px; /* pill, no token on purpose */
   background: var(--surface-3);
   overflow: hidden;
 }
 
 .progress-bar__fill {
   height: 100%;
-  border-radius: 999px; /* pill, kein Token */
+  border-radius: 999px; /* pill, no token on purpose */
   background: var(--accent);
   transition: width 220ms var(--ease);
 }
@@ -464,7 +464,7 @@ textarea.input {
 .bottom-sheet__handle {
   width: 40px;
   height: 4px;
-  border-radius: 999px; /* pill, kein Token */
+  border-radius: 999px; /* pill, no token on purpose */
   background: var(--surface-3);
   margin: 4px auto 14px;
 }
@@ -635,7 +635,7 @@ textarea.input {
   bottom: calc(var(--bottom-nav-height) + var(--safe-bottom) + 24px);
   width: 56px;
   height: 56px;
-  border-radius: 999px; /* pill, kein Token */
+  border-radius: 999px; /* pill, no token on purpose */
   border: none;
   display: flex;
   align-items: center;
