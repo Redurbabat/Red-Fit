@@ -175,3 +175,15 @@ Rechnung aus `mobile.css` und `components.css` (alle Werte über `--safe-bottom`
       Lösung in CSS (in dieser Runde gesperrt): `+ 40px` auf `+ 96px` (56 px FAB + 24 + 16 Luft).
 - [ ] Mit Bildern bestätigen: 390×844 und 428×926, jede der fünf Seiten ganz nach unten gerollt,
       Bottom Nav normal und kompakt, mit FAB.
+
+### Bildlauf: warum die ersten Bilder weiss waren
+- Ursache: `fahren.mjs` macht das Bild 600 ms nach «load». Bei kaltem Vite-Server ist der Modulbaum
+  dann noch nicht ausgewertet. Alle CSS-Dateien hängen an `src/main.tsx`, darum war nicht einmal der
+  dunkle Hintergrund da. Der Vergleich «0.0 % anders» war leer gegen leer und zählt nicht.
+- Lösung: `scripts/red-ui/hauptseiten.mjs` als `--vorher`. Es wartet auf `.app-shell`, auf einen
+  gesetzten Body-Hintergrund und auf das gewählte `data-theme`, sonst bricht es ab (kein leeres Bild).
+  Es füllt Demodaten über `seedDemoData()` ein (nur Dev-Server, sonst nur Onboarding fertig) und
+  fährt jede Hauptseite dunkel/hell, oben/unten:
+  `node .red-loop-anhang/skills/red-ui/scripts/fahren.mjs --url http://localhost:5173/ --aus .red-loop-anhang/hauptseiten --vorher scripts/red-ui/hauptseiten.mjs --fenster 390x844@2,428x926@3`
+- [ ] Lauf ausführen und alle 40 Bilder ansehen (noch nicht gelaufen).
+- Offen: Bottom Nav «kompakt» ist im Modul nicht eingestellt; kompakt fehlt im Lauf noch.
