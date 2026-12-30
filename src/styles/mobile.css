@@ -209,6 +209,9 @@
 :root[data-reduced-motion="true"] .bottom-nav__selection {
   transition: none;
 }
+:root[data-reduced-motion="true"] .bottom-nav__item[data-pressed="true"] {
+  transform: none;
+}
 
 :root[data-reduced-motion="true"] .bottom-nav__item:active,
 :root[data-reduced-motion="true"] .bottom-nav__item[data-pressed="true"] {
