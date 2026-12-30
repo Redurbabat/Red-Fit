@@ -52,8 +52,11 @@ import {
   formatKcal,
   formatLiters,
   parseDecimalInput,
+  parseWaterMl,
   roundTo,
   toDecimalInputValue,
+  WATER_MAX_ML,
+  WATER_MIN_ML,
 } from "../../utils/numbers";
 
 /** Meal sections that are always visible, in daily order. */
@@ -254,14 +257,14 @@ export default function NutritionPage() {
   }
 
   async function submitCustomWater() {
-    const value = parseDecimalInput(waterInput);
-    if (value == null || value <= 0) {
-      setWaterError("Bitte gib eine gültige Menge in Millilitern ein.");
+    const ml = parseWaterMl(waterInput);
+    if (ml === null) {
+      setWaterError(`Bitte gib ${WATER_MIN_ML} bis ${WATER_MAX_ML} ml ein.`);
       return;
     }
     setWaterError(undefined);
     setWaterInput("");
-    await addWater(Math.round(value));
+    await addWater(ml);
   }
 
   async function deleteWaterLog(log: WaterLog) {

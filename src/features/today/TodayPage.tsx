@@ -43,7 +43,15 @@ import {
   greetingForHour,
   nowIso,
 } from "../../utils/dates";
-import { formatKg, formatLiters, parseDecimalInput, roundTo } from "../../utils/numbers";
+import {
+  formatKg,
+  formatLiters,
+  parseDecimalInput,
+  parseWaterMl,
+  roundTo,
+  WATER_MAX_ML,
+  WATER_MIN_ML,
+} from "../../utils/numbers";
 
 /** Macro grams: one decimal, German comma ("10,4"). */
 function formatGramValue(value: number): string {
@@ -122,15 +130,15 @@ export default function TodayPage() {
   }
 
   async function submitCustomWater() {
-    const value = parseDecimalInput(waterInput);
-    if (value == null || value <= 0) {
-      setWaterError("Bitte gib eine gültige Menge in Millilitern ein.");
+    const ml = parseWaterMl(waterInput);
+    if (ml === null) {
+      setWaterError(`Bitte gib ${WATER_MIN_ML} bis ${WATER_MAX_ML} ml ein.`);
       return;
     }
     setWaterError(undefined);
     setWaterSheetOpen(false);
     setWaterInput("");
-    await addWater(Math.round(value));
+    await addWater(ml);
   }
 
   async function submitWeight() {
