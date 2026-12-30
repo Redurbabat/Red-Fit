@@ -247,7 +247,6 @@ Nächster konkreter Schritt:
 - **Tabu eingehalten:** `src/components/layout/BottomNav.tsx`, `src/styles/tokens.css`, `src/services/storage/database.ts`, `package.json`, `package-lock.json` unverändert; keine neue Dependency (`vitest/config` gehört zu Vitest).
 - **Übergabe an Teil 5 (unverändert, jetzt mit Erwartung):** `npm ci`, dann `node tools/verify-local.mjs --skip-install`. Erwartung: Vitest meldet nur «Test Files 36», kein Pfad `vendor/` in der Ausgabe. Zum Gegenbeweis einmal `npx vitest run --reporter=verbose vendor` ausführen; das muss «No test files found» liefern. Zahlen (Test Files, Tests, tsc-/eslint-Fehler, Build-Exit) hier eintragen.
 
-<<<<<<< HEAD
 ## PR-Prüfung 2026-12-29, gemessen
 
 Gemessen von Claude Code auf Windows im Auftrag des Besitzers am 2026-12-29. Diese Zahlen ersetzen die fehlende Rohliste aus Schritt 1; die nächsten Aufträge lesen sie hier.
@@ -1191,6 +1190,8 @@ Was ohne Shell nachgeprüft wurde (per Grep/Lesen, nicht per Lauf):
 - Die #18-Fassung mit `Array.from` und `charCodeAt` ist **nicht** drin. Grep in `src/services/workout/`: `charCodeAt` 0 Treffer; `Array.from` nur in `workoutService.ts:40` und `workoutStart.atomic.test.ts:51` (andere Zwecke, nicht setNotes). In `obsidian/` kommen beide Wörter nur in diesem Eintrag vor.
 - Folge: Beim Merge von #18 bleibt ein Konflikt in dieser Datei möglich. Dann gilt die Vorgabe des Besitzers (#18 Wort für Wort übernehmen).
 
+*Nachtrag 2026-12-30 (Konfliktauflösung beim Zusammenführen mit `81e3e906`): Der Konflikt ist eingetreten und aufgelöst. Im Code steht jetzt die #18-Fassung (`Array.from` + `charCodeAt`, ≤ 31 oder 127), die eigene Ausnahmezeile mit `eslint-disable` und dem Regex ist weg (Grep in `src/services/workout/` auf `disable`, `u0000`, `replace`: 0 Treffer). Der Block «Nachtrag 2 … Übernahme aus PR #18» steht jetzt unten in dieser Datei. Lint/Tests in diesem Schritt nicht gelaufen.*
+
 **Falsche Aussagen, die korrigiert wurden (alter Text steht, Zusatz kursiv daneben):**
 
 - Schritt 5, Abschnitt «Grep pro Datei nach der Umstellung»: «eslint-disable-Zeile aus PR #18».
@@ -1406,7 +1407,7 @@ Nicht geprüft: jedes Bild, jeder Kontrast am Pixel, Tastatur-Fokus, Bildschirmt
 - **Systemlauf und Bilder** dieser Runde zuerst. Ohne Exit-Codes und angesehene Bilder startet Runde 3 nicht.
 
 **Status Design-Runde 2: Code-Teil abgeschlossen, Systemlauf offen. RED UI: NICHT OK** (keine Bilder).
-=======
+
 ### Nachtrag 2 (gleicher Tag) — Messung des Besitzers und Übernahme aus PR #18
 
 - **Gemessen (Claude Code auf Windows im Auftrag des Besitzers, `main` 0154d7b5, mit dem `vendor/`-Exclude in `vite.config.ts`):**
@@ -1427,4 +1428,3 @@ Nicht geprüft: jedes Bild, jeder Kontrast am Pixel, Tastatur-Fokus, Bildschirmt
 - **Annahme, nicht geprüft:** `import { Blob } from "node:buffer"` im Test braucht `@types/node` im TS-Programm. `tsconfig.json` setzt `types` auf `vite/client` und `vite-plugin-pwa/client`; die Node-Typen kommen über die Vite-Typen (`vite.config.ts` ist im `include`) mit. In #18 war typecheck mit genau diesem Import grün.
 - **Tabu eingehalten:** `src/components/layout/BottomNav.tsx`, `src/styles/tokens.css`, `src/services/storage/database.ts`, `package.json`, `package-lock.json` unverändert; keine neue Dependency; keine Migration, kein Store.
 - **Übergabe an Teil 5:** Im Projektordner `npm ci`, dann `npm run typecheck && npm run lint && npm run test && npm run build`. Zahlen hier eintragen (erwartet: Test Files 36, Tests 262, lint 0). Nichts mergen, nichts pushen, nichts kommentieren.
->>>>>>> 81e3e9064145
