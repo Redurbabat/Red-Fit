@@ -42,9 +42,8 @@ import {
   followToday,
   formatDateGerman,
   formatTime,
-  getLocalDateKey,
   nowIso,
-  parseDateKey,
+  parseDateKeyParam,
 } from "../../utils/dates";
 import { mealTypeLabels } from "../../utils/labels";
 import {
@@ -97,15 +96,6 @@ const cardLabelStyle = {
   color: "var(--text-muted)",
 };
 
-/** Valid, calendar-checked date key from ?date=… — falls back to today. */
-function parseDateParam(raw: string | null): string {
-  const isValid =
-    raw !== null &&
-    /^\d{4}-\d{2}-\d{2}$/.test(raw) &&
-    getLocalDateKey(parseDateKey(raw)) === raw;
-  return isValid ? raw : getLocalDateKey();
-}
-
 interface EntryEditState {
   logId: string;
   mealType: MealType;
@@ -121,8 +111,8 @@ export default function NutritionPage() {
   const today = useLocalDateKey();
 
   // AddMealPage returns with ?date=… so the saved entry's day stays visible.
-  const [selectedDate, setSelectedDate] = useState(() =>
-    parseDateParam(searchParams.get("date")),
+  const [selectedDate, setSelectedDate] = useState(
+    () => parseDateKeyParam(searchParams.get("date")) ?? today,
   );
 
   // After midnight the selection follows the new day only if "today" was

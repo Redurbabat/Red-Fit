@@ -21,11 +21,11 @@ import {
   rawEquivalentGrams,
 } from "../../../services/calculations/cookingYield";
 import { foodRepository, mealRepository } from "../../../services/storage";
+import { useLocalDateKey } from "../../../hooks/useLocalDateKey";
 import {
   formatDateGerman,
-  getLocalDateKey,
   mealTypeForHour,
-  parseDateKey,
+  parseDateKeyParam,
 } from "../../../utils/dates";
 import { newId } from "../../../utils/ids";
 import { mealTypeLabels } from "../../../utils/labels";
@@ -45,16 +45,6 @@ function parseMealTypeParam(raw: string | null): MealType {
     : mealTypeForHour(new Date().getHours());
 }
 
-function parseDateParam(raw: string | null): string {
-  // Round-trip check rejects calendar-impossible values like "2026-13-45"
-  // that would otherwise be stored raw and never be reachable via day nav.
-  const isValid =
-    raw !== null &&
-    /^\d{4}-\d{2}-\d{2}$/.test(raw) &&
-    getLocalDateKey(parseDateKey(raw)) === raw;
-  return isValid ? raw : getLocalDateKey();
-}
-
 /** Decimal for a text input: German comma, no thousands separator. */
 function toInputValue(value: number): string {
   return toDecimalInputValue(value);
@@ -65,7 +55,10 @@ export default function AddMealPage() {
   const { showToast } = useToast();
   const [searchParams] = useSearchParams();
 
-  const date = parseDateParam(searchParams.get("date"));
+  const today = useLocalDateKey();
+
+  // Without ?date the page follows the current day, also past midnight.
+  const date = parseDateKeyParam(searchParams.get("date")) ?? today;
   const [mealType, setMealType] = useState<MealType>(() =>
     parseMealTypeParam(searchParams.get("mealType")),
   );
@@ -84,7 +77,7 @@ export default function AddMealPage() {
 
   const trimmedQuery = query.trim();
   const favorites = trimmedQuery === "" ? (foods ?? []).filter((f) => f.favorite) : [];
-  const isToday = date === getLocalDateKey();
+  const isToday = date === today;
   const cookingYield = selectedFood ? getCookingYield(selectedFood) : null;
   const cookingFactor = weightBasis === "cooked" && cookingYield
     ? cookingYield.factor : 1;
