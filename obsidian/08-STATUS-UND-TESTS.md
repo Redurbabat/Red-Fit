@@ -886,3 +886,69 @@ Keine Messwerte, darum kein Gegencheck möglich. Die Lint-Erwartung «0 Fehler»
 **Status Schritt 4: geprüft, nicht gelaufen.** Teil 1 und Teil 2 stehen im Code. Fertig ist Schritt 4 erst mit Exit 0 bei allen drei Befehlen, 48 + 48 Bildern angesehen und Nav-Messung gelesen.
 
 **Nächster Schritt:** Ein Schritt mit Befehlsausführung arbeitet die Befehle oben ab und ersetzt in diesem Block jede Zeile «geprüft, nicht gelaufen» und jede «Vorhersage» durch Zahl und Quelle. Erst danach Meldung an ChatGPT «Tokens stehen, Build grün».
+
+## 2026-12-30 — Schritt 4, zweiter Anlauf: Systemlauf und Sichtprüfung (geprüft, nicht gelaufen)
+
+```
+Branch: red-loop/cbdf4c8a40, HEAD 54249a83 (Git-Status beim Start; `git rev-parse` nicht gelaufen)
+Auftrag: typecheck, lint, build laufen lassen; Bilder 320/390 px hell/dunkel; Nav-Messung; Datum 31. Dezember; FAB.
+Tatsächlich ausgeführte Befehle: keine. Auch dieser Schritt hatte keine Befehlsausführung (Rolle «Programmierer ohne Befehle»).
+Im Worktree: kein node_modules, kein dist/, keine Bilder, kein nav-messung.json. In .red-loop-anhang/ nur die Skills.
+```
+
+### Befehle
+
+| Befehl | Exit-Code | Fehler | Warnungen | Grössen | Stand |
+|---|---|---|---|---|---|
+| `npm run typecheck` | – | – | – | – | geprüft, nicht gelaufen |
+| `npm run lint` | – | – | – | – | geprüft, nicht gelaufen. Erwartet 0 Fehler (`setNotes.ts:10` Ausnahmezeile steht) |
+| `npm run build` | – | – | – | Initial-JS / CSS / Three-Chunk: nicht gemessen | geprüft, nicht gelaufen |
+
+Bilder: **keine**. Nav-Messung: **keine** `nav-messung.json`. Es gilt weiter die Lauf-Anleitung oben (Ports 5173 und 4173, `--fenster 320x568@2,390x844@3`).
+
+### Was in diesem Anlauf geändert wurde (ohne Lauf, aus der Geometrie)
+
+| Datei | Änderung | Grund |
+|---|---|---|
+| `src/styles/mobile.css:13-17` | Content-Padding unten `+ 40px` → `+ 96px`, mit Kommentar | Kein Messwert nötig: FAB-Unterkante liegt 24 px über der Nav (`components.css:635`), Höhe 56 px, Oberkante also 80 px über der Nav. 40 px Padding heisst: die letzten 40 px Inhalt liegen rechts unter dem FAB. Der FAB steht auf allen fünf Hauptseiten (`AppShell.tsx:86`, `QuickLogButton`), darum global. 96 = 80 + 16 Luft. Desktop ab 1024 px hat eigenes Padding 90 px (`mobile.css:369`), unverändert. Vollbild-Routen (`--full`) unverändert, dort gibt es keinen FAB. |
+| `scripts/red-ui/hauptseiten.mjs` | Neue Varianten `ernaehrung-datum-dunkel` / `-hell`: öffnet `/nutrition`, klickt «Nächster Tag», bis «Donnerstag, 31. Dezember» steht. Kopfzeile auf `320x568@2,390x844@3` korrigiert. | Vorher stellte kein Skript den Tag auf den 31. Nur Testcode, kein `src/`. Jetzt 26 Varianten je Fenster, also 52 Bilder je Lauf. |
+
+Nicht geändert: `NutritionPage.tsx:287` (Datum), `SettingsPage.tsx:259` / `:267` (TSX, geht an ChatGPT), Nav-Label 10.5 px / 10 px (ohne Messwert keine Entscheidung).
+
+### Erwartung für den Lauf (Vorhersage, kein Messwert)
+
+- `unten.letzterInhaltVerdeckt` in `nav-messung.json` muss nach der Padding-Änderung `false` und `luftZurNav` ≈ 96 sein (vorher ≈ 40). Misst nav-pruefung nur gegen die Nav, nicht gegen den FAB; den FAB am Bild «unten» ansehen.
+- Datum bei 320 px: Platz ≈ 172 px, Text ≈ 210–225 px → zwei Zeilen. Wenn das Bild `ernaehrung-datum-*` bei 320 px das bestätigt: Meldung an ChatGPT für `NutritionPage.tsx:287` (Kurzform «Do., 31. Dez.» unter 360 px oder `whiteSpace: nowrap` mit kleinerer Schrift).
+- Nav-Label «Ernährung» 320 px: `abgeschnitten` erwartet `false` bei 10 px, `passt12px` erwartet `false`.
+
+### Meldung an ChatGPT (Text, keine gemeinsame Datei)
+
+1. Lint/Build: weiterhin keine Zahl aus diesem Branch. Letzter echter Wert ist der des Besitzers auf main `0154d7b5`.
+2. `SettingsPage.tsx:259` `fontSize: 13` → `"var(--text-sm)"`; `:267` `fontSize: 14` → `"var(--text-md)"` (14 → 15, wie die übrigen Seiten).
+3. Datum `NutritionPage.tsx:287`: erst nach Bild. Vorhersage zwei Zeilen bei 320 px.
+4. Schritt 5 (sechs Training-Dateien, 49 feste Werte, 23 in `WorkoutPage.tsx`) ist weiter **nicht freigegeben**, weil der Systemlauf fehlt.
+
+### RED UI
+
+**RED UI: NICHT OK** (keine eigenen Bilder, darum kein OK möglich)
+
+| Ort | Fehler | Schwere | Lösung |
+|---|---|---|---|
+| Alle fünf Hauptseiten, Position unten | FAB verdeckte die letzten 40 px Inhalt rechts (Geometrie, kein Bild) | stört | **behoben** in `mobile.css` (+ 96px); am Bild «unten» bestätigen |
+| Ernährung, 320 px, Datum | «Donnerstag, 31. Dezember» bricht zwischen den Pfeilen (Vorhersage) | stört | Bild `ernaehrung-datum-*` bei 320 px; wenn bestätigt → ChatGPT, TSX |
+| Bottom Nav, 320 px | «Ernährung» bei 10 px knapp (offen aus Schritt 2) | stört | Nav-Messung laufen lassen |
+| Hellmodus, Start | dunkler Blitz aus `index.html:24` | klein | Schritt 6 |
+
+Nicht geprüft: alles, was Bilder oder Laufzeit braucht. Kein Bild geöffnet, kein Befehl gelaufen.
+
+### Agent Tester: Fälle (ergänzt, alle offen)
+
+Fälle 1–10 aus dem Block oben bleiben offen. Neu dazu:
+
+11. **FAB nach Padding-Fix:** Jede Hauptseite ans Ende gescrollt, 320 und 390 px. Liegt unter dem FAB jetzt nur noch Leerraum? Und wird die Seite nicht unnötig lang, wenn der Inhalt kurz ist (Heute leer bei 320×568)?
+12. **Tastatur offen:** Eingabefeld auf Ernährung fokussiert (Tastatur > 140 px): FAB und Nav verschwinden (`app-shell--keyboard-open`), Padding bleibt 96 px → unten 96 px Leerraum sichtbar? Stört das beim Scrollen zur Eingabe?
+13. **Datum-Schritte:** 400 Klicks «Nächster Tag» im Skript sind die Obergrenze (nächster Do., 31. Dez. ist 2026). Prüfen, dass die Einträge-Liste pro Klick nicht flackert (`LoadingState`).
+14. **Fahren ohne Playwright:** Ohne `node_modules` nimmt fahren.mjs Chrome/Edge; dann kennt `page` kein `locator`. `hauptseiten.mjs` nutzt nur goto, evaluate, click, waitForTimeout → läuft auch so. Prüfen.
+15. **Preview ohne Demo-Daten:** `/src/...` wird am Preview nicht ausgeliefert, Seed fällt auf IndexedDB zurück. Datenbank-Name `red-fit` stimmt mit `database.ts:22` überein (per Grep bestätigt). Offen bleibt, ob die Stores `metadata` und `settings` am Preview schon existieren, bevor das Skript schreibt; sonst «Weitergeleitet nach /onboarding».
+
+**Status Schritt 4: geprüft, nicht gelaufen.** Neu im Code: FAB-Padding und Datum-Variante. Fertig erst mit Exit 0 bei allen drei Befehlen, 52 + 52 Bildern angesehen und Nav-Messung gelesen.

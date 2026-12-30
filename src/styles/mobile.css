@@ -10,8 +10,11 @@
   width: 100%;
   max-width: 560px;
   margin: 0 auto;
+  /* Bottom gap must clear the FAB, not just the nav: the FAB (components.css .fab)
+     sits 24px above the nav and is 56px tall, so its top edge is 80px above the
+     nav. 40px left the last line under the FAB on every main page; 96px = 80 + 16. */
   padding: calc(16px + var(--safe-top)) var(--content-padding)
-    calc(var(--bottom-nav-height) + var(--safe-bottom) + 40px);
+    calc(var(--bottom-nav-height) + var(--safe-bottom) + 96px);
   animation: screen-in 200ms var(--ease);
 }
 

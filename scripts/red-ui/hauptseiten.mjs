@@ -2,7 +2,10 @@
  *
  *   node .red-loop-anhang/skills/red-ui/scripts/fahren.mjs \
  *     --url http://localhost:5173/ --aus .red-loop-anhang/hauptseiten \
- *     --vorher scripts/red-ui/hauptseiten.mjs --fenster 390x844@2,428x926@3
+ *     --vorher scripts/red-ui/hauptseiten.mjs --fenster 320x568@2,390x844@3
+ *
+ * Variants: 6 pages × dark/light × top/bottom (24 per viewport) plus
+ * `ernaehrung-datum-{dunkel,hell}` (nutrition header with the longest date).
  *
  * Why this exists: fahren.mjs screenshots 600 ms after "load". On a cold Vite
  * dev server the module graph (and with it every CSS file, see src/main.tsx)
@@ -147,13 +150,34 @@ async function open(page, theme, route, position) {
   await page.waitForTimeout(300);
 }
 
-export const varianten = Object.fromEntries(
-  PAGES.flatMap(([name, route]) =>
-    THEMES.flatMap((theme) =>
-      POSITIONS.map((position) => [
-        `${name}-${theme}-${position}`,
-        (page) => open(page, theme, route, position),
-      ]),
+/** Nutrition: step the day picker until the longest German date label shows
+ *  ("Donnerstag, 31. Dezember"), the 320px worst case for the header row. */
+async function openNutritionDate(page, theme) {
+  await open(page, theme, "/nutrition", "oben");
+  const target = "Donnerstag, 31. Dezember";
+  for (let i = 0; i < 400; i += 1) {
+    const label = await page.evaluate(
+      () => document.querySelector("button[aria-label='Nächster Tag']")?.previousElementSibling?.textContent ?? "",
+    );
+    if (label.startsWith(target)) return;
+    await page.click("button[aria-label='Nächster Tag']");
+    await page.waitForTimeout(120);
+  }
+  throw new Error(`Datum «${target}» nach 400 Schritten nicht erreicht`);
+}
+
+export const varianten = {
+  ...Object.fromEntries(
+    PAGES.flatMap(([name, route]) =>
+      THEMES.flatMap((theme) =>
+        POSITIONS.map((position) => [
+          `${name}-${theme}-${position}`,
+          (page) => open(page, theme, route, position),
+        ]),
+      ),
     ),
   ),
-);
+  ...Object.fromEntries(
+    THEMES.map((theme) => [`ernaehrung-datum-${theme}`, (page) => openNutritionDate(page, theme)]),
+  ),
+};
