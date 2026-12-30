@@ -247,6 +247,7 @@ Nächster konkreter Schritt:
 - **Tabu eingehalten:** `src/components/layout/BottomNav.tsx`, `src/styles/tokens.css`, `src/services/storage/database.ts`, `package.json`, `package-lock.json` unverändert; keine neue Dependency (`vitest/config` gehört zu Vitest).
 - **Übergabe an Teil 5 (unverändert, jetzt mit Erwartung):** `npm ci`, dann `node tools/verify-local.mjs --skip-install`. Erwartung: Vitest meldet nur «Test Files 36», kein Pfad `vendor/` in der Ausgabe. Zum Gegenbeweis einmal `npx vitest run --reporter=verbose vendor` ausführen; das muss «No test files found» liefern. Zahlen (Test Files, Tests, tsc-/eslint-Fehler, Build-Exit) hier eintragen.
 
+<<<<<<< HEAD
 ## PR-Prüfung 2026-12-29, gemessen
 
 Gemessen von Claude Code auf Windows im Auftrag des Besitzers am 2026-12-29. Diese Zahlen ersetzen die fehlende Rohliste aus Schritt 1; die nächsten Aufträge lesen sie hier.
@@ -1179,3 +1180,25 @@ Was ohne Shell nachgeprüft wurde (per Grep/Lesen, nicht per Lauf):
 **Ursache der Lücke:** Programmierer- und Fehlerbehebungs-Schritt hatten beide keine Befehlsausführung. Eine Prüfung aus dem Code ersetzt keinen Exit-Code und kein Bild. Der Lauf braucht den Besitzer oder einen Schritt mit Shell, Befehle unverändert aus der Lauf-Anleitung oben (dritter Anlauf, Zeilen mit Port 5173 und 4173). Danach Tabelle «Befehle» oben ausfüllen und Fälle 30–34 an den Bildern abhaken.
 
 **Status Schritt 5 bleibt: geprüft, nicht gelaufen. RED UI: NICHT OK** (keine Bilder).
+=======
+### Nachtrag 2 (gleicher Tag) — Messung des Besitzers und Übernahme aus PR #18
+
+- **Gemessen (Claude Code auf Windows im Auftrag des Besitzers, `main` 0154d7b5, mit dem `vendor/`-Exclude in `vite.config.ts`):**
+
+  | Befehl | Ergebnis vorher |
+  |---|---|
+  | `npm run typecheck` | grün |
+  | `npm run lint` | rot, 1 Fehler (`src/services/workout/setNotes.ts`, Steuerzeichen im Regex) |
+  | `npm run test` | 256 grün, 6 rot, alle in `src/services/backup/photoBackupService.test.ts` («asset.blob.arrayBuffer is not a function») |
+  | `npm run build` | grün |
+
+- **Ursache der Testfehler:** happy-dom liefert ein `Blob` ohne `arrayBuffer()`/`text()`. Browser und WKWebView haben die Methoden; der Produktionscode ist korrekt. Der Fehler liegt nur in der Testumgebung.
+- **Behoben durch Übernahme aus PR #18 (`feat/red-id-home-web`), Wort für Wort, damit später kein Konflikt mit #18 entsteht.** Dort sind lint und 262 von 262 Tests grün. Die RED-ID-Teile der PR wurden **nicht** übernommen. Drei Dateien:
+  1. `src/services/workout/setNotes.ts`: Steuerzeichen werden über `Array.from` + `charCodeAt` (≤ 31 oder 127) ersetzt statt über den Regex mit `\u0000-\u001f\u007f`. Gleiches Verhalten, behebt den Lint-Fehler.
+  2. `src/services/backup/photoBackupService.test.ts`: Node-`Blob` aus `node:buffer` wird in dieser Suite per `vi.stubGlobal` eingesetzt (`beforeAll`), danach `vi.unstubAllGlobals()` (`afterAll`).
+  3. `vitest.setup.ts`: Polyfill für `Blob.prototype.arrayBuffer`/`text` über `FileReader`, nur wenn die Methode fehlt. Gilt nur im Testlauf, nie im Bundle.
+- **Endlauf nach der Übernahme: nicht gemessen.** Dieser Schritt hatte keine Befehlsausführung. Erwartung aufgrund der #18-Messung: lint 0 Fehler, Tests 262/262, typecheck und build unverändert grün. Solange das nicht gelaufen ist, gilt die Root-PWA **nicht** als grün.
+- **Annahme, nicht geprüft:** `import { Blob } from "node:buffer"` im Test braucht `@types/node` im TS-Programm. `tsconfig.json` setzt `types` auf `vite/client` und `vite-plugin-pwa/client`; die Node-Typen kommen über die Vite-Typen (`vite.config.ts` ist im `include`) mit. In #18 war typecheck mit genau diesem Import grün.
+- **Tabu eingehalten:** `src/components/layout/BottomNav.tsx`, `src/styles/tokens.css`, `src/services/storage/database.ts`, `package.json`, `package-lock.json` unverändert; keine neue Dependency; keine Migration, kein Store.
+- **Übergabe an Teil 5:** Im Projektordner `npm ci`, dann `npm run typecheck && npm run lint && npm run test && npm run build`. Zahlen hier eintragen (erwartet: Test Files 36, Tests 262, lint 0). Nichts mergen, nichts pushen, nichts kommentieren.
+>>>>>>> 81e3e9064145
