@@ -16,7 +16,7 @@ import {
 import { FOOD_CATEGORIES, type FoodCategory, type FoodItem } from "../../../models";
 import { foodRepository } from "../../../services/storage";
 import { foodCategoryLabels } from "../../../utils/labels";
-import { parseDecimalInput } from "../../../utils/numbers";
+import { parseDecimalInput, toDecimalInputValue } from "../../../utils/numbers";
 
 interface FormValues {
   name: string;
@@ -69,7 +69,7 @@ const EMPTY_VALUES: FormValues = {
 
 /** Number → text-input value with German comma. */
 function toInputValue(value: number | undefined): string {
-  return value == null ? "" : String(value).replace(".", ",");
+  return value == null ? "" : toDecimalInputValue(value);
 }
 
 function toFormValues(food: FoodItem): FormValues {

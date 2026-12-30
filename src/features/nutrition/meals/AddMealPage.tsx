@@ -29,7 +29,13 @@ import {
 } from "../../../utils/dates";
 import { newId } from "../../../utils/ids";
 import { mealTypeLabels } from "../../../utils/labels";
-import { formatGrams, formatKcal, parseDecimalInput, roundTo } from "../../../utils/numbers";
+import {
+  formatGrams,
+  formatKcal,
+  parseDecimalInput,
+  roundTo,
+  toDecimalInputValue,
+} from "../../../utils/numbers";
 
 // A valid query param wins; without one, preselect the meal that fits the
 // current time of day so a quick evening log does not land in "Frühstück".
@@ -51,7 +57,7 @@ function parseDateParam(raw: string | null): string {
 
 /** Decimal for a text input: German comma, no thousands separator. */
 function toInputValue(value: number): string {
-  return String(value).replace(".", ",");
+  return toDecimalInputValue(value);
 }
 
 export default function AddMealPage() {

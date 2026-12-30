@@ -55,3 +55,22 @@ export function parseDecimalInput(raw: string): number | null {
   const value = Number(trimmed.replace(",", "."));
   return Number.isFinite(value) ? value : null;
 }
+
+const EXPONENT_PATTERN = /^(-?)(\d+)(?:\.(\d+))?e([+-]\d+)$/;
+
+/**
+ * Number → text for a decimal input, with German comma and never in
+ * exponent form. String(2.54e-7) is "2.54e-7", which parseDecimalInput
+ * rejects; this returns "0,000000254" so the value round-trips unchanged.
+ */
+export function toDecimalInputValue(value: number): string {
+  const text = String(value);
+  const match = EXPONENT_PATTERN.exec(text);
+  if (!match) return text.replace(".", ",");
+  const [, sign = "", intPart = "", fracPart = "", expText = "0"] = match;
+  const digits = intPart + fracPart;
+  const pointIndex = intPart.length + Number(expText);
+  if (pointIndex <= 0) return `${sign}0,${"0".repeat(-pointIndex)}${digits}`;
+  if (pointIndex >= digits.length) return sign + digits + "0".repeat(pointIndex - digits.length);
+  return `${sign}${digits.slice(0, pointIndex)},${digits.slice(pointIndex)}`;
+}

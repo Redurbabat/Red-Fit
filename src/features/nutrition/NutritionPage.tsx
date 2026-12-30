@@ -53,6 +53,7 @@ import {
   formatLiters,
   parseDecimalInput,
   roundTo,
+  toDecimalInputValue,
 } from "../../utils/numbers";
 
 /** Meal sections that are always visible, in daily order. */
@@ -84,7 +85,7 @@ function scaleSnapshot(entry: MealFoodEntry, amountG: number): NutrientTotals {
 
 /** Decimal for a text input: German comma, no thousands separator. */
 function toInputValue(value: number): string {
-  return String(value).replace(".", ",");
+  return toDecimalInputValue(value);
 }
 
 const cardLabelStyle = {

@@ -11,7 +11,7 @@ import { Field, NumberInput, TextInput } from "../../../components/ui/inputs";
 import type { BodyMeasurement } from "../../../models";
 import { bodyRepository } from "../../../services/storage";
 import { formatDateGerman, getLocalDateKey } from "../../../utils/dates";
-import { formatKg, parseDecimalInput } from "../../../utils/numbers";
+import { formatKg, parseDecimalInput, toDecimalInputValue } from "../../../utils/numbers";
 
 interface FormValues {
   date: string;
@@ -54,7 +54,7 @@ function emptyValues(): FormValues {
 
 /** Number → input string with German decimal comma ("80.5" → "80,5"). */
 function numberToInput(value?: number): string {
-  return value == null ? "" : String(value).replace(".", ",");
+  return value == null ? "" : toDecimalInputValue(value);
 }
 
 function valuesFromMeasurement(m: BodyMeasurement): FormValues {
