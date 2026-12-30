@@ -33,11 +33,11 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
       <div className="app-shell">
         <div className="app-shell__content app-shell__content--full">
           <div className="empty-state" style={{ paddingTop: 80 }}>
-            <p className="empty-state__title" style={{ fontSize: 22 }}>
+            <p className="empty-state__title" style={{ fontSize: "var(--text-xl)" }}>
               Etwas ist schiefgelaufen.
             </p>
             <p className="empty-state__text">RED Fit konnte diese Ansicht nicht laden.</p>
-            <div style={{ display: "flex", flexDirection: "column", gap: 10, width: "100%", maxWidth: 300 }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)", width: "100%", maxWidth: 300 }}>
               <button
                 type="button"
                 className="btn btn--primary"

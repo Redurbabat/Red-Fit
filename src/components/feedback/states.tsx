@@ -34,7 +34,7 @@ export function EmptyState({ icon: Icon, title, text, action, children }: EmptyS
 /** Small skeleton block for short IndexedDB loads — no fullscreen spinners. */
 export function LoadingState({ rows = 3 }: { rows?: number }) {
   return (
-    <div aria-hidden="true" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+    <div aria-hidden="true" style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
       {Array.from({ length: rows }, (_, i) => (
         <div key={i} className="skeleton" style={{ height: 56 }} />
       ))}
