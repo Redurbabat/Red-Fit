@@ -63,7 +63,7 @@ export default function TodayPage() {
 
   const activeWorkout = useActiveWorkout();
   const activePlan = useLiveQuery(() => workoutPlanRepository.getActive(), [], null);
-  const goal = useLiveQuery(() => goalRepository.getCurrent(), [], null);
+  const goal = useLiveQuery(() => goalRepository.getForDate(today), [today], null);
   const mealLogs = useLiveQuery(() => db.mealLogs.where("date").equals(today).toArray(), [today]);
   const waterLogs = useLiveQuery(
     () => db.waterLogs.where("date").equals(today).toArray(),

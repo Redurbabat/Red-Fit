@@ -15,6 +15,7 @@ import { PageHeader, SectionHeader } from "../../components/layout/PageHeader";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 import { useActiveWorkout } from "../../hooks/useActiveWorkout";
+import { useLocalDateKey } from "../../hooks/useLocalDateKey";
 import { db, exerciseRepository, workoutLogRepository } from "../../services/storage";
 import {
   loadLastWeights,
@@ -27,7 +28,6 @@ import {
   formatDateShortGerman,
   formatDurationLong,
   formatTime,
-  getLocalDateKey,
   getWeekStart,
   weekdayNameDe,
 } from "../../utils/dates";
@@ -42,7 +42,7 @@ const EXERCISE_PREVIEW_COUNT = 4;
 /** Mon–Sun strip (§89): ✓ trained, ● today (untrained), – rest day. */
 function WeekOverview() {
   const completed = useLiveQuery(() => workoutLogRepository.listCompleted(20), []);
-  const today = getLocalDateKey();
+  const today = useLocalDateKey();
   const weekStart = getWeekStart(today);
   const trainedDates = new Set((completed ?? []).map((w) => w.date));
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));

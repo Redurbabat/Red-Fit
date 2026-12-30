@@ -9,7 +9,8 @@ import {
   calculateWeightTrend,
 } from "../../services/calculations/progress";
 import { bodyRepository } from "../../services/storage";
-import { formatDateShortGerman, getLocalDateKey } from "../../utils/dates";
+import { useLocalDateKey } from "../../hooks/useLocalDateKey";
+import { formatDateShortGerman } from "../../utils/dates";
 import { formatKg } from "../../utils/numbers";
 
 /** "-0,4 kg" with sign, or "±0 kg". */
@@ -25,7 +26,7 @@ function formatDeltaKg(delta: number): string {
  */
 export default function BodyHomePage() {
   const navigate = useNavigate();
-  const today = getLocalDateKey();
+  const today = useLocalDateKey();
   const measurements = useLiveQuery(() => bodyRepository.listNewestFirst(), []);
 
   const trend = calculateWeightTrend(measurements ?? []);

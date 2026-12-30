@@ -8,7 +8,7 @@ import {
   workoutLogRepository,
   workoutPlanRepository,
 } from "../../services/storage";
-import { getLocalDateKey } from "../../utils/dates";
+import { useLocalDateKey } from "../../hooks/useLocalDateKey";
 import { Card } from "../ui/Card";
 
 /** Insight → German sentence. Every statement is backed by logged data (§63). */
@@ -39,13 +39,13 @@ function insightText(insight: Insight): string {
  * no filler, no invented advice.
  */
 export function CoachInsightsCard() {
-  const today = getLocalDateKey();
+  const today = useLocalDateKey();
 
   const weekMealLogs = useLiveQuery(
     () => db.mealLogs.where("date").anyOf(lastLocalDates(7, today)).toArray(),
     [today],
   );
-  const goal = useLiveQuery(() => goalRepository.getCurrent(), [], null);
+  const goal = useLiveQuery(() => goalRepository.getForDate(today), [today], null);
   const activePlan = useLiveQuery(() => workoutPlanRepository.getActive(), [], null);
   const completedLogs = useLiveQuery(() => workoutLogRepository.listCompleted(60), []);
   const measurements = useLiveQuery(() => bodyRepository.listNewestFirst(40), []);

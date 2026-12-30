@@ -3,7 +3,7 @@ import { HeartPulse } from "lucide-react";
 import { useState } from "react";
 import { calculateReadiness, readinessVerdict } from "../../services/calculations/readiness";
 import { recoveryRepository, workoutLogRepository } from "../../services/storage";
-import { getLocalDateKey } from "../../utils/dates";
+import { useLocalDateKey } from "../../hooks/useLocalDateKey";
 import { describeReadinessFactor } from "../../utils/labels";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
@@ -22,7 +22,7 @@ function scoreColor(score: number): string {
  */
 export function ReadinessSection({ compact = false }: { compact?: boolean }) {
   const [checkinOpen, setCheckinOpen] = useState(false);
-  const today = getLocalDateKey();
+  const today = useLocalDateKey();
 
   const recovery = useLiveQuery(() => recoveryRepository.getByDate(today), [today], null);
   const completedLogs = useLiveQuery(() => workoutLogRepository.listCompleted(30), []);

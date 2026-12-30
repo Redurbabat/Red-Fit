@@ -17,7 +17,7 @@ import {
   workoutLogRepository,
   workoutPlanRepository,
 } from "../../services/storage";
-import { getLocalDateKey } from "../../utils/dates";
+import { useLocalDateKey } from "../../hooks/useLocalDateKey";
 
 /** Suggestion → German sentence. Rule-based, never invented (§68/§69). */
 function suggestionText(s: WeeklySuggestion): string {
@@ -43,11 +43,11 @@ function suggestionText(s: WeeklySuggestion): string {
  * statement is computed from logged data.
  */
 export default function CoachPage() {
-  const today = getLocalDateKey();
+  const today = useLocalDateKey();
 
   const completedLogs = useLiveQuery(() => workoutLogRepository.listCompleted(120), []);
   const activePlan = useLiveQuery(() => workoutPlanRepository.getActive(), [], null);
-  const goal = useLiveQuery(() => goalRepository.getCurrent(), [], null);
+  const goal = useLiveQuery(() => goalRepository.getForDate(today), [today], null);
   const weekMealLogs = useLiveQuery(
     () => db.mealLogs.where("date").anyOf(lastLocalDates(7, today)).toArray(),
     [today],

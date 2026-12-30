@@ -7,6 +7,7 @@ import { PageHeader, SectionHeader } from "../../components/layout/PageHeader";
 import { TrainingHeatmap } from "../../components/progress/TrainingHeatmap";
 import { Button } from "../../components/ui/Button";
 import { Card, StatCard } from "../../components/ui/Card";
+import { useLocalDateKey } from "../../hooks/useLocalDateKey";
 import { calculateAverages } from "../../services/calculations/nutrition";
 import {
   calculateTrainingStats,
@@ -22,7 +23,6 @@ import {
   addDays,
   formatDateShortGerman,
   formatDurationLong,
-  getLocalDateKey,
 } from "../../utils/dates";
 import { formatGrams, formatKcal, formatKg } from "../../utils/numbers";
 
@@ -152,7 +152,7 @@ function WeightChart({ points }: { points: WeightPoint[] }) {
 
 export default function ProgressPage() {
   const navigate = useNavigate();
-  const today = getLocalDateKey();
+  const today = useLocalDateKey();
 
   const completedLogs = useLiveQuery(async () => {
     const logs = await db.workoutLogs.where("status").equals("completed").toArray();
@@ -183,12 +183,12 @@ export default function ProgressPage() {
   }, [measurements]);
 
   const trainingStats = useMemo(
-    () => (completedLogs ? calculateTrainingStats(completedLogs) : undefined),
-    [completedLogs],
+    () => (completedLogs ? calculateTrainingStats(completedLogs, today) : undefined),
+    [completedLogs, today],
   );
   const weekStreak = useMemo(
-    () => (completedLogs ? calculateTrainingWeekStreak(completedLogs) : 0),
-    [completedLogs],
+    () => (completedLogs ? calculateTrainingWeekStreak(completedLogs, today) : 0),
+    [completedLogs, today],
   );
   const topExercises = useMemo(
     () => (completedLogs ? findTopExercises(completedLogs, TOP_EXERCISE_COUNT) : []),
