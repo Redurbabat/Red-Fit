@@ -1156,3 +1156,26 @@ Nicht geprüft: Bilder vom Scheibenrechner, Stepper, Schnell-erfassen-Sheet, Lad
 34. **Lade-Skeleton:** drei Balken je 56 px, Gap 12 px, keine Verschiebung beim Umschalten auf echte Daten (Höhe der `list-row` gegen 56 px prüfen).
 
 **Status Schritt 5: geprüft, nicht gelaufen.** Code-Umstellung ist vollständig (Claude 6 Dateien, ChatGPT 6 Dateien). Fertig erst mit Exit 0 bei typecheck, lint, build und angesehenen Bildern bei 320 und 390 px.
+
+### Nachtrag Fehlerbehebung (2026-12-30, Rolle ohne Shell)
+
+```
+Befund davor: FEHLER. Code-Teil vollständig, Systemlauf nicht gelaufen.
+Tatsächlich ausgeführte Befehle: keine (Rolle ohne Shell). Kein src/, kein CSS geändert.
+```
+
+Was ohne Shell nachgeprüft wurde (per Grep/Lesen, nicht per Lauf):
+
+| Vorbedingung | Stand |
+|---|---|
+| Umstellung in allen 6 Dateien | bestätigt: `var(--text-*)`/`var(--space-*)` an 13 Stellen, Reste nur die 3 Ausnahmen (SettingsPage 281, PlateCalculatorSheet 70, ErrorBoundary 35) |
+| Tokens vorhanden | `src/styles/tokens.css:60-75`, Werte wie in der Tabelle oben |
+| `npm`-Skripte vorhanden | `package.json`: typecheck `tsc --noEmit`, lint `eslint .`, build `tsc && vite build`, test `vitest run` |
+| Screenshot-Skript vorhanden | `scripts/red-ui/hauptseiten.mjs` liegt im Worktree, Befehle im Kopfkommentar und in der Lauf-Anleitung (dritter Anlauf) |
+| Lint-Fix aus PR #18 | `src/services/workout/setNotes.ts:10` vorhanden |
+| Vitest-Exclude `vendor/`, `sources/` | `vite.config.ts:53` vorhanden |
+| Blob-Fix aus PR #18 für `photoBackupService.test.ts` | **nicht vorhanden**: `vitest.setup.ts` lädt nur `fake-indexeddb/auto`. Die Rückmeldung des Besitzers dazu ist hier gekürzt angekommen; die Lösung soll Wort für Wort aus PR #18 kommen, darum nicht geraten. Betrifft `npm test`, nicht typecheck/lint/build. |
+
+**Ursache der Lücke:** Programmierer- und Fehlerbehebungs-Schritt hatten beide keine Befehlsausführung. Eine Prüfung aus dem Code ersetzt keinen Exit-Code und kein Bild. Der Lauf braucht den Besitzer oder einen Schritt mit Shell, Befehle unverändert aus der Lauf-Anleitung oben (dritter Anlauf, Zeilen mit Port 5173 und 4173). Danach Tabelle «Befehle» oben ausfüllen und Fälle 30–34 an den Bildern abhaken.
+
+**Status Schritt 5 bleibt: geprüft, nicht gelaufen. RED UI: NICHT OK** (keine Bilder).
