@@ -59,7 +59,7 @@ function WeekOverview() {
               style={{ textAlign: "center", flex: 1, minWidth: 0 }}
               aria-label={`${weekdayNameDe(i)}: ${trained ? "trainiert" : isToday ? "heute" : "kein Training"}`}
             >
-              <div style={{ fontSize: 12, color: "var(--text-soft)", marginBottom: "var(--space-2)" }}>
+              <div style={{ fontSize: "var(--text-sm)", color: "var(--text-soft)", marginBottom: "var(--space-2)" }}>
                 {weekdayNameDe(i).slice(0, 2)}
               </div>
               <div
@@ -71,7 +71,7 @@ function WeekOverview() {
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
-                  fontSize: 14,
+                  fontSize: "var(--text-md)",
                   fontWeight: 700,
                   background: trained ? "var(--accent-strong)" : "var(--surface-3)",
                   color: trained ? "var(--on-accent)" : "var(--text-soft)",
@@ -98,7 +98,7 @@ function ActiveBadge() {
         borderColor: "var(--accent)",
         color: "var(--text)",
         minHeight: 28,
-        fontSize: 13,
+        fontSize: "var(--text-sm)",
       }}
     >
       Aktiv
@@ -195,7 +195,7 @@ export default function TrainingPage() {
             <Dumbbell size={26} color="var(--accent)" aria-hidden="true" />
             <div style={{ minWidth: 0 }}>
               <p style={{ fontWeight: 700 }}>Du hast ein laufendes Training</p>
-              <p style={{ fontSize: 14, color: "var(--text-muted)" }}>
+              <p style={{ fontSize: "var(--text-md)", color: "var(--text-muted)", overflowWrap: "anywhere" }}>
                 {activeWorkout.name} · gestartet um {formatTime(activeWorkout.startedAt)}
               </p>
             </div>
@@ -210,15 +210,15 @@ export default function TrainingPage() {
         <LoadingState rows={2} />
       ) : activePlan ? (
         <Card>
-          <span style={{ fontSize: 13, fontWeight: 600, color: "var(--text-muted)" }}>
+          <span style={{ fontSize: "var(--text-sm)", fontWeight: 600, color: "var(--text-muted)" }}>
             Aktiver Plan
           </span>
-          <p style={{ fontSize: 19, fontWeight: 700, marginTop: "var(--space-1)" }}>{activePlan.name}</p>
-          <p style={{ fontSize: 14, color: "var(--text-muted)", marginTop: "var(--space-1)" }}>
+          <p style={{ fontSize: "var(--text-lg)", fontWeight: 700, marginTop: "var(--space-1)", overflowWrap: "anywhere" }}>{activePlan.name}</p>
+          <p style={{ fontSize: "var(--text-md)", color: "var(--text-muted)", marginTop: "var(--space-1)" }}>
             {fitnessGoalLabels[activePlan.goal]} · {activePlan.daysPerWeek}× pro Woche
           </p>
           {todaySession ? (
-            <p style={{ fontSize: 14, marginTop: "var(--space-3)" }}>
+            <p style={{ fontSize: "var(--text-md)", marginTop: "var(--space-3)" }}>
               Nächste Einheit: <strong>{todaySession.name}</strong>
               {todaySession.dayIndex != null
                 ? ` (${weekdayNameDe(todaySession.dayIndex)})`
@@ -228,12 +228,12 @@ export default function TrainingPage() {
               {todaySession.exercises.length === 1 ? "Übung" : "Übungen"}
             </p>
           ) : (
-            <p style={{ fontSize: 14, color: "var(--text-muted)", marginTop: "var(--space-3)" }}>
+            <p style={{ fontSize: "var(--text-md)", color: "var(--text-muted)", marginTop: "var(--space-3)" }}>
               Dieser Plan enthält noch keine Einheiten.
             </p>
           )}
           {todaySession && todaySession.exercises.length === 0 ? (
-            <p style={{ fontSize: 14, color: "var(--text-muted)", marginTop: "var(--space-3)" }}>
+            <p style={{ fontSize: "var(--text-md)", color: "var(--text-muted)", marginTop: "var(--space-3)" }}>
               Diese Einheit hat noch keine Übungen — bearbeite den Plan, um loszulegen.
             </p>
           ) : null}

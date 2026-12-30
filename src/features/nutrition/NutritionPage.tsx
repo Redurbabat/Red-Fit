@@ -86,7 +86,7 @@ function toInputValue(value: number): string {
 }
 
 const cardLabelStyle = {
-  fontSize: 13,
+  fontSize: "var(--text-sm)",
   fontWeight: 600 as const,
   color: "var(--text-muted)",
 };
@@ -284,7 +284,7 @@ export default function NutritionPage() {
         >
           <ChevronLeft size={22} />
         </IconButton>
-        <span style={{ fontWeight: 700, fontSize: 16, textAlign: "center" }}>
+        <span style={{ fontWeight: 700, fontSize: "var(--text-lg)", textAlign: "center" }}>
           {isToday ? "Heute" : formatDateGerman(selectedDate)}
         </span>
         <IconButton
@@ -342,7 +342,7 @@ export default function NutritionPage() {
           />
         )}
         {mealLogs !== undefined && uncertainty.uncertainEntries > 0 ? (
-          <p style={{ marginTop: "var(--space-4)", color: "var(--text-muted)", fontSize: 13 }}>
+          <p style={{ marginTop: "var(--space-4)", color: "var(--text-muted)", fontSize: "var(--text-sm)" }}>
             {uncertainty.uncertainEntries} geschätzte Mengen:
             rechnerische Unschärfe von ungefähr ±{Math.round(uncertainty.caloriesSigma)} kcal.
             Diese Orientierung berücksichtigt keine Fehler der Nährwertangaben.
@@ -444,7 +444,7 @@ export default function NutritionPage() {
       >
         {editing ? (
           <>
-            <p style={{ fontSize: 14, color: "var(--text-muted)", marginBottom: "var(--space-3)" }}>
+            <p style={{ fontSize: "var(--text-md)", color: "var(--text-muted)", marginBottom: "var(--space-3)" }}>
               {mealTypeLabels[editing.mealType]} ·{" "}
               {isToday ? "Heute" : formatDateGerman(selectedDate)}
             </p>
@@ -463,7 +463,7 @@ export default function NutritionPage() {
               )}
             </Field>
             {editing.entry.weighedAs === "cooked" ? (
-              <p style={{ fontSize: 13, color: "var(--text-muted)", marginTop: "var(--space-2)" }}>
+              <p style={{ fontSize: "var(--text-sm)", color: "var(--text-muted)", marginTop: "var(--space-2)" }}>
                 Gekocht gewogen · gespeicherter Umrechnungsfaktor{" "}
                 {editing.entry.cookingYieldFactor?.toLocaleString("de-DE", {
                   maximumFractionDigits: 2,
@@ -519,7 +519,7 @@ export default function NutritionPage() {
           Einträge {isToday ? "heute" : `am ${formatDateGerman(selectedDate)}`}
         </p>
         {sortedWaterLogs.length === 0 ? (
-          <p style={{ fontSize: 14, color: "var(--text-soft)", marginTop: "var(--space-2)" }}>
+          <p style={{ fontSize: "var(--text-md)", color: "var(--text-soft)", marginTop: "var(--space-2)" }}>
             Noch kein Wasser eingetragen.
           </p>
         ) : (
@@ -599,7 +599,7 @@ function MealSection({ type, log, onAdd, onEntryClick }: MealSectionProps) {
             ))}
         </div>
       ) : (
-        <p style={{ fontSize: 14, color: "var(--text-soft)", marginTop: "var(--space-2)" }}>
+        <p style={{ fontSize: "var(--text-md)", color: "var(--text-soft)", marginTop: "var(--space-2)" }}>
           Noch nichts eingetragen.
         </p>
       )}
@@ -638,7 +638,7 @@ function EntryPreview({
   if (amountG <= 0) return null;
   const n = food ? buildEntryNutrition(food, amountG) : scaleSnapshot(entry, amountG);
   return (
-    <p style={{ fontSize: 14, color: "var(--text-muted)", marginTop: "var(--space-1)" }}>
+    <p style={{ fontSize: "var(--text-md)", color: "var(--text-muted)", marginTop: "var(--space-1)" }}>
       {formatKcal(n.kcal)} · {formatGrams(n.protein)} Protein · {formatGrams(n.carbs)} KH ·{" "}
       {formatGrams(n.fat)} Fett
     </p>

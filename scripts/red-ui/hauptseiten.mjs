@@ -23,6 +23,7 @@ const PAGES = [
   ["training", "/training"],
   ["ernaehrung", "/nutrition"],
   ["fortschritt", "/progress"],
+  ["mehr", "/more"],
   ["einstellungen", "/settings"],
 ];
 const THEMES = ["dunkel", "hell"];
@@ -39,8 +40,14 @@ async function waitFor(page, predicate, what, timeoutMs = 20000) {
   }
 }
 
+// Ready = React replaced index.html's boot fallback, shell + bottom nav are
+// mounted, CSS is active, and no skeleton is left in the content area (lazy
+// page chunk or Dexie live query still loading).
 const appReady = () =>
+  !document.querySelector(".boot-fallback") &&
   !!document.querySelector(".app-shell") &&
+  !!document.querySelector("nav.bottom-nav") &&
+  !document.querySelector(".app-shell__content .skeleton") &&
   getComputedStyle(document.body).backgroundColor !== "rgba(0, 0, 0, 0)";
 
 /** Writes test data. Dev server: real seed code. Otherwise: raw IndexedDB fallback. */
@@ -109,8 +116,16 @@ const scrollToTop = () => {
 };
 
 /** Runs before every variant: app must be up, otherwise abort. */
+// Note: index.html's boot fallback <p class="boot-fallback"> is itself a child
+// of #root, so "#root has a child" is true before React runs. That let the old
+// check pass on the loading screen ("RED Fit lädt …" screenshots).
 export default async function vorher(page) {
-  await waitFor(page, () => !!document.getElementById("root")?.firstElementChild, "#root-Inhalt");
+  await waitFor(
+    page,
+    () => !!document.getElementById("root")?.firstElementChild && !document.querySelector(".boot-fallback"),
+    "React-Inhalt in #root (statt «RED Fit lädt …»)",
+    30000,
+  );
 }
 
 async function open(page, theme, route, position) {
