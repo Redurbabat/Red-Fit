@@ -90,6 +90,8 @@ export default async (page) => {
       nav: !!document.querySelector('.bottom-nav'),
       pfad: location.pathname,
       rootLeer: !document.getElementById('root')?.children.length,
+      // Boot text from index.html still there = JS bundle never rendered (white = nothing served at all).
+      jsNichtGestartet: !!document.querySelector('#root > .boot-fallback'),
       hintergrund: getComputedStyle(document.body).backgroundColor,
       text: (document.body.innerText || '').trim().slice(0, 160),
     }));
