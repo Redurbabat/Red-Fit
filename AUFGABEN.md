@@ -118,8 +118,17 @@
 - [ ] Phase E: 3D-Pipeline (Asset-Manifest, Viewer-Controls, Muscle-Highlighting, Kamera-Presets)
 - [ ] Phase F: iPhone-E2E 428×926, Screenshot-Regression, Speicher & Diagnose
 
-## Design-Runde Tokens — offen
+## Design-Runde Tokens — Runde 2: Code-Teil abgeschlossen 2026-12-30, Systemlauf offen
 
+- [x] **Design-Runde 2 (Schritte 3 bis 6) abgeschlossen am 2026-12-30, Code-Teil.** Systemlauf
+      (typecheck, lint, build), Screenshots 320/390 px hell/dunkel, Blitz-Test und Nav-Messung sind
+      **nicht gelaufen**. Abschlussbericht mit Befehlstabelle, Sollpfaden, Liste der bewusst gelassenen
+      festen Werte, RED-UI-Tabelle, Tester-Fällen 35 bis 45 und offenen Punkten für Runde 3:
+      `obsidian/08-STATUS-UND-TESTS.md` → «Schritt 6 und Abschluss Design-Runde 2».
+      Drin: Ernährungs-Fluss (`870c7abd`), Onboarding/Backup/Body/Coach (`39a2bc7e`), Hellmodus-Blitz
+      (`da097e50`), setNotes-Eintrag richtiggestellt (`f9ff6f04`), SettingsPage-Nachzug und Workout-
+      Komponenten (`e4eca987`). Bewusst draussen: Charts (SVG), About/Privacy/Diagnostics/3D-Demo,
+      Nav-Label, `theme-color`-Meta, Grün/Liquid-Glass-Dock (erst V2).
 - [ ] Bottom-Nav-Beschriftung zu klein: `src/styles/mobile.css` `.bottom-nav__item` 10,5 px und
       unter 360 px Breite 10 px — unter der 13-px-Grenze. Grösser machen oder Layout anpassen
       (5 Tasten, ≥ 44 px Touch, Text darf nicht abgeschnitten werden).
@@ -167,7 +176,8 @@ Rechnung aus `mobile.css` und `components.css` (alle Werte über `--safe-bottom`
 - Die Raster-Änderungen (14→16, 10→12, auch `TrainingPage.tsx:368` `marginTop` 16) liegen **über**
   dem letzten Element. Sie machen die Seite nur länger, der Abstand zur Nav bleibt gleich.
 - Toast: unten bei 76 + 14 = 90 px, 4 px über der Nav. Nicht verdeckt.
-- [ ] **Alter Fund, nicht durch das Raster verursacht:** FAB (`.fab`, 56 px, unten bei 76 + 24 = 100 px,
+- [x] **Alter Fund, nicht durch das Raster verursacht (Code behoben in Schritt 4, `mobile.css` + 96 px;
+      Bild offen, siehe nächstes Kästchen):** FAB (`.fab`, 56 px, unten bei 76 + 24 = 100 px,
       oben bei 156 px) liegt am Seitenende rechts über den unteren 40 px des letzten Elements.
       Betroffen: der volle Knopf «Manuelles Workout starten» (`TrainingPage.tsx:368`) und
       «Alle lokalen Daten löschen» (`SettingsPage.tsx:281`), Höhe 52 px. Ursache: unteres Padding
@@ -230,8 +240,14 @@ MorePage hatte schon vorher keine. Übrig sind nur die SVG-Attribute `ProgressPa
       Hell `#71717a` → `#66666e` (≈ 5,7 : 1 auf Weiss, ≈ 4,6 : 1 auf `--surface-3`; vorher ≈ 3,9 : 1).
       Betrifft u. a. `TrainingPage.tsx:62/77`, `NutritionPage.tsx:522/602`, `ProgressPage.tsx:384`,
       `TodayPage.tsx:313`. Im Bild prüfen: bleibt `--text-soft` sichtbar schwächer als `--text-muted`?
-- [ ] Eigener Schritt: Unterseiten (u. a. `PlanListPage.tsx:155`, `ScanPage.tsx`, `BackupPage.tsx`) haben
+- [x] Eigener Schritt: Unterseiten (u. a. `PlanListPage.tsx:155`, `ScanPage.tsx`, `BackupPage.tsx`) haben
       noch `fontSize: 14`, die Hauptseiten jetzt 15 px. Auf dieselben Tokens umstellen.
+      Erledigt 2026-12-30 für Training (Schritt 5), Ernährung, Onboarding, Backup, Body, Coach (Schritt 6);
+      Grep `src/features/nutrition/**` und `BackupPage.tsx`: 0 feste Werte. Bewusst offen: About, Privacy,
+      Diagnostics, 3D-Demo, Charts (Liste im Abschlussbericht, Runde 3).
+- [ ] Runde 3: Nebenpfade About/Privacy/Diagnostics/3D-Demo (31 Werte) und Charts (SVG-Attribute getrennt,
+      Heatmap 10 px) auf Tokens; `theme-color`-Meta je Theme (`index.html:9`); Ausnahmen entscheiden
+      (`marginTop: 30`, Workout-Titel 24 px, Onboarding `28px 0`); Grün/Liquid-Glass-Dock erst V2.
 - [ ] `--text-xs` ist 12 px und liegt damit unter 13 px. Prüfen, ob der Token auf 13 px soll oder entfällt.
 - [ ] Systemlauf fehlt: `npm run typecheck && npm run lint && npm run build`, danach
       `fahren.mjs … --vorher scripts/red-ui-hauptseiten.mjs --fenster 320x640@2,390x844@2`, alle 6 Seiten

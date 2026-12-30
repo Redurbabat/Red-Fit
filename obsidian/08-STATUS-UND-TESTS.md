@@ -1,6 +1,6 @@
 ---
 tags: [red-fit, status, verification]
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 # Gesicherter Projektstand / Testprotokoll
 
@@ -1219,3 +1219,189 @@ Richtig waren schon vorher: der Nachtrag «Lint-Ursache und Behebung» (Schritt 
 **Messskript:** `scripts/red-ui/hauptseiten.mjs:244-249` wartet auf das gewünschte `data-theme` und bleibt kompatibel. Beim Wechsel der Variante steht kurz noch der alte Merker, das Warten deckt das ab.
 
 **Nicht gelaufen:** `npm run typecheck && npm run lint && npm run build`; Blitz-Test Dev und Preview mit CPU 4× gedrosselt im Hellmodus, Gegenprobe mit gelöschtem Merker (muss dunkel starten); Screenshots hell/dunkel bei 320 und 390 px.
+
+## 2026-12-30 — Schritt 6 und Abschluss Design-Runde 2: Code-Teil abgeschlossen, Systemlauf offen
+
+```
+Datum: 2026-12-30
+Branch/Commit: red-loop/d9b8f3e04c, HEAD da097e50 (Git-Status beim Start; `git rev-parse` nicht gelaufen)
+Ziel: Abschlussbericht der Design-Runde 2 (Schritte 3 bis 6). Kein Code angefasst.
+Dateien: obsidian/08-STATUS-UND-TESTS.md (dieser Block), AUFGABEN.md (Abschluss-Eintrag)
+Tatsächlich ausgeführte Befehle: keine (Rolle ohne Shell).
+Offene Tests/Blocker: Systemlauf (typecheck, lint, build), Screenshots, Blitz-Test, Nav-Messung. Alles unten.
+Nächster konkreter Schritt: Lauf-Anleitung unten ausführen, Tabellen hier nachtragen, dann Runde 3 planen.
+```
+
+**Warum «Code-Teil abgeschlossen» und nicht «abgeschlossen»:** Kein Befehl ist in dieser Runde gelaufen. Jeder Schritt von 3 bis 6 hatte eine Rolle ohne Shell. Eine Überschrift «abgeschlossen» würde dem Inhalt widersprechen. Der Code-Teil ist vollständig, der Nachweis fehlt.
+
+### Was in der Runde 2 drin ist (Commits im Worktree, per Git-Status beim Start)
+
+| Schritt | Inhalt | Commit | Nachweis |
+|---|---|---|---|
+| 3 | Lint-Ausnahmezeile `setNotes.ts:10`, Nav-Druck bei «weniger Bewegung», konzentrische Radien | `dec92b3d` u. a. | gelesen |
+| 4 | Schriftgrössen der fünf Hauptseiten auf Tokens, FAB-Padding 96 px, Messskripte (`hauptseiten.mjs`, `nav-pruefung.mjs`) | mehrere, siehe Schritt-4-Einträge | gelesen |
+| 5 | SettingsPage-Nachzug, Workout-Komponenten und sechs Training-Dateien auf Tokens | `e4eca987`, `3ec044d8` | gelesen |
+| 6a | Obsidian-Eintrag `setNotes.ts` an den Code angepasst (Regex mit Ausnahmezeile, nicht #18-Fassung) | `f9ff6f04` | gelesen |
+| 6b | Ernährungs-Fluss auf Tokens (ChatGPT, acht Dateien) | `870c7abd` | Grep unten: 0 feste Werte unter `src/features/nutrition/` |
+| 6c | Onboarding, Backup, Body-/Coach-Komponenten auf Tokens (Claude) | `39a2bc7e` | Grep unten: `BackupPage.tsx` 0, Rest nur Ausnahmen |
+| 6d | Hellmodus-Blitz beim Start: Merker `red-fit-theme` in localStorage, Inline-Script in `index.html` vor dem Boot-Style | `da097e50` | `index.html:23-28`, `useSettings.tsx:25` gelesen |
+
+Für 6b und 6c gibt es in dieser Datei keinen eigenen Eintrag (Grep nach den Commit-Hashes und «Ernährungs-Fluss»: 0 Treffer). Der Nachweis ist nur der Grep unten.
+
+### Befehle
+
+| Befehl | Exit-Code | Fehler | Warnungen | Grössen | Stand |
+|---|---|---|---|---|---|
+| `npm run typecheck` | – | – | – | – | geprüft, nicht gelaufen. Erwartung grün: nur String-Werte in `style`-Objekten, `CSSProperties` erlaubt `string` |
+| `npm run lint` | – | – | – | – | geprüft, nicht gelaufen. Erwartung grün: Ausnahmezeile `setNotes.ts:10` steht; `.mjs`-Skripte fallen nicht unter lint |
+| `npm run build` | – | – | – | Initial-JS / CSS / Three-Chunk: nicht gemessen | geprüft, nicht gelaufen |
+| `npm test` | – | – | – | – | geprüft, nicht gelaufen. Erwartung: 6 rot in `photoBackupService.test.ts` (Blob-Fix aus PR #18 fehlt weiterhin, `vitest.setup.ts` lädt nur `fake-indexeddb/auto`) |
+
+Letzte echte Messung bleibt die des Besitzers auf `main 0154d7b5` (typecheck grün, lint rot, test 256/262, build grün). Aus diesem Branch gibt es keine Zahl.
+
+**Zum Nachtragen (Shell im Projektordner):**
+
+```
+npm run typecheck ; echo EXIT $LASTEXITCODE
+npm run lint      ; echo EXIT $LASTEXITCODE
+npm run build     ; echo EXIT $LASTEXITCODE      # Grössen aus der Vite-Tabelle: index-*.js, index-*.css, three-/coach-Chunk
+```
+
+### Screenshots hell/dunkel, 320 und 390 px
+
+Ordner `.red-loop-anhang/` enthält **kein einziges PNG** (Glob `**/*.png`: 0 Treffer). Die Pfade unten sind **Sollpfade**, kein Bild existiert. `fahren.mjs` benennt Bilder `<variante>-<Breite>x<Höhe>.png` im `--aus`-Ordner.
+
+```
+npm run dev                                             # Fenster 1, Port 5173 (Demo-Daten)
+node .red-loop-anhang/skills/red-ui/scripts/fahren.mjs --url http://localhost:5173/ --aus .red-loop-anhang/schluss --projekt . --vorher scripts/red-ui/hauptseiten.mjs --fenster 320x640@2,390x844@2
+npm run preview                                         # Fenster 2, Port 4173 (leer)
+node .red-loop-anhang/skills/red-ui/scripts/fahren.mjs --url http://localhost:4173/ --aus .red-loop-anhang/schluss-leer --projekt . --vorher scripts/red-ui/hauptseiten.mjs --fenster 320x640@2,390x844@2
+```
+
+| Soll-Pfad (Muster) | Was | Stand |
+|---|---|---|
+| `.red-loop-anhang/schluss/heute-hell-oben-320x640.png` | Heute hell, oben, 320 px | fehlt |
+| `.red-loop-anhang/schluss/heute-dunkel-unten-390x844.png` | Heute dunkel, unten (über Nav und FAB), 390 px | fehlt |
+| `.red-loop-anhang/schluss/{training,ernaehrung,fortschritt,mehr,einstellungen}-{hell,dunkel}-{oben,unten}-{320x640,390x844}.png` | übrige Hauptseiten, 48 Bilder | fehlen |
+| `.red-loop-anhang/schluss/ernaehrung-datum-{hell,dunkel}-{320x640,390x844}.png` | Datum «Donnerstag, 31. Dezember» | fehlen |
+| `.red-loop-anhang/schluss/hauptseiten-messung.json` | 52 Messzeilen (Rollbalken, Luft zur Nav, FAB, Datum, Nav-Labels) | fehlt |
+| `.red-loop-anhang/schluss-leer/…` | dasselbe am Preview mit leerer Datenbank | fehlen |
+
+Hinweis zur Fensterhöhe: Die Schritt-4-Anleitung nutzte `320x568@2,390x844@3`, der Schritt-4-Schriftgrössen-Eintrag `320x640@2,390x844@2`. Für den Abschluss gilt die zweite Zeile (Vorgabe des Auftrags); beide zeigen dieselbe Breite, nur das untere Bild unterscheidet sich.
+
+### Blitz-Test (Hellmodus-Start)
+
+**Ergebnis: nicht gelaufen.** Vorgehen für den Lauf, Ergebnis danach hier eintragen:
+
+1. Dev-Server (Port 5173) und Preview (Port 4173), je einmal.
+2. DevTools → Performance → CPU 4× gedrosselt, Netzwerk «Fast 3G».
+3. Einstellungen → Theme «Hell», Seite neu laden: erster gemalter Frame muss `#f4f4f5` sein (Performance-Aufnahme mit Screenshots, oder Film mit dem Handy). Erwartet: kein dunkler Frame.
+4. Theme «System» bei hellem Systemschema: wie 3.
+5. Gegenprobe: `localStorage.removeItem("red-fit-theme")`, neu laden im Hellmodus: **ein** dunkler Frame ist erwartet (Merker fehlt, Dexie noch nicht da), danach hell. Das ist die bekannte Grenze aus dem Schritt-6-Eintrag.
+6. Dunkelmodus mit Merker «dark»: kein heller Frame.
+
+Aus dem Code geprüft (gelesen, nicht gemessen): Script steht vor dem Boot-Style (`index.html:23` vor `:33`), prüft exakt «light»/«dark», try/catch um localStorage; `:where()` hält Spezifität 0. Keine CSP im Projekt, das Inline-Script wird nicht blockiert.
+
+### Nav-Messung
+
+**Nav-Label bleibt 10.5px ohne Entscheid.** `mobile.css:101` 10.5 px, unter 360 px Breite `mobile.css:173` 10 px. `tools/nav-pruefung.mjs` existiert, `nav-messung.json` nicht. Lauf:
+
+```
+node .red-loop-anhang/skills/red-ui/scripts/fahren.mjs --url http://localhost:4173/today --aus .red-loop-anhang/nav-bilder --projekt . --vorher tools/nav-pruefung.mjs --fenster 320x640@2,390x844@2
+```
+
+Entscheidvorlage nach dem Lauf: Passt «Ernährung» bei 320 px in 12 px (`passt12px: true`), Label auf `--text-xs` setzen und die 360-px-Stufe streichen. Passt es nicht, Label auf 11 px mit `letter-spacing: -0.01em` oder Icon-only unter 360 px mit `aria-label`. Beides erst nach Zahl.
+
+### Bewusst gelassene feste Werte (Stand HEAD da097e50, Grep `(fontSize|gap|padding\w*|margin\w*):\s*\d` in `src/**/*.tsx` plus `fontSize={n}`)
+
+Zählung: 53 Zeilen in 17 Dateien mit dem Style-Grep, davon **20 Zeilen nur Nullwerte** (`margin: 0`, `padding: 0`, brauchen kein Token), **33 Zeilen mit echtem Wert in 12 Dateien**; dazu **9 SVG-Attribute in 4 Dateien**. Zusammen 62 Treffer in 19 Dateien, deckungsgleich mit der Planungszählung. Ernährungs-Fluss (`src/features/nutrition/**`, 7 Dateien) und `BackupPage.tsx`: **0 Treffer**.
+
+| Datei | Zeile | Wert | Grund, in Schritt 3 bis 6 gelassen |
+|---|---|---|---|
+| `src/features/more/AboutPage.tsx` | 10 | `padding: "24px 0 10px"` | Nebenpfad (Mehr → Über), nicht im Kernweg |
+| | 11 | `fontSize: 34` | Nebenpfad, Markenzahl weit über `--text-2xl` (26) |
+| | 14 | `marginTop: 6` | Nebenpfad |
+| | 17 | `fontSize: 13`, `marginTop: 8` | Nebenpfad |
+| | 25, 27, 28 | `fontSize: 15`, `lineHeight: 1.9`, `paddingLeft: 4` | Nebenpfad |
+| | 39 | `marginTop: 14` | Nebenpfad |
+| | 40 | `fontSize: 16`, `marginBottom: 10` | Nebenpfad |
+| | 43, 45, 46 | `fontSize: 15`, `lineHeight: 1.9`, `paddingLeft: 20` | Nebenpfad |
+| `src/features/more/PrivacyPage.tsx` | 5, 7 | `fontSize: 15`, `lineHeight: 1.6` | Nebenpfad |
+| | 14 | `gap: 14` | Nebenpfad |
+| | 16, 24, 32 | `fontSize: 17`, `marginBottom: 8` (3×) | Nebenpfad |
+| | 40 | `fontSize: 14` | Nebenpfad |
+| `src/features/more/DiagnosticsPage.tsx` | 93, 94, 95 | `gap: 12`, `padding: "8px 0"`, `fontSize: 15` | Nebenpfad |
+| | 150 | `fontSize: 13`, `marginTop: 14` | Nebenpfad |
+| `src/features/more/ThreeDDemoPage.tsx` | 52 | `marginTop: 14` (dazu `height: 340`, `padding: 0`) | Nebenpfad, 3D-Demo |
+| | 58 | `padding: 18` | Nebenpfad |
+| | 64 | `marginTop: 14` | Nebenpfad |
+| | 75 | `fontSize: 14`, `marginTop: 16` | Nebenpfad |
+| `src/features/progress/ProgressPage.tsx` | 104, 114, 137, 144 | `fontSize={12}` | SVG-Attribut, `var()` wirkt dort nicht sicher; Charts getrennt behandeln |
+| `src/components/progress/ExerciseWeightChart.tsx` | 113, 116 | `fontSize={11}` | SVG-Attribut, Chart |
+| | 124, 126 | `fontSize: 12`, `marginTop: 2` | Chart-Legende, mit dem Chart zusammen umstellen |
+| `src/components/progress/TrainingHeatmap.tsx` | 76 | `fontSize={10}` | SVG-Attribut, Chart; unter 13 px, mit Charts entscheiden |
+| | 105 | `fontSize: 13`, `marginTop: 8` | Chart-Legende |
+| `src/components/exercise/MuscleMap.tsx` | 363, 373 | `fontSize={11}` | SVG-Attribut, Zeichnung |
+| `src/features/training/workout/WorkoutPage.tsx` | 571 | `paddingBottom: 96` | Vollbild-Workout, gleicher Wert wie Content-Padding, weit neben dem Raster |
+| | 650 | `fontSize: 44` | Timer-Zahl, weit über `--text-2xl` |
+| | 678 | `fontSize: 24` | Seitentitel, je 2 px neben xl (22) und 2xl (26); Entscheid offen |
+| `src/features/settings/SettingsPage.tsx` | 281 | `marginTop: 30` | Abstand vor «Alle lokalen Daten löschen», 6 px neben space-6; Besitzer-Entscheid (24 oder neues `--space-8`) |
+| `src/components/workout/PlateCalculatorSheet.tsx` | 70 | `gap: 3` | Scheibengrafik, Zeichnung in px |
+| `src/components/feedback/ErrorBoundary.tsx` | 35 | `paddingTop: 80` | Fehlerseite, weit neben dem Raster |
+| `src/features/onboarding/OnboardingPage.tsx` | 282 | `padding: "28px 0"` | Hero-Bereich, 4 px neben space-6 |
+| | 303, 306 | `fontSize: 52`, `lineHeight: 1.1` | Hero-Zahl, weit über dem Raster |
+| `src/components/body/ReadinessSection.tsx` | 43, 45 | `fontSize: 34`, `lineHeight: 1.1` | Readiness-Zahl, weit über `--text-2xl` |
+
+Nur Nullwerte (kein Token nötig, bleiben): `CoachPage.tsx` 140/141/163, `PhotosPage.tsx` 55/96, `ExerciseDetailPage.tsx` 380/441/442/468/469/498/499, `BodyHomePage.tsx` 71, `CoachInsightsCard.tsx` 80, `WorkoutPage.tsx` 678/826/951/961/974, `OnboardingPage.tsx` 415, `ReadinessSection.tsx` 81, `ThreeDDemoPage.tsx` 52.
+
+Nicht Teil der Runde (keine Token-Vorgabe): `borderRadius` mit festen Zahlen in `OnboardingPage.tsx` 121/293, `SettingsPage.tsx` 55, `WorkoutPage.tsx` 746, `TrainingPage.tsx` 70 (999), `PhotosPage.tsx` 51/75/100, `PlateCalculatorSheet.tsx` 79/89/98, `ExerciseDetailPage.tsx` 150/355/408/420, `ExerciseCoach3D.tsx` 335. Für Runde 3 vormerken, falls Radius-Tokens gewünscht sind.
+
+### RED UI
+
+**RED UI: NICHT OK** (keine eigenen Bilder, kein Befehl gelaufen; alles unten ist aus dem Code abgeleitet, nicht gesehen)
+
+| Ort | Fehler | Schwere | Lösung |
+|---|---|---|---|
+| Alle Seiten, Dunkelmodus: `.btn--primary`, FAB, Onboarding-Knopf | Weiss auf `--accent-2` `#f97316` (`tokens.css:21`) am Verlaufsende nur ≈ 2,8 : 1 (gerechnet) | stört | Besitzer-Entscheid: `#ea580c` oder `#c2410c` auch dunkel, oder Text auf `#0f1012` statt Weiss. Färbt das Produkt um, darum offen |
+| Bottom Nav, 320 px | Label 10 px, unter 13 px, «Ernährung» knapp (Vorhersage) | stört | Nav-Messung laufen lassen, dann Entscheid wie oben |
+| Hellmodus, Start | Dunkler Blitz: **behoben in Code** (`da097e50`), nicht gemessen | klein | Blitz-Test oben |
+| Hellmodus, Start, Browser-Chrome | `theme-color` Meta fest `#0f1012` (`index.html:9`); Adressleiste bleibt dunkel über heller App | klein | Meta je Theme setzen (Inline-Script oder `useSettings`), Runde 3 |
+| Training, 390 px | Name des aktiven Plans 19 → 17 px (`--text-lg`), einzige Stelle, die kleiner wurde | klein | Im Bild neben Heute (22 px) ansehen; wirkt er schwach, `--text-xl` |
+| Heute/Ernährung, 320 px | Quick-Action-Label 13 px: «Mahlzeit» ≈ 51 px in 57 px Platz (Rechnung), zweizeilig möglich bei grösserer Systemschrift | klein | Bild bei 320 px hell/dunkel; bricht es um, Kurzform oder Icon grösser |
+| Ernährung, 320 px | «Donnerstag, 31. Dezember» zwischen den Pfeilen vermutlich zwei Zeilen (Vorhersage ≈ 210 px in ≈ 172 px) | stört | Bild `ernaehrung-datum-*-320x640.png`; wenn bestätigt → Kurzform «Do., 31. Dez.» unter 360 px |
+| Alle Hauptseiten, Position unten | FAB über letztem Knopf: **behoben in Code** (`mobile.css` + 96 px), nicht gesehen | stört | Bild «unten» je Seite, `fab.letzterInhaltVerdeckt` muss `false` sein |
+
+Gut gelöst (aus dem Code, nicht am Bild): ein Schreibort für den Theme-Merker; Tokens durchgängig in Kernweg Heute/Training/Ernährung/Fortschritt/Mehr/Einstellungen/Workout/Backup/Onboarding; `--text-soft` angehoben auf ≈ 5,1 : 1 dunkel, ≈ 5,7 : 1 hell (gerechnet).
+
+Nicht geprüft: jedes Bild, jeder Kontrast am Pixel, Tastatur-Fokus, Bildschirmtastatur, kompakte Nav, Dock-Zustände, 200 % Zoom, iPhone echt.
+
+### Agent Tester: Fälle (Nummern laufen weiter, alle offen)
+
+35. **Blitz hell, Dev und Preview, CPU 4×:** Theme «Hell» gesetzt, neu laden. Erster Frame `#f4f4f5`? Boot-Text «RED Fit lädt …» in `#52525b` lesbar?
+36. **Blitz dunkel:** Theme «Dunkel», neu laden. Kein heller Frame, Boot-Text `#a1a1aa` auf `#0f1012`.
+37. **Merker gelöscht:** `localStorage.removeItem("red-fit-theme")`, Hellmodus in Dexie. Erwartet genau ein dunkler Frame, danach hell, Merker danach wieder «light».
+38. **Theme «System», Systemschema wechseln bei offener App:** `data-theme` und Merker folgen sofort (`applyToDocument` an `matchMedia`-Listener). Neu laden, kein Blitz in die alte Richtung.
+39. **Backup-Import mit anderem Theme:** Nach Import und Neuladen ein Blitz in die alte Richtung erlaubt (bekannte Grenze), beim zweiten Laden nicht mehr.
+40. **Safari Private Mode / Storage gesperrt:** Kein Fehler in der Konsole, App startet dunkel, Einstellungen funktionieren trotzdem.
+41. **Ernährungs-Fluss 320 px hell und dunkel:** FoodList, FoodForm, AddMeal, MealPlan, Scan, EnergyGoalCalculator: keine Zeile bricht ungewollt, Eingaben 16 px, keine feste Zahl mehr sichtbar anders als vorher (Vergleich mit `main`-Preview).
+42. **Onboarding-Knopf Kontrast:** Primärknopf hell (`#c2410c`, ≈ 5,2 : 1) und dunkel (`#f97316`, ≈ 2,8 : 1) am Pixel messen. Dunkel wird rot erwartet.
+43. **Backup-Vorschau lang:** Import mit 3000 Einträgen, Vorschau-Liste: Tokens-Abstände, Knöpfe «Zusammenführen»/«Abbrechen» bleiben über der Nav erreichbar, kein FAB darüber.
+44. **Hero-Zahlen:** Onboarding `fontSize: 52` und Readiness `34` bei 320 px: Zahl bleibt einzeilig, keine Abschneidung.
+45. **Nebenpfade unverändert:** About, Privacy, Diagnostics, 3D-Demo sehen aus wie auf `main` (bewusst nicht umgestellt), aber Nav und Tokens-Farben greifen auch dort.
+
+### Offene Punkte für Runde 3
+
+- **Grün/Liquid-Glass-Dock** aus dem Konzept: erst in V2. Akzent bleibt Rot, Dock bleibt wie in Schritt 5 angenommen.
+- **`theme-color`-Meta** je Theme (`index.html:9` fest `#0f1012`). Im Inline-Script zusammen mit `data-theme` setzen und in `applyToDocument` nachführen.
+- **Charts auf Tokens:** SVG-Attribute `fontSize={10|11|12}` in `ProgressPage`, `ExerciseWeightChart`, `TrainingHeatmap`, `MuscleMap` getrennt behandeln (Wrapper-`<g style>` oder CSS-Klasse mit `font-size: var(--text-xs)`); Legenden-Texte daneben im selben Schritt. Heatmap 10 px liegt unter 13 px.
+- **`--text-xs` 12 px** unter der 13-px-Grenze: auf 13 px heben oder entfernen; nach dem Nav-Entscheid.
+- **Nav-Label-Messung** und Entscheid 10.5 px / 10 px.
+- **Nebenpfade** About, Privacy, Diagnostics, 3D-Demo auf Tokens (31 Werte, Tabelle oben).
+- **Ausnahmen entscheiden:** `marginTop: 30` (24 oder `--space-8`), `fontSize: 24` Workout-Titel (xl oder 2xl), `padding: "28px 0"` Onboarding.
+- **Dunkelmodus Weiss auf `#f97316`:** Besitzer-Entscheid, färbt das Produkt um.
+- **setNotes.ts** beim Merge von #18 Wort für Wort auf die #18-Fassung (`Array.from`/`charCodeAt`), eigene Ausnahmezeile fällt dann weg.
+- **Blob-Fix** für `photoBackupService.test.ts` aus #18 (`vitest.setup.ts`, `vite.config.ts`, Testdatei) Wort für Wort übernehmen, nicht nachbauen.
+- **Radius-Tokens** (optional, Liste oben), **`--media-scrim`** für Foto-Schleier (`PhotosPage.tsx:75`, `ExerciseDetailPage.tsx:355`).
+- **Systemlauf und Bilder** dieser Runde zuerst. Ohne Exit-Codes und angesehene Bilder startet Runde 3 nicht.
+
+**Status Design-Runde 2: Code-Teil abgeschlossen, Systemlauf offen. RED UI: NICHT OK** (keine Bilder).
