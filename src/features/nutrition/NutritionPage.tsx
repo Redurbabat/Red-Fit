@@ -338,7 +338,7 @@ export default function NutritionPage() {
             icon={Target}
             title="Noch kein Ernährungsziel"
             text="Lege Kalorien und Makros fest, um deinen Tagesfortschritt zu sehen."
-            action={{ label: "Ziel festlegen", onClick: () => navigate("/settings") }}
+            action={{ label: "Ziel festlegen", onClick: () => navigate("/settings#goal") }}
           />
         )}
         {mealLogs !== undefined && uncertainty.uncertainEntries > 0 ? (

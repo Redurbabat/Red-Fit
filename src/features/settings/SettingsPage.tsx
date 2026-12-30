@@ -1,8 +1,9 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { Check } from "lucide-react";
-import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { ConfirmDialog } from "../../components/feedback/Modal";
+import { LoadingState } from "../../components/feedback/states";
 import { useToast } from "../../components/feedback/ToastProvider";
 import { PageHeader, SectionHeader } from "../../components/layout/PageHeader";
 import { Button } from "../../components/ui/Button";
@@ -70,19 +71,26 @@ function ToggleRow({
 
 export default function SettingsPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { showToast } = useToast();
   const { settings, updateSettings } = useSettings();
   const [resetOpen, setResetOpen] = useState(false);
 
+  // `null` = still loading, `undefined` = no stored goal yet.
   const goal = useLiveQuery(
     () => db.nutritionGoals.orderBy("updatedAt").reverse().first(),
     [],
+    null,
   );
   const [goalDraft, setGoalDraft] = useState<GoalDraft | null>(null);
+  const goalLoaded = goalDraft !== null;
 
-  // Initialize the goal form once the stored goal arrives.
+  // Initialize the goal form once the stored goal arrives — never fill it
+  // with defaults while the query is still pending, or saving would
+  // overwrite the real goal.
   useEffect(() => {
     if (goalDraft !== null) return;
+    if (goal === null) return;
     const source = goal ?? { ...DEFAULT_GOAL };
     setGoalDraft({
       dailyKcal: String(source.dailyKcal),
@@ -93,6 +101,20 @@ export default function SettingsPage() {
       validFrom: ("validFrom" in source ? source.validFrom : undefined) ?? getLocalDateKey(),
     });
   }, [goal, goalDraft]);
+
+  // Deep link /settings#goal: jump to the goal section once it is rendered.
+  // Uses the router location (not window.location) because the native shell
+  // runs on createHashRouter. Scroll only once per hash, not on every edit.
+  const scrolledHash = useRef<string | null>(null);
+  useEffect(() => {
+    if (location.hash !== "#goal") {
+      scrolledHash.current = null;
+      return;
+    }
+    if (!goalLoaded || scrolledHash.current === location.key) return;
+    scrolledHash.current = location.key;
+    document.getElementById("goal")?.scrollIntoView({ block: "start" });
+  }, [location.hash, location.key, goalLoaded]);
 
   async function saveGoal() {
     if (!goalDraft) return;
@@ -221,46 +243,66 @@ export default function SettingsPage() {
         />
       </Card>
 
-      <SectionHeader title="Kalorienbedarf (Schätzung)" />
-      <EnergyGoalCalculator
-        onApply={(estimate) => {
-          setGoalDraft((previous) => ({
-            dailyKcal: String(estimate.dailyKcal),
-            dailyProtein: String(estimate.dailyProtein),
-            dailyFat: String(estimate.dailyFat),
-            dailyCarbs: String(estimate.dailyCarbs),
-            dailyWaterMl: String(estimate.dailyWaterMl),
-            validFrom: previous?.validFrom ?? getLocalDateKey(),
-          }));
-          showToast("Schätzung übernommen. Bitte Ziel speichern.");
-        }}
-      />
+      <section
+        id="goal"
+        aria-label="Ernährungsziel"
+        style={{ scrollMarginTop: "calc(var(--safe-top) + var(--space-4))" }}
+      >
+        <SectionHeader title="Kalorienbedarf (Schätzung)" />
+        {goalLoaded ? (
+          <EnergyGoalCalculator
+            onApply={(estimate) => {
+              setGoalDraft((previous) =>
+                previous
+                  ? {
+                      dailyKcal: String(estimate.dailyKcal),
+                      dailyProtein: String(estimate.dailyProtein),
+                      dailyFat: String(estimate.dailyFat),
+                      dailyCarbs: String(estimate.dailyCarbs),
+                      dailyWaterMl: String(estimate.dailyWaterMl),
+                      validFrom: previous.validFrom,
+                    }
+                  : previous,
+              );
+              showToast("Schätzung übernommen. Bitte Ziel speichern.");
+            }}
+          />
+        ) : (
+          <LoadingState rows={2} />
+        )}
 
-      <SectionHeader title="Ernährungsziel" />
-      <Card>
-        {goalField("dailyKcal", "Kalorien pro Tag (kcal)")}
-        {goalField("dailyProtein", "Protein pro Tag (g)")}
-        {goalField("dailyCarbs", "Kohlenhydrate pro Tag (g)")}
-        {goalField("dailyFat", "Fett pro Tag (g)")}
-        {goalField("dailyWaterMl", "Wasser pro Tag (ml)")}
-        <Field label="Gilt ab">
-          {(id) => (
-            <input
-              id={id}
-              type="date"
-              className="input"
-              value={goalDraft?.validFrom ?? ""}
-              onChange={(e) =>
-                setGoalDraft((d) => (d ? { ...d, validFrom: e.target.value } : d))
-              }
-            />
-          )}
-        </Field>
-        <p style={{ fontSize: "var(--text-sm)", color: "var(--text-soft)", marginBottom: "var(--space-3)" }}>
-          Frühere Tage behalten das Ziel, das damals galt.
-        </p>
-        <Button onClick={() => void saveGoal()}>Ziel speichern</Button>
-      </Card>
+        <SectionHeader title="Ernährungsziel" />
+        {goalLoaded ? (
+          <Card>
+            {goalField("dailyKcal", "Kalorien pro Tag (kcal)")}
+            {goalField("dailyProtein", "Protein pro Tag (g)")}
+            {goalField("dailyCarbs", "Kohlenhydrate pro Tag (g)")}
+            {goalField("dailyFat", "Fett pro Tag (g)")}
+            {goalField("dailyWaterMl", "Wasser pro Tag (ml)")}
+            <Field label="Gilt ab">
+              {(id) => (
+                <input
+                  id={id}
+                  type="date"
+                  className="input"
+                  value={goalDraft?.validFrom ?? ""}
+                  onChange={(e) =>
+                    setGoalDraft((d) => (d ? { ...d, validFrom: e.target.value } : d))
+                  }
+                />
+              )}
+            </Field>
+            <p style={{ fontSize: "var(--text-sm)", color: "var(--text-soft)", marginBottom: "var(--space-3)" }}>
+              Frühere Tage behalten das Ziel, das damals galt.
+            </p>
+            <Button disabled={!goalLoaded} onClick={() => void saveGoal()}>
+              Ziel speichern
+            </Button>
+          </Card>
+        ) : (
+          <LoadingState rows={3} />
+        )}
+      </section>
 
       <SectionHeader title="Daten" />
       <Card>

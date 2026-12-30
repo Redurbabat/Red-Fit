@@ -34,7 +34,7 @@ const GROUPS: { title: string; entries: MoreEntry[] }[] = [
     title: "Deine Werkzeuge",
     entries: [
       { icon: Sparkles, label: "Coach", to: "/coach", subtitle: "Insights und Wochenrückblick" },
-      { icon: Target, label: "Ziele", to: "/settings" },
+      { icon: Target, label: "Ziele", to: "/settings#goal" },
       { icon: Dumbbell, label: "Übungen", to: "/training/exercises" },
       { icon: ClipboardList, label: "Trainingspläne", to: "/training/plans" },
       { icon: Apple, label: "Lebensmittel", to: "/nutrition/foods" },
