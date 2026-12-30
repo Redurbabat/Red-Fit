@@ -120,7 +120,7 @@ export default function FoodListPage() {
         ) : foods.length === 0 ? (
           <EmptyState
             icon={SearchX}
-            title="Kein Lebensmittel gefunden."
+            title={trimmedQuery === "" ? "Noch keine Lebensmittel" : "Kein Treffer"}
             text={
               trimmedQuery === ""
                 ? "Lege dein erstes Lebensmittel an, um Mahlzeiten zu erfassen."
