@@ -1200,3 +1200,22 @@ Richtig waren schon vorher: der Nachtrag «Lint-Ursache und Behebung» (Schritt 
 **Nicht gefunden:** Der im Auftrag genannte Block «Nachtrag 2» zu setNotes und die Zeile «Konfliktauflösung 2026-12-30» stehen in diesem Worktree nicht. Die beiden «Nachtrag 2»-Überschriften in dieser Datei handeln vom Skript und vom Werkzeug. Vermutung: Der Block liegt im Branch des Partners. Taucht er nach dem Merge auf, dieselbe Richtigstellung direkt darunter setzen und den alten Text stehen lassen.
 
 **Nicht gelaufen:** `git log --oneline main..HEAD -- src/services/workout/setNotes.ts` als Beleg für die Herkunft. Code nicht angefasst.
+
+## 2026-12-30 — Schritt 6: Hellmodus-Blitz beim Start (geprüft, nicht gelaufen)
+
+**Ursache:** `data-theme` kam erst nach dem asynchronen Dexie-Load in `useSettings.tsx`. Bis dahin griff nur der Boot-Style in `index.html`, und der war immer dunkel.
+
+**Lösung (ein Merker, ein Schreibort):**
+
+- `src/hooks/useSettings.tsx`, `applyToDocument`: Nach `setAttribute("data-theme", theme)` wird der aufgelöste Wert («light» oder «dark», auch im Modus «system») per `localStorage.setItem("red-fit-theme", theme)` gemerkt, in try/catch (Safari Private Mode, gesperrter Storage). Kein zweiter Schreibort: `applyToDocument` läuft bei Load, Systemwechsel und `updateSettings`.
+- `index.html`: Inline-Script **vor** dem Boot-Style liest den Merker in try/catch und setzt `data-theme` auf `<html>`, nur bei exakt «light» oder «dark». Ohne Merker bleibt alles wie bisher dunkel.
+- Boot-Style: `:where(html)` bleibt `#0f1012` / `color-scheme: dark`; neu `:where(html[data-theme="light"])` mit `#f4f4f5` / `color-scheme: light` (Werte aus dem Light-Block von `tokens.css`, Zeilen 108 und 161). Boot-Text «RED Fit lädt …» bekommt im Hellmodus `#52525b` (`--text-muted` hell), sonst wäre `#a1a1aa` auf `#f4f4f5` nicht lesbar. Spezifität bleibt 0, `base.css` (`html { background: var(--bg) }`) gewinnt weiterhin.
+- `theme-color`-Meta unverändert. Keine CSP im Projekt (`public/_headers` ohne, Treffer nur unter `vendor/`), das Inline-Script wird nicht blockiert.
+
+**Datenschutz:** Der Merker enthält genau ein Wort («light» oder «dark»), keine Nutzerdaten. Er ist kein zweiter Speicherort für Einstellungen; Source of Truth bleibt Dexie.
+
+**Bekannte Grenze:** Ändert sich das Theme über einen anderen Weg (Backup-Import, anderes Gerät), zeigt der Merker beim ersten Start noch den alten Wert, bis Dexie geladen ist. Einmaliger Blitz in die andere Richtung, danach ist der Merker aktuell.
+
+**Messskript:** `scripts/red-ui/hauptseiten.mjs:244-249` wartet auf das gewünschte `data-theme` und bleibt kompatibel. Beim Wechsel der Variante steht kurz noch der alte Merker, das Warten deckt das ab.
+
+**Nicht gelaufen:** `npm run typecheck && npm run lint && npm run build`; Blitz-Test Dev und Preview mit CPU 4× gedrosselt im Hellmodus, Gegenprobe mit gelöschtem Merker (muss dunkel starten); Screenshots hell/dunkel bei 320 und 390 px.

@@ -17,12 +17,24 @@
     <link rel="icon" type="image/png" href="/icons/icon-192.png" />
 
     <title>RED Fit</title>
-    <!-- Boot fallback before the CSS bundle and React load. Matches the dark default (--bg #0f1012).
-         :where() keeps specificity at 0, so base.css (html { background: var(--bg) }) always wins,
-         also for the light theme. A blank white page now only means: nothing was served at all. -->
+    <!-- Theme hint: useSettings.tsx writes the resolved theme ("light" | "dark") to localStorage.
+         Read it here, before the boot style and the bundle, so a light-mode user gets no dark flash
+         while the real settings load from IndexedDB. No hint or blocked storage = dark, as before. -->
+    <script>
+      try {
+        var t = localStorage.getItem("red-fit-theme");
+        if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t);
+      } catch (e) {}
+    </script>
+    <!-- Boot fallback before the CSS bundle and React load. Dark default matches --bg #0f1012,
+         the light branch matches the light block in tokens.css (--bg #f4f4f5, --text-muted #52525b).
+         :where() keeps specificity at 0, so base.css (html { background: var(--bg) }) always wins.
+         A blank white page now only means: nothing was served at all. -->
     <style>
       :where(html) { background: #0f1012; color-scheme: dark; }
+      :where(html[data-theme="light"]) { background: #f4f4f5; color-scheme: light; }
       :where(.boot-fallback) { margin: 0; padding: 24px; font: 15px/1.4 system-ui, sans-serif; color: #a1a1aa; }
+      :where(html[data-theme="light"] .boot-fallback) { color: #52525b; }
     </style>
   </head>
   <body>
