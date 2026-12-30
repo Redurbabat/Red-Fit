@@ -50,7 +50,11 @@ function Page({ children }: { children: ReactNode }) {
     <ErrorBoundary
       key={pathname}
       fallback={(reset) => (
-        <ErrorState text="Diese Seite konnte nicht geladen werden." onRetry={reset} />
+        <ErrorState
+          title="Diese Seite konnte nicht geladen werden."
+          text="Bitte versuche es erneut."
+          onRetry={reset}
+        />
       )}
     >
       <Suspense fallback={<LoadingState rows={4} />}>{children}</Suspense>

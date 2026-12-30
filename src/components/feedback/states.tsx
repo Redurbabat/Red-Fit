@@ -52,17 +52,18 @@ export function LoadingState({ rows = 3 }: { rows?: number }) {
 }
 
 interface ErrorStateProps {
+  title?: string;
   text?: string;
   onRetry?: () => void;
 }
 
 /** Error with a plain-language title, a way out, and an announcement for screen readers. */
-export function ErrorState({ text, onRetry }: ErrorStateProps) {
+export function ErrorState({ title, text, onRetry }: ErrorStateProps) {
   return (
     <div role="alert">
       <EmptyState
         icon={CircleAlert}
-        title="Daten konnten nicht geladen werden."
+        title={title ?? "Daten konnten nicht geladen werden."}
         text={text ?? "Bitte versuche es erneut."}
         action={onRetry ? { label: "Erneut versuchen", onClick: onRetry } : undefined}
       />

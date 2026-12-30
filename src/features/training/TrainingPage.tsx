@@ -289,7 +289,7 @@ export default function TrainingPage() {
             icon={CalendarRange}
             title="Noch keine Trainingspläne"
             text="Erstelle einen Plan oder starte mit einer fertigen Vorlage."
-            action={{ label: "Plan erstellen", onClick: () => navigate("/training/plans") }}
+            action={{ label: "Plan erstellen", onClick: () => navigate("/training/plans/new") }}
           />
         </Card>
       ) : (
