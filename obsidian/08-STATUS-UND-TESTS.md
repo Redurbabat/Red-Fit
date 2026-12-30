@@ -1128,7 +1128,7 @@ Claudes Training-Dateien (nur gegengelesen, nicht angefasst): nach demselben Gre
 | `states.tsx` | 0 | – |
 | `ErrorBoundary.tsx` | 1 | Z. 35 (80) |
 
-Keine gemeinsame Datei mit Claude: seine sechs Dateien liegen unter `src/features/training/`, meine unter `src/components/` und `src/features/settings/`. Lint-Fix `setNotes.ts` (eslint-disable-Zeile aus PR #18) ist im Worktree vorhanden (`src/services/workout/setNotes.ts:10`).
+Keine gemeinsame Datei mit Claude: seine sechs Dateien liegen unter `src/features/training/`, meine unter `src/components/` und `src/features/settings/`. Lint-Fix `setNotes.ts` (eslint-disable-Zeile aus PR #18) ist im Worktree vorhanden (`src/services/workout/setNotes.ts:10`). *Richtigstellung 2026-12-30: Die Ausnahmezeile ist selbst geschrieben (Commit `dec92b3d`), nicht aus #18. Siehe Eintrag «Richtigstellung setNotes.ts» unten.*
 
 ### Befehle
 
@@ -1172,10 +1172,31 @@ Was ohne Shell nachgeprüft wurde (per Grep/Lesen, nicht per Lauf):
 | Tokens vorhanden | `src/styles/tokens.css:60-75`, Werte wie in der Tabelle oben |
 | `npm`-Skripte vorhanden | `package.json`: typecheck `tsc --noEmit`, lint `eslint .`, build `tsc && vite build`, test `vitest run` |
 | Screenshot-Skript vorhanden | `scripts/red-ui/hauptseiten.mjs` liegt im Worktree, Befehle im Kopfkommentar und in der Lauf-Anleitung (dritter Anlauf) |
-| Lint-Fix aus PR #18 | `src/services/workout/setNotes.ts:10` vorhanden |
+| Lint-Fix aus PR #18 | `src/services/workout/setNotes.ts:10` vorhanden. *Richtigstellung 2026-12-30: Es ist die eigene Ausnahmezeile aus Commit `dec92b3d`, nicht die #18-Fassung. Siehe Eintrag «Richtigstellung setNotes.ts» unten.* |
 | Vitest-Exclude `vendor/`, `sources/` | `vite.config.ts:53` vorhanden |
 | Blob-Fix aus PR #18 für `photoBackupService.test.ts` | **nicht vorhanden**: `vitest.setup.ts` lädt nur `fake-indexeddb/auto`. Die Rückmeldung des Besitzers dazu ist hier gekürzt angekommen; die Lösung soll Wort für Wort aus PR #18 kommen, darum nicht geraten. Betrifft `npm test`, nicht typecheck/lint/build. |
 
 **Ursache der Lücke:** Programmierer- und Fehlerbehebungs-Schritt hatten beide keine Befehlsausführung. Eine Prüfung aus dem Code ersetzt keinen Exit-Code und kein Bild. Der Lauf braucht den Besitzer oder einen Schritt mit Shell, Befehle unverändert aus der Lauf-Anleitung oben (dritter Anlauf, Zeilen mit Port 5173 und 4173). Danach Tabelle «Befehle» oben ausfüllen und Fälle 30–34 an den Bildern abhaken.
 
 **Status Schritt 5 bleibt: geprüft, nicht gelaufen. RED UI: NICHT OK** (keine Bilder).
+
+## 2026-12-30 — Richtigstellung setNotes.ts (geprüft per Lesen, Schritt 6 Vorarbeit)
+
+**Worktree-Stand `src/services/workout/setNotes.ts` (Datei gelesen, kein Befehl):**
+
+- Zeile 10: `// eslint-disable-next-line no-control-regex -- control characters are stripped intentionally from set notes`
+- Zeile 11: `.replace(/[\u0000-\u001f\u007f]/g, " ")`
+- Herkunft: eigener Commit `dec92b3d` (Schritt 3), nicht aus PR #18.
+- Die #18-Fassung mit `Array.from` und `charCodeAt` ist **nicht** drin. Grep in `src/services/workout/`: `charCodeAt` 0 Treffer; `Array.from` nur in `workoutService.ts:40` und `workoutStart.atomic.test.ts:51` (andere Zwecke, nicht setNotes). In `obsidian/` kommen beide Wörter nur in diesem Eintrag vor.
+- Folge: Beim Merge von #18 bleibt ein Konflikt in dieser Datei möglich. Dann gilt die Vorgabe des Besitzers (#18 Wort für Wort übernehmen).
+
+**Falsche Aussagen, die korrigiert wurden (alter Text steht, Zusatz kursiv daneben):**
+
+- Schritt 5, Abschnitt «Grep pro Datei nach der Umstellung»: «eslint-disable-Zeile aus PR #18».
+- Schritt 5, Nachtrag Fehlerbehebung, Tabellenzeile «Lint-Fix aus PR #18».
+
+Richtig waren schon vorher: der Nachtrag «Lint-Ursache und Behebung» (Schritt 2) und der Abschnitt «Herkunft» im Eintrag «Schritt 3: Lint-Fehler `setNotes.ts`».
+
+**Nicht gefunden:** Der im Auftrag genannte Block «Nachtrag 2» zu setNotes und die Zeile «Konfliktauflösung 2026-12-30» stehen in diesem Worktree nicht. Die beiden «Nachtrag 2»-Überschriften in dieser Datei handeln vom Skript und vom Werkzeug. Vermutung: Der Block liegt im Branch des Partners. Taucht er nach dem Merge auf, dieselbe Richtigstellung direkt darunter setzen und den alten Text stehen lassen.
+
+**Nicht gelaufen:** `git log --oneline main..HEAD -- src/services/workout/setNotes.ts` als Beleg für die Herkunft. Code nicht angefasst.
