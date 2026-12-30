@@ -13,6 +13,7 @@ import { Card, StatCard } from "../../components/ui/Card";
 import { Field, NumberInput } from "../../components/ui/inputs";
 import { MacroBar, ProgressBar } from "../../components/ui/ProgressBar";
 import { useActiveWorkout } from "../../hooks/useActiveWorkout";
+import { useLocalDateKey } from "../../hooks/useLocalDateKey";
 import type { WorkoutPlan, WorkoutPlanSession } from "../../models";
 import { calculateDailyNutrition } from "../../services/calculations/nutrition";
 import { calculateTrainingStats } from "../../services/calculations/progress";
@@ -58,7 +59,7 @@ const cardLabelStyle = {
 export default function TodayPage() {
   const navigate = useNavigate();
   const { showToast } = useToast();
-  const today = getLocalDateKey();
+  const today = useLocalDateKey();
 
   const activeWorkout = useActiveWorkout();
   const activePlan = useLiveQuery(() => workoutPlanRepository.getActive(), [], null);
@@ -111,8 +112,8 @@ export default function TodayPage() {
 
   async function addWater(amountMl: number) {
     try {
-      // Compute the day key at action time — the render-time `today` goes
-      // stale when the app stays open across midnight.
+      // Compute the day key at action time — the render-time `today` follows
+      // midnight via useLocalDateKey, but may lag by up to a minute.
       await waterRepository.create({ date: getLocalDateKey(), amountMl, loggedAt: nowIso() });
       showToast("Wasser hinzugefügt.");
     } catch {
@@ -140,7 +141,7 @@ export default function TodayPage() {
     }
     try {
       // Append-only: always a NEW measurement, never overwriting history.
-      // Day key at action time — see addWater (midnight-stale render value).
+      // Day key at action time — see addWater (render value may lag at midnight).
       await bodyRepository.create({ date: getLocalDateKey(), weightKg: roundTo(value, 1) });
       setWeightError(undefined);
       setWeightSheetOpen(false);
