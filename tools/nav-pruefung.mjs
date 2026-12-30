@@ -6,7 +6,10 @@
        --aus .red-loop-anhang/nav-bilder --projekt . --vorher tools/nav-pruefung.mjs \
        --fenster 320x568@2,390x844@3
    Danach dasselbe mit --ruhig (prefers-reduced-motion) und --aus .red-loop-anhang/nav-bilder-ruhig,
-   und beides noch einmal mit --url http://localhost:4173/nutrition.
+   und beides noch einmal mit --url http://localhost:4173/nutrition und /settings
+   (Settings zeigt den Segment-Schalter mit dem neuen Radius 10px).
+   Die Varianten *-ruhig-druck setzen data-reduced-motion und data-pressed selbst, brauchen also kein --ruhig.
+   Fehlt die Nav nach 15 s, steht der Grund als variante "laden" in nav-messung.json (weisses Bild = Ladefehler).
    Messwerte landen in <aus>/nav-messung.json (eine JSON-Zeile je Variante und Fenster). */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -76,6 +79,48 @@ const loslassen = async (page) => {
 };
 
 const pfad = (page) => page.evaluate(() => location.pathname);
+
+/* Erst Bilder machen, wenn die App wirklich steht. Die ersten Bilder waren ganz weiss:
+   Bild vor dem Laden oder Ladefehler. Hier bis 15 s auf .bottom-nav warten und sonst
+   den Grund (Pfad, leeres #root, Text am Anfang) in nav-messung.json schreiben. */
+export default async (page) => {
+  let zustand = null;
+  for (let i = 0; i < 60; i += 1) {
+    zustand = await page.evaluate(() => ({
+      nav: !!document.querySelector('.bottom-nav'),
+      pfad: location.pathname,
+      rootLeer: !document.getElementById('root')?.children.length,
+      hintergrund: getComputedStyle(document.body).backgroundColor,
+      text: (document.body.innerText || '').trim().slice(0, 160),
+    }));
+    if (zustand.nav) break;
+    await page.waitForTimeout(250);
+  }
+  if (!zustand?.nav) {
+    fs.mkdirSync(AUS, { recursive: true });
+    fs.appendFileSync(path.join(AUS, 'nav-messung.json'), JSON.stringify({ variante: 'laden', fehler: 'keine .bottom-nav nach 15 s', ...zustand }) + '\n');
+    console.error(`NAV FEHLER: keine .bottom-nav nach 15 s (${JSON.stringify(zustand)})`);
+    return;
+  }
+  // Fonts und erste Übergänge abwarten, damit das Bild den Ruhezustand zeigt.
+  await page.evaluate(() => document.fonts?.ready);
+  await page.waitForTimeout(400);
+};
+
+/* Druck bei «weniger Bewegung» ohne Maus: data-reduced-motion am Root und data-pressed
+   auf dem aktiven UND dem ersten nicht aktiven Reiter. So zeigt ein Bild beide Fälle. */
+const ruhigDruck = async (page) => {
+  const r = await page.evaluate(() => {
+    document.documentElement.setAttribute('data-reduced-motion', 'true');
+    const items = [...document.querySelectorAll('.bottom-nav__item')];
+    const aktiv = items.findIndex((a) => a.getAttribute('aria-current') === 'page');
+    const frei = items.findIndex((a) => a.getAttribute('aria-current') !== 'page');
+    for (const i of [aktiv, frei]) if (i >= 0) items[i].setAttribute('data-pressed', 'true');
+    return { aktiv, frei };
+  });
+  await page.waitForTimeout(200);
+  return r;
+};
 
 /* Zustand am Seitenende: erst scrollen, Kompakt-Übergang abwarten, DANN Nav und letzten Inhalt messen.
    Sonst stammen navOben und «verdeckt» aus dem Zustand vor dem Scrollen (76 statt 60 px). */
@@ -178,7 +223,14 @@ const fahre = (theme, art) => async (page) => {
   const extra = { startPfad: await pfad(page) };
   if (art === 'kompakt') extra.platzhalter = await kompakt(page);
   if (art === 'gedrueckt') extra.gedrueckt = await druecke(page);
+  if (art === 'ruhig-druck') extra.ruhigDruck = await ruhigDruck(page);
   await miss(page, `${theme}-${art}`, extra);
+  if (art === 'ruhig-druck') {
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(300);
+    // Scrollen rendert die Nav neu (Kompakt hin und zurück), React kann data-pressed dabei zurücksetzen.
+    await ruhigDruck(page);
+  }
   if (art === 'gedrueckt') {
     // Messung scrollt; neben dem Link loslassen (kein Klick), Pfad prüfen, dann Druck für das Bild neu setzen.
     await page.evaluate(() => window.scrollTo(0, 0));
@@ -203,4 +255,6 @@ export const varianten = {
   'dunkel-normal': fahre('dark', 'normal'),
   'dunkel-kompakt': fahre('dark', 'kompakt'),
   'dunkel-gedrueckt': fahre('dark', 'gedrueckt'),
+  'hell-ruhig-druck': fahre('light', 'ruhig-druck'),
+  'dunkel-ruhig-druck': fahre('dark', 'ruhig-druck'),
 };
