@@ -256,7 +256,7 @@ export default function SettingsPage() {
             />
           )}
         </Field>
-        <p style={{ fontSize: 13, color: "var(--text-soft)", marginBottom: 12 }}>
+        <p style={{ fontSize: 13, color: "var(--text-soft)", marginBottom: "var(--space-3)" }}>
           Frühere Tage behalten das Ziel, das damals galt.
         </p>
         <Button onClick={() => void saveGoal()}>Ziel speichern</Button>
@@ -264,11 +264,11 @@ export default function SettingsPage() {
 
       <SectionHeader title="Daten" />
       <Card>
-        <p style={{ fontSize: 14, color: "var(--text-muted)", marginBottom: 12 }}>
+        <p style={{ fontSize: 14, color: "var(--text-muted)", marginBottom: "var(--space-3)" }}>
           Deine Daten werden auf diesem Gerät gespeichert. Für RED Fit ist kein
           Konto erforderlich.
         </p>
-        <div style={{ display: "flex", gap: 10 }}>
+        <div style={{ display: "flex", gap: "var(--space-3)" }}>
           <Button variant="secondary" onClick={() => navigate("/backup")}>
             Backup
           </Button>
