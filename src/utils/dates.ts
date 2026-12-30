@@ -1,4 +1,5 @@
 import type { ISODateTime, LocalDateKey } from "../models/common";
+import type { MealType } from "../models/nutrition";
 
 /**
  * Local calendar day key (YYYY-MM-DD). Deliberately NOT
@@ -11,6 +12,19 @@ export function getLocalDateKey(date: Date = new Date()): LocalDateKey {
   return `${y}-${m}-${d}`;
 }
 
+/**
+ * Selected day after the current day changed (e.g. past midnight).
+ * A selection that was "today" moves along to the new today; any other
+ * explicitly chosen day stays as it is.
+ */
+export function followToday(
+  selected: LocalDateKey,
+  prevToday: LocalDateKey,
+  nextToday: LocalDateKey,
+): LocalDateKey {
+  return selected === prevToday ? nextToday : selected;
+}
+
 export function nowIso(): ISODateTime {
   return new Date().toISOString();
 }
@@ -19,6 +33,17 @@ export function nowIso(): ISODateTime {
 export function parseDateKey(key: LocalDateKey): Date {
   const [y, m, d] = key.split("-").map(Number);
   return new Date(y, m - 1, d);
+}
+
+/**
+ * Validate a date key coming from outside (e.g. a URL search param).
+ * The round-trip check rejects calendar-impossible values like "2026-13-45"
+ * that would otherwise be stored raw and never be reachable via day nav.
+ * Returns null for anything that is not a real local calendar day.
+ */
+export function parseDateKeyParam(raw: string | null): LocalDateKey | null {
+  if (raw === null || !/^\d{4}-\d{2}-\d{2}$/.test(raw)) return null;
+  return getLocalDateKey(parseDateKey(raw)) === raw ? raw : null;
 }
 
 export function addDays(key: LocalDateKey, days: number): LocalDateKey {
@@ -115,6 +140,25 @@ export function greetingForHour(hour: number): string {
   if (hour >= 5 && hour < 11) return "Guten Morgen";
   if (hour >= 11 && hour < 18) return "Guten Tag";
   return "Guten Abend";
+}
+
+/**
+ * Default meal type for a new meal entry, chosen by hour of day:
+ * 0–9 → breakfast · 10–13 → lunch · 14–16 → snack · 17–23 → dinner.
+ *
+ * Only the four everyday meals are ever returned. `shake`, `preWorkout`
+ * and `postWorkout` are deliberate choices the user makes explicitly.
+ *
+ * Out-of-range input (negative, ≥ 24, NaN, Infinity) falls back to
+ * "breakfast" instead of clamping — clamping would silently turn 24 into
+ * "dinner" or -1 into "breakfast", a fixed fallback is predictable.
+ */
+export function mealTypeForHour(hour: number): MealType {
+  if (!Number.isFinite(hour) || hour < 0 || hour >= 24) return "breakfast";
+  if (hour < 10) return "breakfast";
+  if (hour < 14) return "lunch";
+  if (hour < 17) return "snack";
+  return "dinner";
 }
 
 /** ISO week key like "2026-W32" — used for the training-week streak. */

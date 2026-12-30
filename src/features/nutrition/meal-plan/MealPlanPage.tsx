@@ -1,6 +1,6 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { ChevronLeft, ChevronRight, Copy, Plus, ShoppingCart, X } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { BottomSheet, ConfirmDialog } from "../../../components/feedback/Modal";
 import { LoadingState } from "../../../components/feedback/states";
@@ -8,6 +8,7 @@ import { useToast } from "../../../components/feedback/ToastProvider";
 import { PageHeader } from "../../../components/layout/PageHeader";
 import { Button, IconButton } from "../../../components/ui/Button";
 import { Card } from "../../../components/ui/Card";
+import { useLocalDateKey } from "../../../hooks/useLocalDateKey";
 import {
   Chip,
   Field,
@@ -35,9 +36,9 @@ import {
 } from "../../../services/storage";
 import {
   addDays,
+  followToday,
   formatDateShortGerman,
   getDayIndex,
-  getLocalDateKey,
   getWeekStart,
   parseDateKey,
   weekdayNameDe,
@@ -62,9 +63,18 @@ export default function MealPlanPage() {
   const navigate = useNavigate();
   const { showToast } = useToast();
 
-  const [weekStart, setWeekStart] = useState<LocalDateKey>(() =>
-    getWeekStart(getLocalDateKey()),
-  );
+  const today = useLocalDateKey();
+  const [weekStart, setWeekStart] = useState<LocalDateKey>(() => getWeekStart(today));
+
+  // After a day change (e.g. past midnight) the plan follows into the new
+  // week only if the current week was shown. The ref is read and written
+  // outside the state updater so a StrictMode double run stays harmless.
+  const prevTodayRef = useRef(today);
+  useEffect(() => {
+    const prev = prevTodayRef.current;
+    prevTodayRef.current = today;
+    setWeekStart((ws) => followToday(ws, getWeekStart(prev), getWeekStart(today)));
+  }, [today]);
 
   // undefined = loading, null = no plan stored for this week yet.
   const plan = useLiveQuery(
@@ -117,7 +127,7 @@ export default function MealPlanPage() {
     );
   }, [plan, weekStart]);
 
-  const isCurrentWeek = weekStart === getWeekStart(getLocalDateKey());
+  const isCurrentWeek = weekStart === getWeekStart(today);
   const weekTitle = `${formatDateShortGerman(weekStart)} – ${formatDateShortGerman(addDays(weekStart, 6))}`;
 
   function openSheet(date: LocalDateKey) {
@@ -360,8 +370,8 @@ export default function MealPlanPage() {
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
-          gap: 8,
-          marginBottom: 12,
+          gap: "var(--space-2)",
+          marginBottom: "var(--space-3)",
         }}
       >
         <IconButton label="Vorherige Woche" onClick={() => setWeekStart(addDays(weekStart, -7))}>
@@ -376,7 +386,7 @@ export default function MealPlanPage() {
       {plan === undefined || foods === undefined ? (
         <LoadingState rows={5} />
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
           {days.every((day) => day.entries.length === 0) &&
           (previousPlan?.days.some((day) => day.entries.length > 0) ?? false) ? (
             <Button variant="secondary" onClick={() => void adoptPreviousWeek()}>
@@ -388,6 +398,7 @@ export default function MealPlanPage() {
             <DayCard
               key={day.date}
               day={day}
+              today={today}
               foodById={foodById}
               recipeById={recipeById}
               onAdd={() => openSheet(day.date)}
@@ -397,7 +408,7 @@ export default function MealPlanPage() {
           ))}
 
           <Button variant="secondary" onClick={() => void handleCreateShoppingList()}>
-            <ShoppingCart size={18} aria-hidden="true" style={{ marginRight: 8 }} />
+            <ShoppingCart size={18} aria-hidden="true" style={{ marginRight: "var(--space-2)" }} />
             Einkaufsliste erstellen
           </Button>
         </div>
@@ -413,7 +424,7 @@ export default function MealPlanPage() {
         onClose={closeSheet}
       >
         {sheetDate ? (
-          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
             <div className="chip-row" role="group" aria-label="Mahlzeit wählen">
               {PLAN_MEAL_TYPES.map((type) => (
                 <Chip
@@ -453,7 +464,7 @@ export default function MealPlanPage() {
                 </Field>
 
                 {visibleResults.length === 0 ? (
-                  <p style={{ fontSize: 14, color: "var(--text-muted)" }}>
+                  <p style={{ fontSize: "var(--text-md)", color: "var(--text-muted)" }}>
                     {trimmedQuery === ""
                       ? "Noch keine Lebensmittel vorhanden."
                       : `Für „${trimmedQuery}“ wurde nichts gefunden.`}
@@ -522,7 +533,7 @@ export default function MealPlanPage() {
               </Field>
             )}
 
-            <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 4 }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)", marginTop: "var(--space-1)" }}>
               <Button disabled={saving} onClick={() => void handleSaveEntry()}>
                 {saving ? "Wird gespeichert…" : "Eintrag speichern"}
               </Button>
@@ -593,6 +604,8 @@ export default function MealPlanPage() {
 
 interface DayCardProps {
   day: MealPlanDay;
+  /** Current local day key from useLocalDateKey (follows midnight). */
+  today: LocalDateKey;
   foodById: Map<string, FoodItem>;
   recipeById: Map<string, Recipe>;
   onAdd: () => void;
@@ -600,9 +613,17 @@ interface DayCardProps {
   onRemoveEntry: (entryId: string) => void;
 }
 
-function DayCard({ day, foodById, recipeById, onAdd, onCopy, onRemoveEntry }: DayCardProps) {
+function DayCard({
+  day,
+  today,
+  foodById,
+  recipeById,
+  onAdd,
+  onCopy,
+  onRemoveEntry,
+}: DayCardProps) {
   const date = parseDateKey(day.date);
-  const isToday = day.date === getLocalDateKey();
+  const isToday = day.date === today;
 
   // Day macros: sum over food entries only (notes and recipes carry no amount here).
   let kcal = 0;
@@ -618,7 +639,7 @@ function DayCard({ day, foodById, recipeById, onAdd, onCopy, onRemoveEntry }: Da
 
   return (
     <Card>
-      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)" }}>
         <div style={{ flex: 1, minWidth: 0 }}>
           <p style={{ fontWeight: 600, color: isToday ? "var(--accent)" : undefined }}>
             {weekdayNameDe(getDayIndex(date))}
@@ -629,7 +650,7 @@ function DayCard({ day, foodById, recipeById, onAdd, onCopy, onRemoveEntry }: Da
             </span>
           </p>
           {kcal > 0 ? (
-            <p style={{ fontSize: 13, color: "var(--text-muted)" }}>
+            <p style={{ fontSize: "var(--text-sm)", color: "var(--text-muted)" }}>
               {formatKcal(kcal)} · {formatGrams(protein, 0)} P
             </p>
           ) : null}
@@ -650,10 +671,10 @@ function DayCard({ day, foodById, recipeById, onAdd, onCopy, onRemoveEntry }: Da
       {PLAN_MEAL_TYPES.map((mealType) => {
         const entries = day.entries.filter((entry) => entry.mealType === mealType);
         return (
-          <div key={mealType} style={{ marginTop: 10 }}>
+          <div key={mealType} style={{ marginTop: "var(--space-3)" }}>
             <p
               style={{
-                fontSize: 12,
+                fontSize: "var(--text-xs)",
                 textTransform: "uppercase",
                 letterSpacing: 0.4,
                 color: "var(--text-soft)",
@@ -662,7 +683,7 @@ function DayCard({ day, foodById, recipeById, onAdd, onCopy, onRemoveEntry }: Da
               {mealTypeLabels[mealType]}
             </p>
             {entries.length === 0 ? (
-              <p style={{ fontSize: 13, color: "var(--text-soft)" }}>–</p>
+              <p style={{ fontSize: "var(--text-sm)", color: "var(--text-soft)" }}>–</p>
             ) : (
               entries.map((entry) => (
                 <PlanEntryRow
@@ -704,7 +725,7 @@ function PlanEntryRow({ entry, foodById, recipeById, onRemove }: PlanEntryRowPro
   return (
     <div className="list-row">
       <span className="list-row__body" style={{ display: "block" }}>
-        <span className="list-row__title" style={{ display: "block", fontSize: 15 }}>
+        <span className="list-row__title" style={{ display: "block", fontSize: "var(--text-md)" }}>
           {title}
         </span>
         {subtitle ? (
@@ -728,7 +749,7 @@ function EntryLiveNutrition({ food, amountInput }: { food: FoodItem; amountInput
   if (value == null || value <= 0) return null;
   const n = calculateFoodNutrition(food, value);
   return (
-    <p style={{ fontSize: 14, color: "var(--text-muted)" }}>
+    <p style={{ fontSize: "var(--text-md)", color: "var(--text-muted)" }}>
       {formatKcal(n.kcal)} · {formatGrams(n.protein)} Protein · {formatGrams(n.carbs)} KH ·{" "}
       {formatGrams(n.fat)} Fett
     </p>

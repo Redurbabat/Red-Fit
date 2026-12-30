@@ -13,6 +13,7 @@ import { Card, StatCard } from "../../components/ui/Card";
 import { Field, NumberInput } from "../../components/ui/inputs";
 import { MacroBar, ProgressBar } from "../../components/ui/ProgressBar";
 import { useActiveWorkout } from "../../hooks/useActiveWorkout";
+import { useLocalDateKey } from "../../hooks/useLocalDateKey";
 import type { WorkoutPlan, WorkoutPlanSession } from "../../models";
 import { calculateDailyNutrition } from "../../services/calculations/nutrition";
 import { calculateTrainingStats } from "../../services/calculations/progress";
@@ -42,7 +43,15 @@ import {
   greetingForHour,
   nowIso,
 } from "../../utils/dates";
-import { formatKg, formatLiters, parseDecimalInput, roundTo } from "../../utils/numbers";
+import {
+  formatKg,
+  formatLiters,
+  parseDecimalInput,
+  parseWaterMl,
+  roundTo,
+  WATER_MAX_ML,
+  WATER_MIN_ML,
+} from "../../utils/numbers";
 
 /** Macro grams: one decimal, German comma ("10,4"). */
 function formatGramValue(value: number): string {
@@ -50,7 +59,7 @@ function formatGramValue(value: number): string {
 }
 
 const cardLabelStyle = {
-  fontSize: 13,
+  fontSize: "var(--text-sm)",
   fontWeight: 600 as const,
   color: "var(--text-muted)",
 };
@@ -58,11 +67,11 @@ const cardLabelStyle = {
 export default function TodayPage() {
   const navigate = useNavigate();
   const { showToast } = useToast();
-  const today = getLocalDateKey();
+  const today = useLocalDateKey();
 
   const activeWorkout = useActiveWorkout();
   const activePlan = useLiveQuery(() => workoutPlanRepository.getActive(), [], null);
-  const goal = useLiveQuery(() => goalRepository.getCurrent(), [], null);
+  const goal = useLiveQuery(() => goalRepository.getForDate(today), [today], null);
   const mealLogs = useLiveQuery(() => db.mealLogs.where("date").equals(today).toArray(), [today]);
   const waterLogs = useLiveQuery(
     () => db.waterLogs.where("date").equals(today).toArray(),
@@ -111,8 +120,8 @@ export default function TodayPage() {
 
   async function addWater(amountMl: number) {
     try {
-      // Compute the day key at action time — the render-time `today` goes
-      // stale when the app stays open across midnight.
+      // Compute the day key at action time — the render-time `today` follows
+      // midnight via useLocalDateKey, but may lag by up to a minute.
       await waterRepository.create({ date: getLocalDateKey(), amountMl, loggedAt: nowIso() });
       showToast("Wasser hinzugefügt.");
     } catch {
@@ -121,15 +130,15 @@ export default function TodayPage() {
   }
 
   async function submitCustomWater() {
-    const value = parseDecimalInput(waterInput);
-    if (value == null || value <= 0) {
-      setWaterError("Bitte gib eine gültige Menge in Millilitern ein.");
+    const ml = parseWaterMl(waterInput);
+    if (ml === null) {
+      setWaterError(`Bitte gib ${WATER_MIN_ML} bis ${WATER_MAX_ML} ml ein.`);
       return;
     }
     setWaterError(undefined);
     setWaterSheetOpen(false);
     setWaterInput("");
-    await addWater(Math.round(value));
+    await addWater(ml);
   }
 
   async function submitWeight() {
@@ -140,7 +149,7 @@ export default function TodayPage() {
     }
     try {
       // Append-only: always a NEW measurement, never overwriting history.
-      // Day key at action time — see addWater (midnight-stale render value).
+      // Day key at action time — see addWater (render value may lag at midnight).
       await bodyRepository.create({ date: getLocalDateKey(), weightKg: roundTo(value, 1) });
       setWeightError(undefined);
       setWeightSheetOpen(false);
@@ -165,11 +174,11 @@ export default function TodayPage() {
 
       {activeWorkout ? (
         <Card style={{ borderColor: "var(--accent)" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 14 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)", marginBottom: "var(--space-4)" }}>
             <Dumbbell size={26} color="var(--accent)" aria-hidden="true" />
             <div style={{ minWidth: 0 }}>
               <p style={{ fontWeight: 700 }}>Du hast ein laufendes Training</p>
-              <p style={{ fontSize: 14, color: "var(--text-muted)" }}>
+              <p style={{ fontSize: "var(--text-md)", color: "var(--text-muted)" }}>
                 {activeWorkout.name} · gestartet um {formatTime(activeWorkout.startedAt)}
               </p>
             </div>
@@ -204,7 +213,7 @@ export default function TodayPage() {
         {goal === null ? (
           <LoadingState rows={2} />
         ) : goal ? (
-          <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 12 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)", marginTop: "var(--space-3)" }}>
             <MacroBar
               label="Kalorien"
               current={totals.kcal}
@@ -242,7 +251,7 @@ export default function TodayPage() {
             icon={Target}
             title="Noch kein Ernährungsziel"
             text="Lege Kalorien und Makros fest, um deinen Tagesfortschritt zu sehen."
-            action={{ label: "Ziel festlegen", onClick: () => navigate("/settings") }}
+            action={{ label: "Ziel festlegen", onClick: () => navigate("/settings#goal") }}
           />
         )}
       </Card>
@@ -253,7 +262,7 @@ export default function TodayPage() {
             display: "flex",
             alignItems: "baseline",
             justifyContent: "space-between",
-            gap: 10,
+            gap: "var(--space-3)",
           }}
         >
           <span style={cardLabelStyle}>Wasser</span>
@@ -264,14 +273,14 @@ export default function TodayPage() {
           </span>
         </div>
         {waterTargetMl > 0 ? (
-          <div style={{ marginTop: 10 }}>
+          <div style={{ marginTop: "var(--space-3)" }}>
             <ProgressBar
               fraction={waterTotalMl / waterTargetMl}
               color="var(--water)"
             />
           </div>
         ) : null}
-        <div style={{ display: "flex", gap: 8, marginTop: 14, flexWrap: "wrap" }}>
+        <div style={{ display: "flex", gap: "var(--space-2)", marginTop: "var(--space-4)", flexWrap: "wrap" }}>
           <Button variant="secondary" small onClick={() => void addWater(250)}>
             +250 ml
           </Button>
@@ -298,19 +307,19 @@ export default function TodayPage() {
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
-            gap: 12,
+            gap: "var(--space-3)",
           }}
         >
-          <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-1)", minWidth: 0 }}>
             <span style={cardLabelStyle}>Gewicht</span>
-            <span style={{ fontSize: 22, fontWeight: 700 }}>
+            <span style={{ fontSize: "var(--text-xl)", fontWeight: 700 }}>
               {latestWeight === null
                 ? "…"
                 : latestWeight?.weightKg != null
                   ? formatKg(latestWeight.weightKg)
                   : "—"}
             </span>
-            <span style={{ fontSize: 13, color: "var(--text-soft)" }}>
+            <span style={{ fontSize: "var(--text-sm)", color: "var(--text-soft)" }}>
               {latestWeight?.weightKg != null
                 ? `Gemessen am ${formatDateShortGerman(latestWeight.date)}`
                 : "Noch kein Gewicht erfasst."}
@@ -322,7 +331,7 @@ export default function TodayPage() {
         </div>
       </Card>
 
-      <div className="stat-grid" style={{ marginTop: 14 }}>
+      <div className="stat-grid" style={{ marginTop: "var(--space-4)" }}>
         <StatCard
           label="Trainingswochen-Streak"
           value={streak === 1 ? "1 Woche" : `${streak} Wochen`}
@@ -384,7 +393,7 @@ export default function TodayPage() {
             />
           )}
         </Field>
-        <div style={{ display: "flex", gap: 10, marginTop: 16 }}>
+        <div style={{ display: "flex", gap: "var(--space-3)", marginTop: "var(--space-4)" }}>
           <Button onClick={() => void submitCustomWater()}>Hinzufügen</Button>
         </div>
       </BottomSheet>
@@ -404,7 +413,7 @@ export default function TodayPage() {
             />
           )}
         </Field>
-        <div style={{ display: "flex", gap: 10, marginTop: 16 }}>
+        <div style={{ display: "flex", gap: "var(--space-3)", marginTop: "var(--space-4)" }}>
           <Button onClick={() => void submitWeight()}>Speichern</Button>
         </div>
       </BottomSheet>
@@ -470,8 +479,8 @@ function TodayWorkoutCard({
   return (
     <Card>
       <span style={cardLabelStyle}>Training</span>
-      <p style={{ fontSize: 20, fontWeight: 700, marginTop: 4 }}>{session.name}</p>
-      <p style={{ fontSize: 14, color: "var(--text-muted)", marginTop: 2, marginBottom: 14 }}>
+      <p style={{ fontSize: "var(--text-xl)", fontWeight: 700, marginTop: "var(--space-1)", overflowWrap: "anywhere" }}>{session.name}</p>
+      <p style={{ fontSize: "var(--text-md)", color: "var(--text-muted)", marginTop: "var(--space-1)", marginBottom: "var(--space-4)" }}>
         {exerciseCount} {exerciseCount === 1 ? "Übung" : "Übungen"} · ca. {minutes} Min
       </p>
       {hasActiveWorkout ? (

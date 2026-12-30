@@ -1,13 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
   addDays,
+  followToday,
   formatDuration,
   getDayIndex,
   getIsoWeekKey,
   getLocalDateKey,
   getWeekStart,
   greetingForHour,
+  mealTypeForHour,
   parseDateKey,
+  parseDateKeyParam,
 } from "./dates";
 
 describe("getLocalDateKey", () => {
@@ -33,6 +36,22 @@ describe("parseDateKey / addDays", () => {
   });
 });
 
+describe("parseDateKeyParam", () => {
+  it("accepts a real calendar day", () => {
+    expect(parseDateKeyParam("2026-12-30")).toBe("2026-12-30");
+  });
+
+  it("rejects impossible or malformed values", () => {
+    expect(parseDateKeyParam("2026-13-45")).toBeNull();
+    expect(parseDateKeyParam("2026-02-30")).toBeNull();
+    // JS reads year 0 as 1900, the round-trip catches it.
+    expect(parseDateKeyParam("0000-01-01")).toBeNull();
+    expect(parseDateKeyParam("30.12.2026")).toBeNull();
+    expect(parseDateKeyParam("")).toBeNull();
+    expect(parseDateKeyParam(null)).toBeNull();
+  });
+});
+
 describe("getWeekStart / getDayIndex", () => {
   it("finds Monday for a Saturday", () => {
     // 2026-08-08 is a Saturday.
@@ -51,6 +70,48 @@ describe("getWeekStart / getDayIndex", () => {
     expect(getDayIndex(new Date(2026, 7, 3))).toBe(0); // Mo
     expect(getDayIndex(new Date(2026, 7, 8))).toBe(5); // Sa
     expect(getDayIndex(new Date(2026, 7, 9))).toBe(6); // So
+  });
+});
+
+describe("followToday", () => {
+  it("moves along when today was selected", () => {
+    expect(followToday("2026-08-08", "2026-08-08", "2026-08-09")).toBe("2026-08-09");
+  });
+
+  it("keeps another selected day", () => {
+    expect(followToday("2026-08-05", "2026-08-08", "2026-08-09")).toBe("2026-08-05");
+  });
+
+  it("keeps the selection when today did not change", () => {
+    expect(followToday("2026-08-08", "2026-08-08", "2026-08-08")).toBe("2026-08-08");
+    expect(followToday("2026-08-05", "2026-08-08", "2026-08-08")).toBe("2026-08-05");
+  });
+
+  describe("with week starts", () => {
+    it("moves to the new week from Sunday to Monday", () => {
+      // 2027-01-03 is a Sunday, 2027-01-04 a Monday.
+      expect(
+        followToday(
+          getWeekStart("2027-01-03"),
+          getWeekStart("2027-01-03"),
+          getWeekStart("2027-01-04"),
+        ),
+      ).toBe(getWeekStart("2027-01-04"));
+    });
+
+    it("keeps the week from Tuesday to Wednesday", () => {
+      const week = getWeekStart("2027-01-05");
+      expect(
+        followToday(week, getWeekStart("2027-01-05"), getWeekStart("2027-01-06")),
+      ).toBe(week);
+    });
+
+    it("keeps a selected previous week", () => {
+      const previousWeek = getWeekStart("2026-12-21");
+      expect(
+        followToday(previousWeek, getWeekStart("2027-01-03"), getWeekStart("2027-01-04")),
+      ).toBe(previousWeek);
+    });
   });
 });
 
@@ -75,5 +136,24 @@ describe("greetingForHour", () => {
     expect(greetingForHour(13)).toBe("Guten Tag");
     expect(greetingForHour(20)).toBe("Guten Abend");
     expect(greetingForHour(2)).toBe("Guten Abend");
+  });
+});
+
+describe("mealTypeForHour", () => {
+  it("picks the meal by hour, boundaries inclusive", () => {
+    expect(mealTypeForHour(0)).toBe("breakfast");
+    expect(mealTypeForHour(9)).toBe("breakfast");
+    expect(mealTypeForHour(10)).toBe("lunch");
+    expect(mealTypeForHour(13)).toBe("lunch");
+    expect(mealTypeForHour(14)).toBe("snack");
+    expect(mealTypeForHour(16)).toBe("snack");
+    expect(mealTypeForHour(17)).toBe("dinner");
+    expect(mealTypeForHour(23)).toBe("dinner");
+  });
+
+  it("falls back to breakfast for out-of-range input", () => {
+    expect(mealTypeForHour(-1)).toBe("breakfast");
+    expect(mealTypeForHour(24)).toBe("breakfast");
+    expect(mealTypeForHour(Number.NaN)).toBe("breakfast");
   });
 });

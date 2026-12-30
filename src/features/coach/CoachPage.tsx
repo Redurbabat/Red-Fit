@@ -17,7 +17,7 @@ import {
   workoutLogRepository,
   workoutPlanRepository,
 } from "../../services/storage";
-import { getLocalDateKey } from "../../utils/dates";
+import { useLocalDateKey } from "../../hooks/useLocalDateKey";
 
 /** Suggestion → German sentence. Rule-based, never invented (§68/§69). */
 function suggestionText(s: WeeklySuggestion): string {
@@ -43,11 +43,11 @@ function suggestionText(s: WeeklySuggestion): string {
  * statement is computed from logged data.
  */
 export default function CoachPage() {
-  const today = getLocalDateKey();
+  const today = useLocalDateKey();
 
   const completedLogs = useLiveQuery(() => workoutLogRepository.listCompleted(120), []);
   const activePlan = useLiveQuery(() => workoutPlanRepository.getActive(), [], null);
-  const goal = useLiveQuery(() => goalRepository.getCurrent(), [], null);
+  const goal = useLiveQuery(() => goalRepository.getForDate(today), [today], null);
   const weekMealLogs = useLiveQuery(
     () => db.mealLogs.where("date").anyOf(lastLocalDates(7, today)).toArray(),
     [today],
@@ -136,17 +136,17 @@ export default function CoachPage() {
                 listStyle: "none",
                 display: "flex",
                 flexDirection: "column",
-                gap: 12,
+                gap: "var(--space-3)",
                 margin: 0,
                 padding: 0,
               }}
             >
               {review.suggestions.map((s) => (
-                <li key={s.kind} style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
+                <li key={s.kind} style={{ display: "flex", gap: "var(--space-3)", alignItems: "flex-start" }}>
                   <CalendarCheck
                     size={18}
                     color="var(--accent-2)"
-                    style={{ flexShrink: 0, marginTop: 2 }}
+                    style={{ flexShrink: 0, marginTop: "var(--space-1)" }}
                     aria-hidden="true"
                   />
                   <span style={{ flex: 1, minWidth: 0 }}>{suggestionText(s)}</span>
@@ -157,10 +157,10 @@ export default function CoachPage() {
         </>
       )}
 
-      <Card flat style={{ marginTop: 14 }}>
-        <div style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
-          <Sparkles size={18} color="var(--text-soft)" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
-          <p style={{ fontSize: 13, color: "var(--text-muted)", margin: 0 }}>
+      <Card flat style={{ marginTop: "var(--space-4)" }}>
+        <div style={{ display: "flex", gap: "var(--space-3)", alignItems: "flex-start" }}>
+          <Sparkles size={18} color="var(--text-soft)" style={{ flexShrink: 0, marginTop: "var(--space-1)" }} aria-hidden="true" />
+          <p style={{ fontSize: "var(--text-sm)", color: "var(--text-muted)", margin: 0 }}>
             Alle Aussagen werden aus deinen lokalen Daten berechnet — nichts wird
             erfunden. Eine optionale KI-Unterstützung (nur mit deiner Freigabe,
             nie mit stillen Änderungen) ist für später vorgesehen.

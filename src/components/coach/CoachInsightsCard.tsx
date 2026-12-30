@@ -8,7 +8,7 @@ import {
   workoutLogRepository,
   workoutPlanRepository,
 } from "../../services/storage";
-import { getLocalDateKey } from "../../utils/dates";
+import { useLocalDateKey } from "../../hooks/useLocalDateKey";
 import { Card } from "../ui/Card";
 
 /** Insight → German sentence. Every statement is backed by logged data (§63). */
@@ -39,13 +39,13 @@ function insightText(insight: Insight): string {
  * no filler, no invented advice.
  */
 export function CoachInsightsCard() {
-  const today = getLocalDateKey();
+  const today = useLocalDateKey();
 
   const weekMealLogs = useLiveQuery(
     () => db.mealLogs.where("date").anyOf(lastLocalDates(7, today)).toArray(),
     [today],
   );
-  const goal = useLiveQuery(() => goalRepository.getCurrent(), [], null);
+  const goal = useLiveQuery(() => goalRepository.getForDate(today), [today], null);
   const activePlan = useLiveQuery(() => workoutPlanRepository.getActive(), [], null);
   const completedLogs = useLiveQuery(() => workoutLogRepository.listCompleted(60), []);
   const measurements = useLiveQuery(() => bodyRepository.listNewestFirst(40), []);
@@ -69,15 +69,15 @@ export function CoachInsightsCard() {
 
   return (
     <Card>
-      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", marginBottom: "var(--space-3)" }}>
         <Sparkles size={18} color="var(--accent-2)" aria-hidden="true" />
-        <span style={{ fontSize: 13, fontWeight: 600, color: "var(--text-muted)" }}>
+        <span style={{ fontSize: "var(--text-sm)", fontWeight: 600, color: "var(--text-muted)" }}>
           Coach
         </span>
       </div>
-      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)" }}>
         {insights.map((insight) => (
-          <p key={insight.kind} style={{ fontSize: 15, margin: 0 }}>
+          <p key={insight.kind} style={{ fontSize: "var(--text-md)", margin: 0 }}>
             {insightText(insight)}
           </p>
         ))}

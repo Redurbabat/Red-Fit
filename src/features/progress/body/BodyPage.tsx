@@ -11,7 +11,7 @@ import { Field, NumberInput, TextInput } from "../../../components/ui/inputs";
 import type { BodyMeasurement } from "../../../models";
 import { bodyRepository } from "../../../services/storage";
 import { formatDateGerman, getLocalDateKey } from "../../../utils/dates";
-import { formatKg, parseDecimalInput } from "../../../utils/numbers";
+import { formatKg, parseDecimalInput, toDecimalInputValue } from "../../../utils/numbers";
 
 interface FormValues {
   date: string;
@@ -54,7 +54,7 @@ function emptyValues(): FormValues {
 
 /** Number → input string with German decimal comma ("80.5" → "80,5"). */
 function numberToInput(value?: number): string {
-  return value == null ? "" : String(value).replace(".", ",");
+  return value == null ? "" : toDecimalInputValue(value);
 }
 
 function valuesFromMeasurement(m: BodyMeasurement): FormValues {
@@ -177,7 +177,7 @@ function MeasurementFields({ values, errors, onChange }: MeasurementFieldsProps)
           />
         )}
       </Field>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "var(--space-3)" }}>
         <Field label="Bauch (cm)" error={errors.waist}>
           {(id) => (
             <NumberInput
@@ -339,7 +339,7 @@ export default function BodyPage() {
           onChange={(patch) => setForm((current) => ({ ...current, ...patch }))}
         />
         {formErrors.form ? (
-          <p className="field__error" style={{ marginBottom: 10 }}>
+          <p className="field__error" style={{ marginBottom: "var(--space-3)" }}>
             {formErrors.form}
           </p>
         ) : null}
@@ -362,14 +362,14 @@ export default function BodyPage() {
       ) : (
         measurements.map((measurement) => (
           <Card key={measurement.id}>
-            <div style={{ display: "flex", alignItems: "flex-start", gap: 4 }}>
+            <div style={{ display: "flex", alignItems: "flex-start", gap: "var(--space-1)" }}>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <p style={{ fontWeight: 600 }}>{formatDateGerman(measurement.date)}</p>
-                <p style={{ fontSize: 14, color: "var(--text-muted)", marginTop: 2 }}>
+                <p style={{ fontSize: "var(--text-md)", color: "var(--text-muted)", marginTop: "var(--space-1)" }}>
                   {measurementSummary(measurement) || "Keine Werte erfasst"}
                 </p>
                 {measurement.notes ? (
-                  <p style={{ fontSize: 13, color: "var(--text-soft)", marginTop: 4 }}>
+                  <p style={{ fontSize: "var(--text-sm)", color: "var(--text-soft)", marginTop: "var(--space-1)" }}>
                     {measurement.notes}
                   </p>
                 ) : null}
@@ -396,11 +396,11 @@ export default function BodyPage() {
           onChange={(patch) => setEditForm((current) => ({ ...current, ...patch }))}
         />
         {editErrors.form ? (
-          <p className="field__error" style={{ marginBottom: 10 }}>
+          <p className="field__error" style={{ marginBottom: "var(--space-3)" }}>
             {editErrors.form}
           </p>
         ) : null}
-        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)" }}>
           <Button onClick={handleEditSave}>Speichern</Button>
           <Button variant="ghost" onClick={() => setEditing(null)}>
             Abbrechen

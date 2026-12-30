@@ -10,7 +10,7 @@ import {
   Target,
   Trash2,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { BottomSheet, ConfirmDialog } from "../../components/feedback/Modal";
 import { EmptyState, LoadingState } from "../../components/feedback/states";
@@ -19,6 +19,7 @@ import { PageHeader, SectionHeader } from "../../components/layout/PageHeader";
 import { Button, IconButton } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 import { Field, NumberInput } from "../../components/ui/inputs";
+import { useLocalDateKey } from "../../hooks/useLocalDateKey";
 import { MacroBar, ProgressBar } from "../../components/ui/ProgressBar";
 import type { FoodItem, MealFoodEntry, MealLog, MealType, WaterLog } from "../../models";
 import {
@@ -38,11 +39,11 @@ import {
 } from "../../services/storage";
 import {
   addDays,
+  followToday,
   formatDateGerman,
   formatTime,
-  getLocalDateKey,
   nowIso,
-  parseDateKey,
+  parseDateKeyParam,
 } from "../../utils/dates";
 import { mealTypeLabels } from "../../utils/labels";
 import {
@@ -50,7 +51,11 @@ import {
   formatKcal,
   formatLiters,
   parseDecimalInput,
+  parseWaterMl,
   roundTo,
+  toDecimalInputValue,
+  WATER_MAX_ML,
+  WATER_MIN_ML,
 } from "../../utils/numbers";
 
 /** Meal sections that are always visible, in daily order. */
@@ -82,23 +87,14 @@ function scaleSnapshot(entry: MealFoodEntry, amountG: number): NutrientTotals {
 
 /** Decimal for a text input: German comma, no thousands separator. */
 function toInputValue(value: number): string {
-  return String(value).replace(".", ",");
+  return toDecimalInputValue(value);
 }
 
 const cardLabelStyle = {
-  fontSize: 13,
+  fontSize: "var(--text-sm)",
   fontWeight: 600 as const,
   color: "var(--text-muted)",
 };
-
-/** Valid, calendar-checked date key from ?date=… — falls back to today. */
-function parseDateParam(raw: string | null): string {
-  const isValid =
-    raw !== null &&
-    /^\d{4}-\d{2}-\d{2}$/.test(raw) &&
-    getLocalDateKey(parseDateKey(raw)) === raw;
-  return isValid ? raw : getLocalDateKey();
-}
 
 interface EntryEditState {
   logId: string;
@@ -112,12 +108,22 @@ export default function NutritionPage() {
   const navigate = useNavigate();
   const { showToast } = useToast();
   const [searchParams] = useSearchParams();
-  const today = getLocalDateKey();
+  const today = useLocalDateKey();
 
   // AddMealPage returns with ?date=… so the saved entry's day stays visible.
-  const [selectedDate, setSelectedDate] = useState(() =>
-    parseDateParam(searchParams.get("date")),
+  const [selectedDate, setSelectedDate] = useState(
+    () => parseDateKeyParam(searchParams.get("date")) ?? today,
   );
+
+  // After midnight the selection follows the new day only if "today" was
+  // selected before; an explicitly chosen other day stays. The ref is read
+  // here, never inside the state updater.
+  const prevTodayRef = useRef(today);
+  useEffect(() => {
+    const prev = prevTodayRef.current;
+    prevTodayRef.current = today;
+    setSelectedDate((sel) => followToday(sel, prev, today));
+  }, [today]);
   const isToday = selectedDate === today;
 
   const mealLogs = useLiveQuery(
@@ -241,14 +247,14 @@ export default function NutritionPage() {
   }
 
   async function submitCustomWater() {
-    const value = parseDecimalInput(waterInput);
-    if (value == null || value <= 0) {
-      setWaterError("Bitte gib eine gültige Menge in Millilitern ein.");
+    const ml = parseWaterMl(waterInput);
+    if (ml === null) {
+      setWaterError(`Bitte gib ${WATER_MIN_ML} bis ${WATER_MAX_ML} ml ein.`);
       return;
     }
     setWaterError(undefined);
     setWaterInput("");
-    await addWater(Math.round(value));
+    await addWater(ml);
   }
 
   async function deleteWaterLog(log: WaterLog) {
@@ -274,8 +280,8 @@ export default function NutritionPage() {
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
-          gap: 8,
-          marginBottom: 14,
+          gap: "var(--space-2)",
+          marginBottom: "var(--space-4)",
         }}
       >
         <IconButton
@@ -284,7 +290,7 @@ export default function NutritionPage() {
         >
           <ChevronLeft size={22} />
         </IconButton>
-        <span style={{ fontWeight: 700, fontSize: 16, textAlign: "center" }}>
+        <span style={{ fontWeight: 700, fontSize: "var(--text-lg)", textAlign: "center" }}>
           {isToday ? "Heute" : formatDateGerman(selectedDate)}
         </span>
         <IconButton
@@ -300,7 +306,7 @@ export default function NutritionPage() {
         {goal === null || mealLogs === undefined ? (
           <LoadingState rows={2} />
         ) : goal ? (
-          <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 12 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)", marginTop: "var(--space-3)" }}>
             <MacroBar
               label="Kalorien"
               current={totals.kcal}
@@ -338,11 +344,11 @@ export default function NutritionPage() {
             icon={Target}
             title="Noch kein Ernährungsziel"
             text="Lege Kalorien und Makros fest, um deinen Tagesfortschritt zu sehen."
-            action={{ label: "Ziel festlegen", onClick: () => navigate("/settings") }}
+            action={{ label: "Ziel festlegen", onClick: () => navigate("/settings#goal") }}
           />
         )}
         {mealLogs !== undefined && uncertainty.uncertainEntries > 0 ? (
-          <p style={{ marginTop: 14, color: "var(--text-muted)", fontSize: 13 }}>
+          <p style={{ marginTop: "var(--space-4)", color: "var(--text-muted)", fontSize: "var(--text-sm)" }}>
             {uncertainty.uncertainEntries} geschätzte Mengen:
             rechnerische Unschärfe von ungefähr ±{Math.round(uncertainty.caloriesSigma)} kcal.
             Diese Orientierung berücksichtigt keine Fehler der Nährwertangaben.
@@ -374,7 +380,7 @@ export default function NutritionPage() {
             display: "flex",
             alignItems: "baseline",
             justifyContent: "space-between",
-            gap: 10,
+            gap: "var(--space-3)",
           }}
         >
           <span style={cardLabelStyle}>Wasser</span>
@@ -385,11 +391,11 @@ export default function NutritionPage() {
           </span>
         </div>
         {waterTargetMl > 0 ? (
-          <div style={{ marginTop: 10 }}>
+          <div style={{ marginTop: "var(--space-3)" }}>
             <ProgressBar fraction={waterTotalMl / waterTargetMl} color="var(--water)" />
           </div>
         ) : null}
-        <div style={{ display: "flex", gap: 8, marginTop: 14, flexWrap: "wrap" }}>
+        <div style={{ display: "flex", gap: "var(--space-2)", marginTop: "var(--space-4)", flexWrap: "wrap" }}>
           <Button variant="secondary" small onClick={() => void addWater(250)}>
             +250 ml
           </Button>
@@ -444,7 +450,7 @@ export default function NutritionPage() {
       >
         {editing ? (
           <>
-            <p style={{ fontSize: 14, color: "var(--text-muted)", marginBottom: 12 }}>
+            <p style={{ fontSize: "var(--text-md)", color: "var(--text-muted)", marginBottom: "var(--space-3)" }}>
               {mealTypeLabels[editing.mealType]} ·{" "}
               {isToday ? "Heute" : formatDateGerman(selectedDate)}
             </p>
@@ -463,7 +469,7 @@ export default function NutritionPage() {
               )}
             </Field>
             {editing.entry.weighedAs === "cooked" ? (
-              <p style={{ fontSize: 13, color: "var(--text-muted)", marginTop: 8 }}>
+              <p style={{ fontSize: "var(--text-sm)", color: "var(--text-muted)", marginTop: "var(--space-2)" }}>
                 Gekocht gewogen · gespeicherter Umrechnungsfaktor{" "}
                 {editing.entry.cookingYieldFactor?.toLocaleString("de-DE", {
                   maximumFractionDigits: 2,
@@ -472,7 +478,7 @@ export default function NutritionPage() {
               </p>
             ) : null}
             <EntryPreview entry={editing.entry} food={editing.food} amountInput={amountInput} />
-            <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 16 }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)", marginTop: "var(--space-4)" }}>
               <Button onClick={() => void saveEntryAmount()}>Speichern</Button>
               <Button variant="danger" onClick={() => setConfirmDeleteOpen(true)}>
                 <Trash2 size={18} aria-hidden="true" />
@@ -512,14 +518,14 @@ export default function NutritionPage() {
             />
           )}
         </Field>
-        <div style={{ marginTop: 12 }}>
+        <div style={{ marginTop: "var(--space-3)" }}>
           <Button onClick={() => void submitCustomWater()}>Hinzufügen</Button>
         </div>
-        <p style={{ ...cardLabelStyle, marginTop: 18 }}>
+        <p style={{ ...cardLabelStyle, marginTop: "var(--space-5)" }}>
           Einträge {isToday ? "heute" : `am ${formatDateGerman(selectedDate)}`}
         </p>
         {sortedWaterLogs.length === 0 ? (
-          <p style={{ fontSize: 14, color: "var(--text-soft)", marginTop: 8 }}>
+          <p style={{ fontSize: "var(--text-md)", color: "var(--text-soft)", marginTop: "var(--space-2)" }}>
             Noch kein Wasser eingetragen.
           </p>
         ) : (
@@ -564,7 +570,7 @@ function MealSection({ type, log, onAdd, onEntryClick }: MealSectionProps) {
           display: "flex",
           alignItems: "baseline",
           justifyContent: "space-between",
-          gap: 10,
+          gap: "var(--space-3)",
         }}
       >
         <span style={cardLabelStyle}>{mealTypeLabels[type]}</span>
@@ -573,7 +579,7 @@ function MealSection({ type, log, onAdd, onEntryClick }: MealSectionProps) {
         ) : null}
       </div>
       {entries.length > 0 ? (
-        <div style={{ marginTop: 2 }}>
+        <div style={{ marginTop: "var(--space-1)" }}>
           {log &&
             entries.map((entry) => (
               <button
@@ -599,11 +605,11 @@ function MealSection({ type, log, onAdd, onEntryClick }: MealSectionProps) {
             ))}
         </div>
       ) : (
-        <p style={{ fontSize: 14, color: "var(--text-soft)", marginTop: 8 }}>
+        <p style={{ fontSize: "var(--text-md)", color: "var(--text-soft)", marginTop: "var(--space-2)" }}>
           Noch nichts eingetragen.
         </p>
       )}
-      <div style={{ marginTop: 10 }}>
+      <div style={{ marginTop: "var(--space-3)" }}>
         <Button variant="ghost" small autoWidth onClick={onAdd}>
           <Plus size={16} aria-hidden="true" />
           Hinzufügen
@@ -638,7 +644,7 @@ function EntryPreview({
   if (amountG <= 0) return null;
   const n = food ? buildEntryNutrition(food, amountG) : scaleSnapshot(entry, amountG);
   return (
-    <p style={{ fontSize: 14, color: "var(--text-muted)", marginTop: 4 }}>
+    <p style={{ fontSize: "var(--text-md)", color: "var(--text-muted)", marginTop: "var(--space-1)" }}>
       {formatKcal(n.kcal)} · {formatGrams(n.protein)} Protein · {formatGrams(n.carbs)} KH ·{" "}
       {formatGrams(n.fat)} Fett
     </p>

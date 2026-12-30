@@ -165,7 +165,7 @@ export default function BackupPage() {
       <PageHeader title="Backup & Import" back backFallback="/more" />
 
       <Card flat>
-        <p style={{ fontSize: 14, color: "var(--text-muted)" }}>
+        <p style={{ fontSize: "var(--text-md)", color: "var(--text-muted)" }}>
           RED Fit speichert deine Daten lokal auf diesem Gerät. Erstelle regelmäßig
           ein Backup, wenn dir deine Daten wichtig sind.
         </p>
@@ -173,7 +173,7 @@ export default function BackupPage() {
 
       <SectionHeader title="Backup exportieren" />
       <Button onClick={() => void handleExport()}>
-        <Download size={18} aria-hidden="true" style={{ marginRight: 6 }} />
+        <Download size={18} aria-hidden="true" style={{ marginRight: "var(--space-2)" }} />
         Backup exportieren
       </Button>
 
@@ -190,29 +190,29 @@ export default function BackupPage() {
         }}
       />
       <Button variant="secondary" onClick={() => fileRef.current?.click()}>
-        <Upload size={18} aria-hidden="true" style={{ marginRight: 6 }} />
+        <Upload size={18} aria-hidden="true" style={{ marginRight: "var(--space-2)" }} />
         Backup-Datei auswählen
       </Button>
 
       {importState.status === "error" ? (
-        <Card style={{ marginTop: 14 }}>
+        <Card style={{ marginTop: "var(--space-4)" }}>
           <p style={{ fontWeight: 600 }}>Backup konnte nicht importiert werden.</p>
-          <p style={{ fontSize: 14, color: "var(--text-muted)", marginTop: 4 }}>
+          <p style={{ fontSize: "var(--text-md)", color: "var(--text-muted)", marginTop: "var(--space-1)" }}>
             Die Datei passt nicht zu RED Fit oder ist beschädigt.
           </p>
-          <details style={{ marginTop: 10, fontSize: 13, color: "var(--text-soft)" }}>
+          <details style={{ marginTop: "var(--space-3)", fontSize: "var(--text-sm)", color: "var(--text-soft)" }}>
             <summary style={{ cursor: "pointer", minHeight: 44, display: "flex", alignItems: "center" }}>
               Details anzeigen
             </summary>
-            <p style={{ marginTop: 6 }}>{importState.message}</p>
+            <p style={{ marginTop: "var(--space-2)" }}>{importState.message}</p>
           </details>
         </Card>
       ) : null}
 
       {importState.status === "preview" ? (
-        <Card style={{ marginTop: 14 }}>
-          <p style={{ fontWeight: 600, marginBottom: 10 }}>Inhalt des Backups</p>
-          <ul style={{ fontSize: 14, color: "var(--text-muted)", display: "flex", flexDirection: "column", gap: 4 }}>
+        <Card style={{ marginTop: "var(--space-4)" }}>
+          <p style={{ fontWeight: 600, marginBottom: "var(--space-3)" }}>Inhalt des Backups</p>
+          <ul style={{ fontSize: "var(--text-md)", color: "var(--text-muted)", display: "flex", flexDirection: "column", gap: "var(--space-1)" }}>
             {PREVIEW_LABELS.filter(([key]) => importState.preview[key] > 0).map(
               ([key, singular, plural]) => (
                 <li key={key}>
@@ -222,8 +222,8 @@ export default function BackupPage() {
               ),
             )}
           </ul>
-          <div style={{ marginTop: 14 }}>
-            <p style={{ fontSize: 14, fontWeight: 600, marginBottom: 6 }}>
+          <div style={{ marginTop: "var(--space-4)" }}>
+            <p style={{ fontSize: "var(--text-md)", fontWeight: 600, marginBottom: "var(--space-2)" }}>
               Bei vorhandenen Einträgen:
             </p>
             <SegmentedControl
@@ -236,7 +236,7 @@ export default function BackupPage() {
               onChange={setStrategy}
             />
           </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 14 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)", marginTop: "var(--space-4)" }}>
             <Button disabled={busy} onClick={() => void handleImport(importState.backup)}>
               {busy ? "Importiere …" : "Importieren"}
             </Button>
@@ -249,13 +249,13 @@ export default function BackupPage() {
 
       <SectionHeader title="Fortschrittsfotos – separates Backup" />
       <Card>
-        <p style={{ fontSize: 14, color: "var(--text-muted)", marginBottom: 12 }}>
+        <p style={{ fontSize: "var(--text-md)", color: "var(--text-muted)", marginBottom: "var(--space-3)" }}>
           Deine {photoCount ?? "…"} Fortschrittsfotos sind aus Datenschutzgründen
           nicht im normalen RED-Fit-Backup enthalten. Du kannst sie hier
           ausdrücklich in einer separaten Datei sichern oder auf ein anderes
           Gerät übertragen. Es findet kein Server-Upload statt.
         </p>
-        <p style={{ fontSize: 13, color: "var(--warning)", marginBottom: 12 }}>
+        <p style={{ fontSize: "var(--text-sm)", color: "var(--warning)", marginBottom: "var(--space-3)" }}>
           Achtung: Diese Foto-Datei ist nicht verschlüsselt und enthält private
           Bilder. Bewahre sie geschützt auf und lösche ungeschützte Kopien.
           Pro Datei sind maximal 25 MiB Bilddaten möglich.
@@ -282,17 +282,17 @@ export default function BackupPage() {
           variant="ghost"
           disabled={photoBusy}
           onClick={() => photoFileRef.current?.click()}
-          style={{ marginTop: 8 }}
+          style={{ marginTop: "var(--space-2)" }}
         >
           <Upload size={18} aria-hidden="true" /> Foto-Backup auswählen
         </Button>
 
         {photoImportState.status === "preview" ? (
-          <div style={{ marginTop: 12 }}>
+          <div style={{ marginTop: "var(--space-3)" }}>
             <p style={{ fontWeight: 700 }}>
               {photoImportState.backup.photos.length} Fotos zum Import
             </p>
-            <p style={{ fontSize: 13, color: "var(--text-muted)", margin: "8px 0 12px" }}>
+            <p style={{ fontSize: "var(--text-sm)", color: "var(--text-muted)", margin: "var(--space-2) 0 var(--space-3)" }}>
               Bestehende Foto-IDs bleiben unangetastet; der Import erfolgt nur
               auf diesem Gerät. Du bestätigst den Import ausdrücklich.
             </p>
@@ -305,12 +305,12 @@ export default function BackupPage() {
           </div>
         ) : null}
         {photoImportState.status === "error" ? (
-          <p role="alert" style={{ fontSize: 13, color: "var(--danger)", marginTop: 12 }}>
+          <p role="alert" style={{ fontSize: "var(--text-sm)", color: "var(--danger)", marginTop: "var(--space-3)" }}>
             {photoImportState.message}
           </p>
         ) : null}
         {photoImportState.status === "done" ? (
-          <p role="status" style={{ fontSize: 13, marginTop: 12 }}>
+          <p role="status" style={{ fontSize: "var(--text-sm)", marginTop: "var(--space-3)" }}>
             {photoImportState.result.added} hinzugefügt,
             {" "}{photoImportState.result.skipped} bereits vorhanden.
           </p>
@@ -318,9 +318,9 @@ export default function BackupPage() {
       </Card>
 
       {importState.status === "done" ? (
-        <Card style={{ marginTop: 14 }}>
+        <Card style={{ marginTop: "var(--space-4)" }}>
           <p style={{ fontWeight: 600 }}>Import abgeschlossen</p>
-          <p style={{ fontSize: 14, color: "var(--text-muted)", marginTop: 4 }}>
+          <p style={{ fontSize: "var(--text-md)", color: "var(--text-muted)", marginTop: "var(--space-1)" }}>
             {importState.result.added} hinzugefügt · {importState.result.skipped}{" "}
             übersprungen · {importState.result.replaced} ersetzt
           </p>

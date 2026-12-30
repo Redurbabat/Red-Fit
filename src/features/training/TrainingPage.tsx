@@ -15,6 +15,7 @@ import { PageHeader, SectionHeader } from "../../components/layout/PageHeader";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 import { useActiveWorkout } from "../../hooks/useActiveWorkout";
+import { useLocalDateKey } from "../../hooks/useLocalDateKey";
 import { db, exerciseRepository, workoutLogRepository } from "../../services/storage";
 import {
   loadLastWeights,
@@ -27,7 +28,6 @@ import {
   formatDateShortGerman,
   formatDurationLong,
   formatTime,
-  getLocalDateKey,
   getWeekStart,
   weekdayNameDe,
 } from "../../utils/dates";
@@ -42,14 +42,14 @@ const EXERCISE_PREVIEW_COUNT = 4;
 /** Mon–Sun strip (§89): ✓ trained, ● today (untrained), – rest day. */
 function WeekOverview() {
   const completed = useLiveQuery(() => workoutLogRepository.listCompleted(20), []);
-  const today = getLocalDateKey();
+  const today = useLocalDateKey();
   const weekStart = getWeekStart(today);
   const trainedDates = new Set((completed ?? []).map((w) => w.date));
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
 
   return (
     <Card>
-      <div style={{ display: "flex", justifyContent: "space-between", gap: 4 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", gap: "var(--space-1)" }}>
         {days.map((date, i) => {
           const trained = trainedDates.has(date);
           const isToday = date === today;
@@ -59,7 +59,7 @@ function WeekOverview() {
               style={{ textAlign: "center", flex: 1, minWidth: 0 }}
               aria-label={`${weekdayNameDe(i)}: ${trained ? "trainiert" : isToday ? "heute" : "kein Training"}`}
             >
-              <div style={{ fontSize: 12, color: "var(--text-soft)", marginBottom: 6 }}>
+              <div style={{ fontSize: "var(--text-sm)", color: "var(--text-soft)", marginBottom: "var(--space-2)" }}>
                 {weekdayNameDe(i).slice(0, 2)}
               </div>
               <div
@@ -71,10 +71,10 @@ function WeekOverview() {
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
-                  fontSize: 14,
+                  fontSize: "var(--text-md)",
                   fontWeight: 700,
-                  background: trained ? "var(--accent)" : "var(--surface-3)",
-                  color: trained ? "#fff" : "var(--text-soft)",
+                  background: trained ? "var(--accent-strong)" : "var(--surface-3)",
+                  color: trained ? "var(--on-accent)" : "var(--text-soft)",
                   border: isToday ? "2px solid var(--accent-2)" : "1px solid var(--border)",
                 }}
               >
@@ -94,11 +94,11 @@ function ActiveBadge() {
     <span
       className="chip"
       style={{
-        background: "rgba(239, 68, 68, 0.14)",
+        background: "var(--accent-soft)",
         borderColor: "var(--accent)",
         color: "var(--text)",
         minHeight: 28,
-        fontSize: 13,
+        fontSize: "var(--text-sm)",
       }}
     >
       Aktiv
@@ -191,11 +191,11 @@ export default function TrainingPage() {
 
       {activeWorkout ? (
         <Card style={{ borderColor: "var(--accent)" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 14 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)", marginBottom: "var(--space-4)" }}>
             <Dumbbell size={26} color="var(--accent)" aria-hidden="true" />
             <div style={{ minWidth: 0 }}>
               <p style={{ fontWeight: 700 }}>Du hast ein laufendes Training</p>
-              <p style={{ fontSize: 14, color: "var(--text-muted)" }}>
+              <p style={{ fontSize: "var(--text-md)", color: "var(--text-muted)", overflowWrap: "anywhere" }}>
                 {activeWorkout.name} · gestartet um {formatTime(activeWorkout.startedAt)}
               </p>
             </div>
@@ -210,15 +210,15 @@ export default function TrainingPage() {
         <LoadingState rows={2} />
       ) : activePlan ? (
         <Card>
-          <span style={{ fontSize: 13, fontWeight: 600, color: "var(--text-muted)" }}>
+          <span style={{ fontSize: "var(--text-sm)", fontWeight: 600, color: "var(--text-muted)" }}>
             Aktiver Plan
           </span>
-          <p style={{ fontSize: 19, fontWeight: 700, marginTop: 4 }}>{activePlan.name}</p>
-          <p style={{ fontSize: 14, color: "var(--text-muted)", marginTop: 2 }}>
+          <p style={{ fontSize: "var(--text-lg)", fontWeight: 700, marginTop: "var(--space-1)", overflowWrap: "anywhere" }}>{activePlan.name}</p>
+          <p style={{ fontSize: "var(--text-md)", color: "var(--text-muted)", marginTop: "var(--space-1)" }}>
             {fitnessGoalLabels[activePlan.goal]} · {activePlan.daysPerWeek}× pro Woche
           </p>
           {todaySession ? (
-            <p style={{ fontSize: 14, marginTop: 10 }}>
+            <p style={{ fontSize: "var(--text-md)", marginTop: "var(--space-3)" }}>
               Nächste Einheit: <strong>{todaySession.name}</strong>
               {todaySession.dayIndex != null
                 ? ` (${weekdayNameDe(todaySession.dayIndex)})`
@@ -228,16 +228,16 @@ export default function TrainingPage() {
               {todaySession.exercises.length === 1 ? "Übung" : "Übungen"}
             </p>
           ) : (
-            <p style={{ fontSize: 14, color: "var(--text-muted)", marginTop: 10 }}>
+            <p style={{ fontSize: "var(--text-md)", color: "var(--text-muted)", marginTop: "var(--space-3)" }}>
               Dieser Plan enthält noch keine Einheiten.
             </p>
           )}
           {todaySession && todaySession.exercises.length === 0 ? (
-            <p style={{ fontSize: 14, color: "var(--text-muted)", marginTop: 10 }}>
+            <p style={{ fontSize: "var(--text-md)", color: "var(--text-muted)", marginTop: "var(--space-3)" }}>
               Diese Einheit hat noch keine Übungen — bearbeite den Plan, um loszulegen.
             </p>
           ) : null}
-          <div style={{ marginTop: 14 }}>
+          <div style={{ marginTop: "var(--space-4)" }}>
             {activeWorkout ? (
               <Button onClick={() => navigate(`/training/workout/${activeWorkout.id}`)}>
                 Training fortsetzen
@@ -253,7 +253,7 @@ export default function TrainingPage() {
                 {todaySession && todaySession.exercises.length === 0 ? (
                   <Button
                     variant="secondary"
-                    style={{ marginTop: 8 }}
+                    style={{ marginTop: "var(--space-2)" }}
                     onClick={() => navigate(`/training/plans/${activePlan.id}`)}
                   >
                     Plan bearbeiten
@@ -289,11 +289,11 @@ export default function TrainingPage() {
             icon={CalendarRange}
             title="Noch keine Trainingspläne"
             text="Erstelle einen Plan oder starte mit einer fertigen Vorlage."
-            action={{ label: "Plan erstellen", onClick: () => navigate("/training/plans") }}
+            action={{ label: "Plan erstellen", onClick: () => navigate("/training/plans/new") }}
           />
         </Card>
       ) : (
-        <Card style={{ paddingTop: 4, paddingBottom: 4 }}>
+        <Card style={{ paddingTop: "var(--space-1)", paddingBottom: "var(--space-1)" }}>
           {plans.map((plan) => (
             <RowButton
               key={plan.id}
@@ -325,7 +325,7 @@ export default function TrainingPage() {
           />
         </Card>
       ) : (
-        <Card style={{ paddingTop: 4, paddingBottom: 4 }}>
+        <Card style={{ paddingTop: "var(--space-1)", paddingBottom: "var(--space-1)" }}>
           {exercisePreview.map((exercise) => (
             <RowButton
               key={exercise.id}
@@ -349,7 +349,7 @@ export default function TrainingPage() {
           />
         </Card>
       ) : (
-        <Card style={{ paddingTop: 4, paddingBottom: 4 }}>
+        <Card style={{ paddingTop: "var(--space-1)", paddingBottom: "var(--space-1)" }}>
           {recentWorkouts.map((log) => (
             <RowButton
               key={log.id}
@@ -365,7 +365,7 @@ export default function TrainingPage() {
         </Card>
       )}
 
-      <div style={{ marginTop: 16 }}>
+      <div style={{ marginTop: "var(--space-4)" }}>
         <Button variant="secondary" onClick={handleStartManualWorkout} disabled={starting}>
           Manuelles Workout starten
         </Button>

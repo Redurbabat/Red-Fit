@@ -31,29 +31,42 @@ export function EmptyState({ icon: Icon, title, text, action, children }: EmptyS
   );
 }
 
-/** Small skeleton block for short IndexedDB loads — no fullscreen spinners. */
+/**
+ * Small skeleton block for short IndexedDB loads — no fullscreen spinners.
+ * The live region needs a real text node: an aria-label alone is not
+ * announced reliably by VoiceOver/NVDA. Skeleton blocks stay aria-hidden.
+ */
 export function LoadingState({ rows = 3 }: { rows?: number }) {
   return (
-    <div aria-hidden="true" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+    <div
+      role="status"
+      aria-live="polite"
+      style={{ position: "relative", display: "flex", flexDirection: "column", gap: "var(--space-3)" }}
+    >
+      <span className="visually-hidden">Lädt …</span>
       {Array.from({ length: rows }, (_, i) => (
-        <div key={i} className="skeleton" style={{ height: 56 }} />
+        <div key={i} className="skeleton" aria-hidden="true" style={{ height: 56 }} />
       ))}
     </div>
   );
 }
 
 interface ErrorStateProps {
+  title?: string;
   text?: string;
   onRetry?: () => void;
 }
 
-export function ErrorState({ text, onRetry }: ErrorStateProps) {
+/** Error with a plain-language title, a way out, and an announcement for screen readers. */
+export function ErrorState({ title, text, onRetry }: ErrorStateProps) {
   return (
-    <EmptyState
-      icon={CircleAlert}
-      title="Daten konnten nicht geladen werden."
-      text={text ?? "Bitte versuche es erneut."}
-      action={onRetry ? { label: "Erneut versuchen", onClick: onRetry } : undefined}
-    />
+    <div role="alert">
+      <EmptyState
+        icon={CircleAlert}
+        title={title ?? "Daten konnten nicht geladen werden."}
+        text={text ?? "Bitte versuche es erneut."}
+        action={onRetry ? { label: "Erneut versuchen", onClick: onRetry } : undefined}
+      />
+    </div>
   );
 }

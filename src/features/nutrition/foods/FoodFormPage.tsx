@@ -16,7 +16,7 @@ import {
 import { FOOD_CATEGORIES, type FoodCategory, type FoodItem } from "../../../models";
 import { foodRepository } from "../../../services/storage";
 import { foodCategoryLabels } from "../../../utils/labels";
-import { parseDecimalInput } from "../../../utils/numbers";
+import { parseDecimalInput, toDecimalInputValue } from "../../../utils/numbers";
 
 interface FormValues {
   name: string;
@@ -69,7 +69,7 @@ const EMPTY_VALUES: FormValues = {
 
 /** Number → text-input value with German comma. */
 function toInputValue(value: number | undefined): string {
-  return value == null ? "" : String(value).replace(".", ",");
+  return value == null ? "" : toDecimalInputValue(value);
 }
 
 function toFormValues(food: FoodItem): FormValues {
@@ -253,9 +253,9 @@ export default function FoodFormPage() {
       <>
         <PageHeader title="Lebensmittel" back />
         <EmptyState
-          title="Lebensmittel nicht gefunden."
-          text="Der Eintrag existiert nicht mehr."
-          action={{ label: "Zur Liste", onClick: () => navigate("/nutrition/foods") }}
+          title="Lebensmittel nicht gefunden"
+          text="Es wurde vielleicht gelöscht. Erfasste Mahlzeiten behalten ihre Werte."
+          action={{ label: "Lebensmittelliste öffnen", onClick: () => navigate("/nutrition/foods") }}
         />
       </>
     );
@@ -268,7 +268,7 @@ export default function FoodFormPage() {
         back
       />
 
-      <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
         <Field label="Name *" error={errors.name}>
           {(id) => (
             <TextInput
@@ -413,7 +413,7 @@ export default function FoodFormPage() {
 
         {isEdit ? (
           <Button variant="danger" onClick={() => setConfirmOpen(true)}>
-            <Trash2 size={18} aria-hidden="true" style={{ marginRight: 6 }} />
+            <Trash2 size={18} aria-hidden="true" style={{ marginRight: "var(--space-2)" }} />
             Lebensmittel löschen
           </Button>
         ) : null}

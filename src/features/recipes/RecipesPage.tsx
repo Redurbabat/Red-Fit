@@ -322,7 +322,7 @@ export default function RecipesPage() {
         title={editingRecipe ? "Rezept bearbeiten" : "Neues Rezept"}
         onClose={() => setEditorOpen(false)}
       >
-        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
           <Field label="Name" error={editorError}>
             {(id) => (
               <TextInput
@@ -346,9 +346,9 @@ export default function RecipesPage() {
           </Field>
 
           <div>
-            <p style={{ fontSize: 13, color: "var(--text-muted)", marginBottom: 6 }}>Zutaten</p>
+            <p style={{ fontSize: "var(--text-sm)", color: "var(--text-muted)", marginBottom: "var(--space-2)" }}>Zutaten</p>
             {draftIngredients.length === 0 ? (
-              <p style={{ fontSize: 14, color: "var(--text-soft)" }}>Noch keine Zutaten.</p>
+              <p style={{ fontSize: "var(--text-md)", color: "var(--text-soft)" }}>Noch keine Zutaten.</p>
             ) : (
               <Card flat>
                 {draftIngredients.map((ingredient) => {
@@ -357,7 +357,7 @@ export default function RecipesPage() {
                   return (
                     <div className="list-row" key={ingredient.id}>
                       <span className="list-row__body" style={{ display: "block" }}>
-                        <span className="list-row__title" style={{ display: "block", fontSize: 15 }}>
+                        <span className="list-row__title" style={{ display: "block", fontSize: "var(--text-md)" }}>
                           {foodName}
                         </span>
                         <span className="list-row__subtitle" style={{ display: "block" }}>
@@ -397,7 +397,7 @@ export default function RecipesPage() {
 
           {ingredientFood === null ? (
             visibleIngredientResults.length === 0 ? (
-              <p style={{ fontSize: 14, color: "var(--text-muted)" }}>
+              <p style={{ fontSize: "var(--text-md)", color: "var(--text-muted)" }}>
                 {trimmedIngredientQuery === ""
                   ? "Noch keine Lebensmittel vorhanden."
                   : `Für „${trimmedIngredientQuery}“ wurde nichts gefunden.`}
@@ -420,7 +420,7 @@ export default function RecipesPage() {
                     }}
                   >
                     <span className="list-row__body" style={{ display: "block", textAlign: "left" }}>
-                      <span className="list-row__title" style={{ display: "block", fontSize: 15 }}>
+                      <span className="list-row__title" style={{ display: "block", fontSize: "var(--text-md)" }}>
                         {food.name}
                       </span>
                       <span className="list-row__subtitle" style={{ display: "block" }}>
@@ -447,7 +447,7 @@ export default function RecipesPage() {
                   />
                 )}
               </Field>
-              <div style={{ display: "flex", gap: 8 }}>
+              <div style={{ display: "flex", gap: "var(--space-2)" }}>
                 <Button small autoWidth onClick={addIngredient}>
                   Zutat hinzufügen
                 </Button>
@@ -458,9 +458,9 @@ export default function RecipesPage() {
             </>
           )}
 
-          <div style={{ margin: "4px 0 14px" }}>
+          <div style={{ margin: "var(--space-1) 0 var(--space-4)" }}>
             <Button small autoWidth variant="secondary" onClick={() => setImportOpen(true)}>
-              <ClipboardPaste size={16} aria-hidden="true" style={{ marginRight: 6 }} />
+              <ClipboardPaste size={16} aria-hidden="true" style={{ marginRight: "var(--space-2)" }} />
               Zutaten aus Text einfügen
             </Button>
           </div>
@@ -474,13 +474,13 @@ export default function RecipesPage() {
                 value={instructionsText}
                 onChange={(e) => setInstructionsText(e.target.value)}
                 placeholder={"Reis kochen\nHähnchen anbraten\nAlles vermengen"}
-                style={{ paddingTop: 12, paddingBottom: 12, resize: "vertical" }}
+                style={{ paddingTop: "var(--space-3)", paddingBottom: "var(--space-3)", resize: "vertical" }}
               />
             )}
           </Field>
 
           {draftIngredients.length > 0 && draftPerPortionOk ? (
-            <p style={{ fontSize: 14, color: "var(--text-muted)" }}>
+            <p style={{ fontSize: "var(--text-md)", color: "var(--text-muted)" }}>
               Pro Portion: {formatKcal(draft.totals.kcal / draftServings)} ·{" "}
               {formatGrams(draft.totals.protein / draftServings)} Protein ·{" "}
               {formatGrams(draft.totals.carbs / draftServings)} KH ·{" "}
@@ -488,7 +488,7 @@ export default function RecipesPage() {
             </p>
           ) : null}
 
-          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
             <Button disabled={saving} onClick={() => void handleSaveRecipe()}>
               {saving ? "Wird gespeichert…" : "Rezept speichern"}
             </Button>
@@ -510,8 +510,8 @@ export default function RecipesPage() {
         title="Zutaten aus Text"
         onClose={() => setImportOpen(false)}
       >
-        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          <p style={{ fontSize: 14, color: "var(--text-muted)" }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
+          <p style={{ fontSize: "var(--text-md)", color: "var(--text-muted)" }}>
             Zutatenliste einfügen — eine Zutat pro Zeile, z. B. „200 g
             Haferflocken“ oder „2 Bananen“.
           </p>
@@ -568,7 +568,7 @@ export default function RecipesPage() {
         onClose={() => setLogRecipe(null)}
       >
         {logRecipe && logTotals ? (
-          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
             <div className="chip-row" role="group" aria-label="Mahlzeit wählen">
               {MEAL_TYPES.map((type) => (
                 <Chip
@@ -591,14 +591,14 @@ export default function RecipesPage() {
               onChange={setLogPortions}
             />
 
-            <p style={{ fontSize: 14, color: "var(--text-muted)" }}>
+            <p style={{ fontSize: "var(--text-md)", color: "var(--text-muted)" }}>
               {formatKcal(logTotals.totals.kcal * logFactor)} ·{" "}
               {formatGrams(logTotals.totals.protein * logFactor)} Protein ·{" "}
               {formatGrams(logTotals.totals.carbs * logFactor)} KH ·{" "}
               {formatGrams(logTotals.totals.fat * logFactor)} Fett
             </p>
 
-            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
               <Button disabled={logging} onClick={() => void handleLogMeal()}>
                 {logging ? "Wird gespeichert…" : "Für heute eintragen"}
               </Button>

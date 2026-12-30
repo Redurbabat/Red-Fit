@@ -77,8 +77,8 @@ function formatSetShort(set: Pick<SetLog, "weightKg" | "reps">): string {
 /** Subtle pulse for the running rest timer — disabled for reduced motion. */
 const REST_TIMER_CSS = `
 @keyframes rest-timer-pulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.28); }
-  50% { box-shadow: 0 0 0 12px rgba(239, 68, 68, 0); }
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 28%, transparent); }
+  50% { box-shadow: 0 0 0 12px color-mix(in srgb, var(--accent) 0%, transparent); }
 }
 .rest-timer-card { animation: rest-timer-pulse 2s var(--ease) infinite; }
 @media (prefers-reduced-motion: reduce) {
@@ -340,7 +340,7 @@ export default function WorkoutPage() {
 
   if (log === undefined || (log !== null && !isCurrentWorkoutRoute(workoutId, log.id))) {
     return (
-      <div style={{ paddingTop: 20 }}>
+      <div style={{ paddingTop: "var(--space-5)" }}>
         <LoadingState rows={6} />
       </div>
     );
@@ -574,17 +574,17 @@ export default function WorkoutPage() {
         <div
           role="alert"
           style={{
-            padding: 16,
-            marginBottom: 16,
+            padding: "var(--space-4)",
+            marginBottom: "var(--space-4)",
             border: "1px solid var(--warning)",
             borderRadius: "var(--radius-md)",
             background: "var(--surface)",
           }}
         >
-          <p style={{ fontWeight: 700, marginBottom: 8 }}>
+          <p style={{ fontWeight: 700, marginBottom: "var(--space-2)" }}>
             Dieses Training wurde in einem anderen Fenster verändert.
           </p>
-          <p style={{ fontSize: 14, marginBottom: 12 }}>
+          <p style={{ fontSize: "var(--text-md)", marginBottom: "var(--space-3)" }}>
             Neue Eingaben in diesem Fenster werden nicht gespeichert.
             Beim Neuladen wird der aktuell gespeicherte Trainingsstand angezeigt.
           </p>
@@ -595,14 +595,14 @@ export default function WorkoutPage() {
       ) : null}
 
       {/* Own compact top bar — back keeps the workout active (resume later). */}
-      <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "12px 0 14px" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)", padding: "var(--space-3) 0 var(--space-4)" }}>
         <IconButton label="Zurück zum Training" onClick={() => navigate("/training")}>
           <ArrowLeft size={22} />
         </IconButton>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div
             style={{
-              fontSize: 17,
+              fontSize: "var(--text-lg)",
               fontWeight: 700,
               whiteSpace: "nowrap",
               overflow: "hidden",
@@ -611,17 +611,17 @@ export default function WorkoutPage() {
           >
             {log.name}
           </div>
-          <div style={{ fontSize: 13, color: "var(--text-muted)" }}>
+          <div style={{ fontSize: "var(--text-sm)", color: "var(--text-muted)" }}>
             {exerciseCount > 0
               ? `Übung ${exerciseIndex + 1} von ${exerciseCount}`
               : "Noch keine Übungen"}
           </div>
         </div>
         <div style={{ textAlign: "right", flexShrink: 0 }}>
-          <div style={{ fontSize: 18, fontWeight: 800, fontVariantNumeric: "tabular-nums" }}>
+          <div style={{ fontSize: "var(--text-lg)", fontWeight: 800, fontVariantNumeric: "tabular-nums" }}>
             {formatDuration(elapsedSeconds)}
           </div>
-          <div style={{ fontSize: 12, color: "var(--text-soft)" }}>Dauer</div>
+          <div style={{ fontSize: "var(--text-xs)", color: "var(--text-soft)" }}>Dauer</div>
         </div>
       </div>
 
@@ -630,16 +630,16 @@ export default function WorkoutPage() {
         restRemaining > 0 ? (
           <Card
             className="rest-timer-card"
-            style={{ textAlign: "center", borderColor: "var(--accent)", marginBottom: 16 }}
+            style={{ textAlign: "center", borderColor: "var(--accent)", marginBottom: "var(--space-4)" }}
           >
             <div
               style={{
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-                gap: 6,
+                gap: "var(--space-2)",
                 color: "var(--text-muted)",
-                fontSize: 13,
+                fontSize: "var(--text-sm)",
                 fontWeight: 600,
               }}
             >
@@ -655,7 +655,7 @@ export default function WorkoutPage() {
             >
               {formatDuration(restRemaining)}
             </div>
-            <div style={{ display: "flex", gap: 10, justifyContent: "center", marginTop: 10 }}>
+            <div style={{ display: "flex", gap: "var(--space-3)", justifyContent: "center", marginTop: "var(--space-3)" }}>
               <Button variant="secondary" autoWidth onClick={extendRest}>
                 +30 Sek.
               </Button>
@@ -665,8 +665,8 @@ export default function WorkoutPage() {
             </div>
           </Card>
         ) : (
-          <Card style={{ textAlign: "center", borderColor: "var(--success)", marginBottom: 16 }}>
-            <strong style={{ color: "var(--success)", fontSize: 18 }}>Pause vorbei!</strong>
+          <Card style={{ textAlign: "center", borderColor: "var(--success)", marginBottom: "var(--space-4)" }}>
+            <strong style={{ color: "var(--success)", fontSize: "var(--text-lg)" }}>Pause vorbei!</strong>
           </Card>
         )
       ) : null}
@@ -682,18 +682,18 @@ export default function WorkoutPage() {
               style={{
                 display: "flex",
                 alignItems: "center",
-                gap: 12,
-                marginTop: 2,
+                gap: "var(--space-3)",
+                marginTop: "var(--space-1)",
                 flexWrap: "wrap",
               }}
             >
               {currentExercise ? (
-                <span style={{ color: "var(--text-muted)", fontSize: 14 }}>
+                <span style={{ color: "var(--text-muted)", fontSize: "var(--text-md)" }}>
                   {muscleGroupLabels[currentExercise.muscleGroup]}
                 </span>
               ) : null}
               {plannedExercise ? (
-                <span style={{ color: "var(--text-muted)", fontSize: 14 }}>
+                <span style={{ color: "var(--text-muted)", fontSize: "var(--text-md)" }}>
                   · Ziel{" "}
                   {plannedExercise.repsMin === plannedExercise.repsMax
                     ? plannedExercise.repsMax
@@ -713,12 +713,12 @@ export default function WorkoutPage() {
               ) : null}
             </div>
             {contiguousSuperset(log.exerciseLogs, exerciseIndex).length >= 2 ? (
-              <p style={{ margin: "8px 0 0", fontSize: 14, color: "var(--accent-2)" }}>
+              <p style={{ margin: "var(--space-2) 0 0", fontSize: "var(--text-md)", color: "var(--accent-2)" }}>
                 Supersatz {currentLog.supersetGroup} · automatischer Übungswechsel nach jedem Satz
               </p>
             ) : null}
             {lastPerformance ? (
-              <p style={{ margin: "8px 0 0", fontSize: 14, color: "var(--text-muted)" }}>
+              <p style={{ margin: "var(--space-2) 0 0", fontSize: "var(--text-md)", color: "var(--text-muted)" }}>
                 Letztes Mal ({formatDateShortGerman(lastPerformance.date)}):{" "}
                 {lastPerformance.sets.map(formatSetShort).join(" · ")}
               </p>
@@ -726,13 +726,13 @@ export default function WorkoutPage() {
             {suggestedKg != null ? (
               <p
                 style={{
-                  margin: "6px 0 0",
-                  fontSize: 14,
+                  margin: "var(--space-2) 0 0",
+                  fontSize: "var(--text-md)",
                   fontWeight: 600,
                   color: "var(--accent-2)",
                   display: "flex",
                   alignItems: "center",
-                  gap: 6,
+                  gap: "var(--space-2)",
                 }}
               >
                 <TrendingUp size={16} aria-hidden="true" style={{ flexShrink: 0 }} />
@@ -742,18 +742,18 @@ export default function WorkoutPage() {
             {warmupPreview.length > 0 ? (
               <div
                 style={{
-                  marginTop: 10,
+                  marginTop: "var(--space-3)",
                   borderRadius: 12,
-                  padding: "10px 12px",
+                  padding: "var(--space-3) var(--space-3)",
                   background: "var(--surface-2)",
-                  fontSize: 14,
+                  fontSize: "var(--text-md)",
                 }}
               >
                 <strong>Aufwärmen (Vorschlag)</strong>
-                <p style={{ margin: "4px 0 0", color: "var(--text-muted)" }}>
+                <p style={{ margin: "var(--space-1) 0 0", color: "var(--text-muted)" }}>
                   {warmupPreview.map((set) => `${formatKg(set.weightKg)} × ${set.reps}`).join(" · ")}
                 </p>
-                <p style={{ margin: "4px 0 0", fontSize: 12, color: "var(--text-soft)" }}>
+                <p style={{ margin: "var(--space-1) 0 0", fontSize: "var(--text-xs)", color: "var(--text-soft)" }}>
                   Geschätzte Aufwärmsätze; nicht automatisch protokolliert.
                   Bei Langhantel standardmäßig 20 kg Stange angenommen.
                 </p>
@@ -762,7 +762,7 @@ export default function WorkoutPage() {
           </section>
 
           {/* Sets as big cards — fast to hit mid-workout, editable after completion. */}
-          <div style={{ marginTop: 12 }}>
+          <div style={{ marginTop: "var(--space-3)" }}>
             {currentLog.setLogs.map((set, setIndex) => (
               <Card
                 key={set.id}
@@ -775,18 +775,18 @@ export default function WorkoutPage() {
                     display: "flex",
                     justifyContent: "space-between",
                     alignItems: "center",
-                    marginBottom: 12,
+                    marginBottom: "var(--space-3)",
                   }}
                 >
-                  <strong style={{ fontSize: 16 }}>Satz {setIndex + 1}</strong>
+                  <strong style={{ fontSize: "var(--text-lg)" }}>Satz {setIndex + 1}</strong>
                   {set.completed ? (
                     <span
                       style={{
                         display: "inline-flex",
                         alignItems: "center",
-                        gap: 6,
+                        gap: "var(--space-2)",
                         color: "var(--success)",
-                        fontSize: 14,
+                        fontSize: "var(--text-md)",
                         fontWeight: 600,
                       }}
                     >
@@ -794,10 +794,10 @@ export default function WorkoutPage() {
                       {set.completedAt ? formatTime(set.completedAt) : "Fertig"}
                     </span>
                   ) : (
-                    <span style={{ color: "var(--text-soft)", fontSize: 13 }}>Offen</span>
+                    <span style={{ color: "var(--text-soft)", fontSize: "var(--text-sm)" }}>Offen</span>
                   )}
                 </div>
-                <div className="field__label" style={{ marginBottom: 6 }}>
+                <div className="field__label" style={{ marginBottom: "var(--space-2)" }}>
                   Gewicht
                 </div>
                 <Stepper
@@ -810,7 +810,7 @@ export default function WorkoutPage() {
                   label={`Gewicht Satz ${setIndex + 1}`}
                   onChange={(value) => updateSet(setIndex, { weightKg: value })}
                 />
-                <div className="field__label" style={{ margin: "12px 0 6px" }}>
+                <div className="field__label" style={{ margin: "var(--space-3) 0 var(--space-2)" }}>
                   Wiederholungen
                 </div>
                 <Stepper
@@ -822,7 +822,7 @@ export default function WorkoutPage() {
                   label={`Wiederholungen Satz ${setIndex + 1}`}
                   onChange={(value) => updateSet(setIndex, { reps: Math.round(value) })}
                 />
-                <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 12 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)", marginTop: "var(--space-3)" }}>
                   <span className="field__label" style={{ margin: 0, flex: 1 }}>
                     RPE (optional, 0–10)
                   </span>
@@ -836,14 +836,14 @@ export default function WorkoutPage() {
                   />
                 </div>
                 {/* Stored on this individual set; no separate database store. */}
-                <details style={{ marginTop: 12 }}>
+                <details style={{ marginTop: "var(--space-3)" }}>
                   <summary
                     style={{
                       minHeight: 44,
-                      padding: "12px 0",
+                      padding: "var(--space-3) 0",
                       cursor: "pointer",
                       color: "var(--text-muted)",
-                      fontSize: 14,
+                      fontSize: "var(--text-md)",
                       overflowWrap: "anywhere",
                     }}
                   >
@@ -872,7 +872,7 @@ export default function WorkoutPage() {
           </div>
 
           {/* Exercise navigation */}
-          <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 18 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)", marginTop: "var(--space-5)" }}>
             <IconButton
               label="Vorherige Übung"
               onClick={() => goToExercise(exerciseIndex - 1)}
@@ -909,13 +909,13 @@ export default function WorkoutPage() {
         />
       )}
 
-      <Button variant="secondary" onClick={() => setAddOpen(true)} style={{ marginTop: 14 }}>
+      <Button variant="secondary" onClick={() => setAddOpen(true)} style={{ marginTop: "var(--space-4)" }}>
         <Plus size={18} /> Übung hinzufügen
       </Button>
       <Button
         variant="ghost"
         onClick={() => setDiscardOpen(true)}
-        style={{ marginTop: 8, color: "var(--danger)" }}
+        style={{ marginTop: "var(--space-2)", color: "var(--danger)" }}
       >
         Training verwerfen
       </Button>
@@ -939,7 +939,7 @@ export default function WorkoutPage() {
         onClose={() => setInfoOpen(false)}
       >
         {currentExercise ? (
-          <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
             {currentExercise.animationType ? (
               <Card style={{ position: "relative", height: 180 }} flat>
                 <ExerciseAnimation type={currentExercise.animationType} />
@@ -947,8 +947,8 @@ export default function WorkoutPage() {
             ) : null}
             {currentExercise.instructions.length > 0 ? (
               <section>
-                <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 8 }}>Anleitung</h3>
-                <ol style={{ display: "flex", flexDirection: "column", gap: 8, paddingLeft: 20, margin: 0 }}>
+                <h3 style={{ fontSize: "var(--text-lg)", fontWeight: 700, marginBottom: "var(--space-2)" }}>Anleitung</h3>
+                <ol style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)", paddingLeft: "var(--space-5)", margin: 0 }}>
                   {currentExercise.instructions.map((step, index) => (
                     <li key={index}>{step}</li>
                   ))}
@@ -957,11 +957,11 @@ export default function WorkoutPage() {
             ) : null}
             {currentExercise.commonMistakes.length > 0 ? (
               <section>
-                <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 8 }}>Häufige Fehler</h3>
-                <ul style={{ listStyle: "none", display: "flex", flexDirection: "column", gap: 8, margin: 0, padding: 0 }}>
+                <h3 style={{ fontSize: "var(--text-lg)", fontWeight: 700, marginBottom: "var(--space-2)" }}>Häufige Fehler</h3>
+                <ul style={{ listStyle: "none", display: "flex", flexDirection: "column", gap: "var(--space-2)", margin: 0, padding: 0 }}>
                   {currentExercise.commonMistakes.map((mistake, index) => (
-                    <li key={index} style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
-                      <X size={18} color="var(--danger)" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
+                    <li key={index} style={{ display: "flex", gap: "var(--space-2)", alignItems: "flex-start" }}>
+                      <X size={18} color="var(--danger)" style={{ flexShrink: 0, marginTop: "var(--space-1)" }} aria-hidden="true" />
                       <span style={{ flex: 1, minWidth: 0 }}>{mistake}</span>
                     </li>
                   ))}
@@ -970,11 +970,11 @@ export default function WorkoutPage() {
             ) : null}
             {currentExercise.tips.length > 0 ? (
               <section>
-                <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 8 }}>Tipps</h3>
-                <ul style={{ listStyle: "none", display: "flex", flexDirection: "column", gap: 8, margin: 0, padding: 0 }}>
+                <h3 style={{ fontSize: "var(--text-lg)", fontWeight: 700, marginBottom: "var(--space-2)" }}>Tipps</h3>
+                <ul style={{ listStyle: "none", display: "flex", flexDirection: "column", gap: "var(--space-2)", margin: 0, padding: 0 }}>
                   {currentExercise.tips.map((tip, index) => (
-                    <li key={index} style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
-                      <Lightbulb size={18} color="var(--accent-2)" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
+                    <li key={index} style={{ display: "flex", gap: "var(--space-2)", alignItems: "flex-start" }}>
+                      <Lightbulb size={18} color="var(--accent-2)" style={{ flexShrink: 0, marginTop: "var(--space-1)" }} aria-hidden="true" />
                       <span style={{ flex: 1, minWidth: 0 }}>{tip}</span>
                     </li>
                   ))}
@@ -1000,7 +1000,7 @@ export default function WorkoutPage() {
           placeholder="Übung suchen …"
           aria-label="Übung suchen"
         />
-        <div style={{ marginTop: 10 }}>
+        <div style={{ marginTop: "var(--space-3)" }}>
           {filteredExercises.length === 0 ? (
             <EmptyState
               title="Keine Übung gefunden."

@@ -55,7 +55,7 @@ export function Stepper({
       >
         <Minus size={22} />
       </button>
-      <div style={{ flex: 1, display: "flex", alignItems: "baseline", justifyContent: "center", gap: 6 }}>
+      <div style={{ flex: 1, display: "flex", alignItems: "baseline", justifyContent: "center", gap: "var(--space-2)" }}>
         <input
           className="stepper__value"
           value={text}

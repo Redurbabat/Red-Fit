@@ -1,11 +1,7 @@
 import { useMemo } from "react";
+import { useLocalDateKey } from "../../hooks/useLocalDateKey";
 import type { WorkoutLog } from "../../models";
-import {
-  addDays,
-  formatDateShortGerman,
-  getLocalDateKey,
-  getWeekStart,
-} from "../../utils/dates";
+import { addDays, formatDateShortGerman, getWeekStart } from "../../utils/dates";
 
 interface TrainingHeatmapProps {
   /** Completed workout logs (any order). */
@@ -30,13 +26,13 @@ function cellColor(count: number): string {
  * based), one row per weekday. Pure SVG — no chart library.
  */
 export function TrainingHeatmap({ logs, weeks = 16 }: TrainingHeatmapProps) {
+  const today = useLocalDateKey();
   const { columns, totalDays } = useMemo(() => {
     const countByDate = new Map<string, number>();
     for (const log of logs) {
       if (log.status !== "completed") continue;
       countByDate.set(log.date, (countByDate.get(log.date) ?? 0) + 1);
     }
-    const today = getLocalDateKey();
     const currentWeekStart = getWeekStart(today);
     const cols: { weekStart: string; days: { date: string; count: number }[] }[] = [];
     for (let w = weeks - 1; w >= 0; w--) {
@@ -53,7 +49,7 @@ export function TrainingHeatmap({ logs, weeks = 16 }: TrainingHeatmapProps) {
       (date) => date >= cols[0].weekStart && date <= today,
     ).length;
     return { columns: cols, totalDays: activeDays };
-  }, [logs, weeks]);
+  }, [logs, weeks, today]);
 
   const width = weeks * (CELL + GAP) + 28;
   const height = 7 * (CELL + GAP) + 4;

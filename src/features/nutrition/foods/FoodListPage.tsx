@@ -106,7 +106,7 @@ export default function FoodListPage() {
         }
       />
 
-      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
         <TextInput
           value={query}
           placeholder="Name, Marke oder Barcode suchen …"
@@ -120,11 +120,11 @@ export default function FoodListPage() {
         ) : foods.length === 0 ? (
           <EmptyState
             icon={SearchX}
-            title="Kein Lebensmittel gefunden."
+            title={trimmedQuery === "" ? "Noch keine Lebensmittel" : "Kein Treffer"}
             text={
               trimmedQuery === ""
                 ? "Lege dein erstes Lebensmittel an, um Mahlzeiten zu erfassen."
-                : `Für „${trimmedQuery}“ gibt es keinen Treffer.`
+                : `Für „${trimmedQuery}“ wurde nichts gefunden.`
             }
             action={{
               label: "Lebensmittel erstellen",

@@ -46,7 +46,7 @@ export default function EnergyGoalCalculator({ onApply }: Props) {
 
   return (
     <Card>
-      <p style={{ color: "var(--text-muted)", fontSize: 14, marginBottom: 12 }}>
+      <p style={{ color: "var(--text-muted)", fontSize: "var(--text-md)", marginBottom: "var(--space-3)" }}>
         Schätzung nach Mifflin-St Jeor. Das Ergebnis übernimmt keine Werte automatisch
         und ersetzt keine individuelle Ernährungsberatung.
       </p>
@@ -97,11 +97,11 @@ export default function EnergyGoalCalculator({ onApply }: Props) {
       {error ? <p role="alert" style={{ color: "var(--danger)" }}>{error}</p> : null}
       <Button variant="secondary" onClick={calculate}>Bedarf berechnen</Button>
       {estimate ? (
-        <div aria-live="polite" style={{ marginTop: 14 }}>
+        <div aria-live="polite" style={{ marginTop: "var(--space-4)" }}>
           <p><strong>Grundumsatz:</strong> {estimate.basalKcal} kcal</p>
           <p><strong>Geschätzter Gesamtumsatz:</strong> {estimate.maintenanceKcal} kcal</p>
           <p><strong>Ziel:</strong> {estimate.dailyKcal} kcal pro Tag</p>
-          <p style={{ fontSize: 13, color: "var(--text-muted)", marginBottom: 10 }}>
+          <p style={{ fontSize: "var(--text-sm)", color: "var(--text-muted)", marginBottom: "var(--space-3)" }}>
             Protein {estimate.dailyProtein} g · Fett {estimate.dailyFat} g ·
             Kohlenhydrate {estimate.dailyCarbs} g
           </p>

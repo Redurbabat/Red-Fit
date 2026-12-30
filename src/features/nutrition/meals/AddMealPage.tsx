@@ -21,30 +21,33 @@ import {
   rawEquivalentGrams,
 } from "../../../services/calculations/cookingYield";
 import { foodRepository, mealRepository } from "../../../services/storage";
-import { formatDateGerman, getLocalDateKey, parseDateKey } from "../../../utils/dates";
+import { useLocalDateKey } from "../../../hooks/useLocalDateKey";
+import {
+  formatDateGerman,
+  mealTypeForHour,
+  parseDateKeyParam,
+} from "../../../utils/dates";
 import { newId } from "../../../utils/ids";
 import { mealTypeLabels } from "../../../utils/labels";
-import { formatGrams, formatKcal, parseDecimalInput, roundTo } from "../../../utils/numbers";
+import {
+  formatGrams,
+  formatKcal,
+  parseDecimalInput,
+  roundTo,
+  toDecimalInputValue,
+} from "../../../utils/numbers";
 
+// A valid query param wins; without one, preselect the meal that fits the
+// current time of day so a quick evening log does not land in "Frühstück".
 function parseMealTypeParam(raw: string | null): MealType {
   return raw && (MEAL_TYPES as readonly string[]).includes(raw)
     ? (raw as MealType)
-    : "breakfast";
-}
-
-function parseDateParam(raw: string | null): string {
-  // Round-trip check rejects calendar-impossible values like "2026-13-45"
-  // that would otherwise be stored raw and never be reachable via day nav.
-  const isValid =
-    raw !== null &&
-    /^\d{4}-\d{2}-\d{2}$/.test(raw) &&
-    getLocalDateKey(parseDateKey(raw)) === raw;
-  return isValid ? raw : getLocalDateKey();
+    : mealTypeForHour(new Date().getHours());
 }
 
 /** Decimal for a text input: German comma, no thousands separator. */
 function toInputValue(value: number): string {
-  return String(value).replace(".", ",");
+  return toDecimalInputValue(value);
 }
 
 export default function AddMealPage() {
@@ -52,7 +55,10 @@ export default function AddMealPage() {
   const { showToast } = useToast();
   const [searchParams] = useSearchParams();
 
-  const date = parseDateParam(searchParams.get("date"));
+  const today = useLocalDateKey();
+
+  // Without ?date the page follows the current day, also past midnight.
+  const date = parseDateKeyParam(searchParams.get("date")) ?? today;
   const [mealType, setMealType] = useState<MealType>(() =>
     parseMealTypeParam(searchParams.get("mealType")),
   );
@@ -71,7 +77,7 @@ export default function AddMealPage() {
 
   const trimmedQuery = query.trim();
   const favorites = trimmedQuery === "" ? (foods ?? []).filter((f) => f.favorite) : [];
-  const isToday = date === getLocalDateKey();
+  const isToday = date === today;
   const cookingYield = selectedFood ? getCookingYield(selectedFood) : null;
   const cookingFactor = weightBasis === "cooked" && cookingYield
     ? cookingYield.factor : 1;
@@ -250,7 +256,7 @@ export default function AddMealPage() {
       >
         {selectedFood ? (
           <>
-            <p style={{ fontSize: 14, color: "var(--text-muted)", marginBottom: 12 }}>
+            <p style={{ fontSize: "var(--text-md)", color: "var(--text-muted)", marginBottom: "var(--space-3)" }}>
               {selectedFood.brand ? `${selectedFood.brand} · ` : ""}
               {formatKcal(selectedFood.kcalPer100g)} / 100 g · {mealTypeLabels[mealType]}
             </p>
@@ -306,7 +312,7 @@ export default function AddMealPage() {
               ))}
             </div>
             {weightBasis === "cooked" && cookingYield ? (
-              <p style={{ fontSize: 13, color: "var(--text-muted)", marginTop: 8 }}>
+              <p style={{ fontSize: "var(--text-sm)", color: "var(--text-muted)", marginTop: "var(--space-2)" }}>
                 Näherung für {cookingYield.label}: 1 g roh entspricht etwa{" "}
                 {cookingYield.factor.toLocaleString("de-DE", { maximumFractionDigits: 2 })} g gekocht.
                 {cookingYield.kind === "fatLoss"
@@ -333,7 +339,7 @@ export default function AddMealPage() {
               )}
             </Field>
             {weightBasis === "cooked" && cookingYield && effectiveEstimateLevel !== estimateLevel ? (
-              <p style={{ fontSize: 12, color: "var(--warning)", marginTop: 8 }}>
+              <p style={{ fontSize: "var(--text-xs)", color: "var(--warning)", marginTop: "var(--space-2)" }}>
                 Wegen der Umrechnung wird die Menge mindestens als{" "}
                 {cookingYield.uncertainty === "medium" ? "grob" : "leicht"} geschätzt markiert.
               </p>
@@ -343,9 +349,9 @@ export default function AddMealPage() {
               amountInput={amountInput}
               cookingFactor={cookingFactor}
             />
-            <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 16 }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)", marginTop: "var(--space-4)" }}>
               <Button disabled={saving} onClick={() => void handleSave()}>
-                {saving ? "Wird gespeichert…" : "Hinzufügen"}
+                {saving ? "Wird gespeichert…" : `Zum ${mealTypeLabels[mealType]} hinzufügen`}
               </Button>
               <Button variant="ghost" onClick={() => setSelectedFood(null)}>
                 Abbrechen
@@ -391,7 +397,7 @@ function LiveNutrition({
   if (amountG <= 0) return null;
   const n = calculateFoodNutrition(food, amountG);
   return (
-    <p style={{ fontSize: 14, color: "var(--text-muted)", marginTop: 4 }}>
+    <p style={{ fontSize: "var(--text-md)", color: "var(--text-muted)", marginTop: "var(--space-1)" }}>
       {cookingFactor !== 1 ? `≈ ${formatGrams(amountG)} roh/trocken · ` : ""}
       {formatKcal(n.kcal)} · {formatGrams(n.protein)} Protein · {formatGrams(n.carbs)} KH ·{" "}
       {formatGrams(n.fat)} Fett
