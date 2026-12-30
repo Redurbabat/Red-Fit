@@ -659,25 +659,32 @@ Der Lauf schreibt `.red-loop-anhang/pr11-src-abgleich.gemessen.md` (+ `.json`) u
 Datum: 2026-12-30
 Branch/Commit: red-loop/aafa96b3f7, HEAD e9b21522 (Basis dieses Eintrags; früher hier falsch als 5b72fb2f angegeben)
 Ziel: typecheck, lint, build wirklich laufen lassen; RED-UI-Sichtprüfung der Bottom Nav (hell/dunkel, normal/kompakt, 320/390 px).
-Dateien: tools/nav-pruefung.mjs (Prüfskript für fahren.mjs, versioniert; ersetzt die untrackte Kopie in .red-loop-anhang/), dieser Eintrag. Keine Änderung an src/.
+Dateien: tools/nav-pruefung.mjs (Prüfskript, versioniert), dieser Eintrag. Keine Änderung an src/.
 Tatsächlich ausgeführte Befehle: keine. Auch die Fehlerbehebung (2. Runde) hatte keine Befehlsausführung.
+Nachtrag 2026-12-30: korrigiert auf red-loop/ad0d893022, HEAD 39999a6d.
 ```
+
+**Korrektur Skriptpfad (Nachtrag 2026-12-30):** Das Prüfskript liegt in `tools/nav-pruefung.mjs`, nicht in `.red-loop-anhang/`. In `.red-loop-anhang/` liegt nur der Fahrer aus dem Skill (`.red-loop-anhang/skills/red-ui/scripts/fahren.mjs`). `tools/nav-pruefung.mjs` ist ein `--vorher`-Modul und läuft nur über diesen Fahrer, nicht allein mit `node`.
 
 **Warum nicht gelaufen:** Weder der Programmierer- noch der Fehlerbehebungs-Schritt konnte Befehle ausführen. Das ist eine Grenze der Werkzeuge, kein Versäumnis beim Versuch, aber das Ergebnis bleibt gleich: Es gibt keine Messwerte. Den Lauf muss jemand mit Shell machen (Besitzer oder ein Schritt mit Befehlsausführung). Die genaue Reihenfolge steht unten unter «Lauf-Anleitung».
 
-**Status Schritt 2: geprüft, nicht gelaufen.** Keine Meldung «Tokens stehen, Build grün» an ChatGPT. Grund: Kein Befehl ist gelaufen, und Lint wäre nach Codelage ohnehin rot (siehe unten).
+**Status Schritt 2: geprüft, nicht gelaufen.** Keine Meldung «Tokens stehen, Build grün» an ChatGPT. Grund: Kein Befehl ist gelaufen. Die Meldung kommt erst, wenn `npm run typecheck`, `npm run lint` und `npm run build` **alle drei mit Exit 0** gelaufen sind und die Zahlen unten eingetragen sind.
 
 ### Befehle
 
-| Befehl | Exit-Code | Fehler | Warnungen | Grössen | Stand |
-|---|---|---|---|---|---|
-| `npm run typecheck` | – | – | – | – | geprüft, nicht gelaufen |
-| `npm run lint` | – | – | – | – | geprüft, nicht gelaufen. Erwartet: rot, 1 Fehler (Altbestand, unten) |
-| `npm run build` | – | – | – | Initial-JS, CSS, Three-Chunk: nicht gemessen | geprüft, nicht gelaufen |
+Stand Nachtrag 2026-12-30: Im Worktree liegen keine Ergebnisse vom Systemlauf (`.red-loop-anhang/` enthält nur die Skills). Darum bleibt jede Zelle «geprüft, nicht gelaufen». Werte nur mit Quelle eintragen.
+
+| Befehl | Exit-Code | Fehler | Warnungen | Grössen | Stand | Quelle |
+|---|---|---|---|---|---|---|
+| `npm run typecheck` | – | – | – | – | geprüft, nicht gelaufen | – |
+| `npm run lint` | – | – | – | – | geprüft, nicht gelaufen. Erwartet nach Schritt 3: grün, 0 Fehler (siehe unten) | – |
+| `npm run build` | – | – | – | Initial-JS, CSS, Three-Chunk: nicht gemessen | geprüft, nicht gelaufen | – |
 
 Letzter echter Messwert (Besitzer, main `0154d7b5`, nicht dieser Worktree): typecheck grün, build grün, lint rot mit 1 Fehler.
 
 **Lint-Altbestand `setNotes.ts` (statisch belegt):** `src/services/workout/setNotes.ts:10` enthält `.replace(/[\u0000-\u001f\u007f]/g, " ")`, das ist `no-control-regex`. Die Datei stammt aus dem Eintrag «2026-11-08 — openGym-Satznotizen» (oben) und gehört nicht zu den Design-Dateien (`tokens.css`, `utilities.css`, `mobile.css`, `components.css`, Seiten-CSS). Der Git-Beleg (`git log --oneline main..HEAD -- src/services/workout/setNotes.ts` soll leer sein) ist **nicht gelaufen**. Lösung liegt in PR #18 (Wort für Wort übernehmen, Herkunft #18), als eigener kleiner Schritt, nicht in Schritt 2.
+
+**Nachtrag 2026-12-30, Lint-Ursache und Behebung:** Ursache war `src/services/workout/setNotes.ts:10`, Regel `no-control-regex`. Sie kommt **nicht** vom Design. Behoben in Schritt 3 (Commit `dec92b3d`, Eintrag «Schritt 3: Lint-Fehler `setNotes.ts`» unten) mit einer begründeten Ausnahmezeile `// eslint-disable-next-line no-control-regex -- …`. Das Verhalten bleibt gleich. Per Grep geprüft: Die Ausnahmezeile steht jetzt in Zeile 10, der Regex in Zeile 11. Selbst geschrieben, nicht aus #18 (Konflikt beim Merge von #18 möglich). Erwartet: 0 Lint-Fehler. Nicht gelaufen.
 
 ### Nav-Sichtprüfung
 
@@ -700,6 +707,8 @@ node .red-loop-anhang/skills/red-ui/scripts/fahren.mjs --url http://localhost:41
 
 Lint-Altbestand gilt als belegt, wenn (a) die Lint-Ausgabe genau 1 Fehler zeigt, (b) dieser in `src/services/workout/setNotes.ts` steht (`no-control-regex`) und (c) der `git log`-Befehl leer ist. Zeigt Lint mehr Fehler oder einen in einer Design-Datei, ist es kein Altbestand.
 
+*Historisch seit Schritt 3:* Nach Commit `dec92b3d` ist der `git log`-Befehl nicht mehr leer, und Lint soll 0 Fehler zeigen. Jeder Lint-Fehler ist jetzt ein neuer Fehler, kein Altbestand.
+
 Es fährt 6 Varianten (hell/dunkel × normal/kompakt/gedrückt) je Fenster und schreibt `nav-messung.json` mit: Radius Dock und Selektion, Abstand Selektion zur Aussenkante, Label `scrollWidth > clientWidth`, Platz und Textbreite je Label bei Ist-Grösse und bei 12 px, `transform` und `:active` beim Drücken, Dock ausserhalb des Fensters, letzter Inhalt hinter der Nav. Kompakt wird echt durch Scrollen erreicht; ist die Seite zu kurz, fügt es einen 2000-px-Platzhalter **vor dem letzten echten Kind** von `.app-shell__content` ein (`platzhalter: "vor-letztem-inhalt"`). Gibt es kein Kind, kommt er an `body` und `letzterInhaltVerdeckt` ist `null` (nicht verwertbar, nicht «nichts verdeckt»). «Verdeckt», `navOben` und `luftZurNav` stehen unter `unten` und werden erst **nach** dem Scrollen ans Seitenende und 500 ms Übergang gemessen, also im Kompakt-Zustand, den man unten wirklich sieht (`dockStateUnten`, `navHoeheUnten`).
 
 Korrektur am Skript (2026-12-30, Befund Tester): Vorher drückte «gedrückt» auf «Training» und liess auf dem Link los. Das war ein Klick, react-router wechselte auf `/training`, und Bild und Messung zeigten verschiedene Seiten, das gedrückte Item war zugleich das gewählte. Jetzt wird das erste **nicht gewählte** Item gedrückt, vor `mouse.up()` geht der Zeiger auf (1, 1), und je Fenster steht eine Zeile `*-gedrueckt-pfadcheck` mit `startPfad`, `pfadNachLoslassen` und `gleich` in `nav-messung.json`. Ist `gleich: false`, ist die Druck-Messung ungültig. Der Fehler wurde statisch gefunden, ein Lauf hat ihn nicht bestätigt.
@@ -709,7 +718,7 @@ Korrektur am Skript (2026-12-30, Befund Tester): Vorher drückte «gedrückt» a
 | Prüfpunkt | Ist im Code | Urteil (Vorhersage) |
 |---|---|---|
 | Dock Radius | `--radius-xl` = 24 px, normal (`:42`) und kompakt (`:150`). Höhe 76 px bzw. 60 px | Radius 24 stimmt. Eine echte Pille wäre es erst mit Radius = halbe Höhe (38 / 30 px). Bei 24 px ist es ein stark gerundetes Rechteck. |
-| Selektion konzentrisch | `--radius-lg` = 18 px, Innenabstand 6 px + Rand 1 px | Selektion liegt 7 px innen. Konzentrisch wäre 24 − 7 = **17 px**. Abweichung 1 px, «klein». |
+| Selektion konzentrisch | `--radius-lg` = 18 px (`:71`), Padding 6 px (`mobile.css:38`), Rand 1 px (`:41`) | Genau konzentrisch wären 24 − 6 (Padding, `:38`) − 1 (Rand, `:41`) = **17 px**. Der Token 18 px bleibt **mit Absicht** (Beschluss 2026-12-30). Abweichung 1 px, «klein / angenommen». |
 | Druck-Zustand | nur `transform: scale(0.96)` (`:104`), bei `prefers-reduced-motion` auf `none` (`:189`) | Bei «weniger Bewegung» per System gibt es **keinen sichtbaren Druck-Zustand**. «stört». Für Schritt 3: Hintergrund-Wechsel statt Skalieren. Die App-Einstellung `data-reduced-motion="true"` schaltet nur Übergänge ab, das Skalieren bleibt. |
 | Labels umbrechen | `white-space: nowrap`, `text-overflow: ellipsis`, `max-height: 16px` | Kein Umbruch möglich. Zu lange Labels werden mit «…» gekürzt, das ist der Fall, der gemessen werden muss. |
 | Selektion kompakt | 60 − 2 − 12 = 46 px hoch | Tap-Fläche ≥ 44 px bleibt. |
@@ -742,13 +751,13 @@ Grundlage für Schritt 3: 12 px für Nav-Labels nur, wenn bei 320 px Platz gesch
 |---|---|---|---|
 | Bottom Nav, «weniger Bewegung» | kein sichtbarer Druck-Zustand (Vorhersage) | stört | Schritt 3: `:active` mit Hintergrund `color-mix(in srgb, var(--text) 8%, transparent)` statt nur `scale` |
 | Bottom Nav, 320 px | «Ernährung» wohl schon bei 10 px knapp, bei 12 px zu breit (Vorhersage) | stört | messen; dann Label kürzen oder Platz schaffen |
-| Selektion | Radius 18 statt konzentrisch 17 px | klein | Schritt 3: `calc(var(--radius-xl) - 7px)` |
+| Selektion | Radius 18 statt konzentrisch 17 px (24 − 6 − 1) | klein / angenommen | bleibt mit Absicht bei `--radius-lg` (18 px), kein `calc()` |
 
 Nicht geprüft: alles, was Bilder oder Laufzeit braucht (Verdeckung, Abschneiden, Unterlängen, Ruckeln, Kontrast auf Glas).
 
 ### Richtigstellung helle Semantikfarben
 
-Eine frühere Meldung nannte für das helle Thema falsche Werte. Gültig sind laut `src/styles/tokens.css:134-136`:
+Eine frühere Meldung nannte für das helle Thema falsche Werte. Gültig sind laut `src/styles/tokens.css:134-136` (**bestätigt** per Grep am 2026-12-30 auf `39999a6d`: `#15803d`, `#b45309`, `#0369a1` gelten):
 
 | Token | Wert | Kontrast auf Weiss / auf `#f4f4f5` |
 |---|---|---|
@@ -758,7 +767,7 @@ Eine frühere Meldung nannte für das helle Thema falsche Werte. Gültig sind la
 
 Absichtlich dunkler als die Vorgabe `#16a34a` / `#d97706` / `#0284c7`, weil diese auf Weiss nur ≈ 3,3 / 3,2 / 4,1 : 1 erreichen und die Farben auch als Text dienen. Die Stelle der falschen Meldung wurde in diesem Ordner nicht gefunden (wohl nur im Chat).
 
-**Nächster Schritt:** Schritt mit Befehlsausführung: die «Lauf-Anleitung» oben abarbeiten und alle Zahlen in die Tabelle «Befehle» eintragen; die Vorhersagen in «Aus dem CSS abgeleitet» danach durch Messwerte aus `nav-messung.json` ersetzen und jedes Bild ansehen. Zusätzlich als Testfälle: Tastatur offen und wieder zu (Nav weg und zurück), Browser-Zoom 200 % (Unterlängen bei `max-height: 16px`), CPU 4× gedrosselt (Blur beim Wechsel normal ↔ kompakt). Schritt 3 erst, wenn alle drei Befehle grün sind; dafür braucht es zuerst den #18-Fix für `setNotes.ts`.
+**Nächster Schritt:** Schritt mit Befehlsausführung: die «Lauf-Anleitung» oben abarbeiten und alle Zahlen in die Tabelle «Befehle» eintragen; die Vorhersagen in «Aus dem CSS abgeleitet» danach durch Messwerte aus `nav-messung.json` ersetzen und jedes Bild ansehen. Zusätzlich als Testfälle: Tastatur offen und wieder zu (Nav weg und zurück), Browser-Zoom 200 % (Unterlängen bei `max-height: 16px`), CPU 4× gedrosselt (Blur beim Wechsel normal ↔ kompakt). *Korrektur 2026-12-30:* Schritt 3 läuft nach Beschluss parallel und gilt erst als fertig, wenn der Systemlauf grün ist. Der `setNotes.ts`-Fix steht schon (Ausnahmezeile, `dec92b3d`), der #18-Fix ist dafür nicht mehr Voraussetzung.
 
 ## 2026-12-30 — Schritt 3: Lint-Fehler `setNotes.ts` (geprüft, nicht gelaufen)
 
@@ -781,4 +790,4 @@ Korrektur zum Stand oben: `setNotes.ts` ist erledigt (Commit dec92b3d). Die Radi
   - **Liste (nicht umgestellt, mehr als 2px weg):** `base.css` Fokus-Ring `4px`: 6px weg von `--radius-sm`.
   - **Offene Frage an den Besitzer:** Konzentrisch wären bei `.segmented__option` 10 − 3 Padding − 0 Rand = 7px. Mit Freigabe `calc(var(--radius-sm) - 3px)` setzen. Bis dahin gilt der Token mit 10px (bei 44px Höhe etwas runder als die Hülle).
 - **Nav-Label:** 10.5px / 10px bleiben, bis es Messwerte gibt.
-- **Lauf offen:** `npm run typecheck && npm run lint && npm run build`, `node tools/nav-pruefung.mjs`, Bilder vom Druck in hell/dunkel auf aktivem und inaktivem Reiter.
+- **Lauf offen:** `npm run typecheck && npm run lint && npm run build`, `node .red-loop-anhang/skills/red-ui/scripts/fahren.mjs … --vorher tools/nav-pruefung.mjs` (Zeilen in der «Lauf-Anleitung» oben; `tools/nav-pruefung.mjs` läuft nicht allein), Bilder vom Druck in hell/dunkel auf aktivem und inaktivem Reiter.
