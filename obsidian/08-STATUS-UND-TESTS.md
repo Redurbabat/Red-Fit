@@ -769,3 +769,15 @@ Absichtlich dunkler als die Vorgabe `#16a34a` / `#d97706` / `#0284c7`, weil dies
 - **Offener Widerspruch:** `tools/pr-abgleich-rote-tests.mjs:298` meldet eine Ausnahmezeile weiter als «Pflaster, nicht Fix». Empfehlung: Text auf «ja (Ausnahmezeile)» ändern. Nicht geändert.
 - **Lint-Altbestand-Regel oben:** Nach diesem Commit ist `git log main..HEAD -- src/services/workout/setNotes.ts` nicht mehr leer. Erwartet ist jetzt 0 Lint-Fehler.
 - **Lauf offen:** `npm run lint`, `npm run typecheck`, `npx vitest run src/services/workout/setNotes.test.ts`. Erst mit grünem Systemlauf fertig.
+
+## 2026-12-30 — Schritt 3: Nav-Druck bei «weniger Bewegung», Radien (geprüft, nicht gelaufen)
+
+Korrektur zum Stand oben: `setNotes.ts` ist erledigt (Commit dec92b3d). Die Radien standen schon fast alle auf Tokens. Offen waren nur der Druck-Ersatz und die Liste.
+
+- **Druck-Ersatz** (`src/styles/mobile.css`): Bei `@media (prefers-reduced-motion: reduce)` und bei `:root[data-reduced-motion="true"]` bekommen `.bottom-nav__item:active` und `.bottom-nav__item[data-pressed="true"]` jetzt `transform: none` und `background: var(--accent-soft)`. Hell und dunkel laufen über den Token (dunkel 0.14, hell 0.10). Die Regeln stehen nach `[aria-current="page"] { background: transparent }` und gewinnen deshalb auch auf dem aktiven Reiter. Statt des älteren Vorschlags `var(--text) 8%` (Tabelle oben) gilt jetzt `--accent-soft`.
+- **Radien:** Keine Stelle umgestellt, weil jeder feste Wert entweder Pille/Mini ist oder mehr als 2px vom Token abweicht. Kommentare gesetzt:
+  - `components.css` 5× `999px` → `/* pill, kein Token */`
+  - `mobile.css` Aktiv-Strich `2px` → `/* Mini-Strich, kein Token */`
+  - **Liste (nicht umgestellt):** `components.css` `.segmented__option` `8px`: konzentrisch wären 10 − 3 − 0 = 7px. Der Token mit 10px wäre zu rund. Option für später: `calc(var(--radius-sm) - 3px)`. `base.css` Fokus-Ring `4px`: 6px weg von `--radius-sm`.
+- **Nav-Label:** 10.5px / 10px bleiben, bis es Messwerte gibt.
+- **Lauf offen:** `npm run typecheck && npm run lint && npm run build`, `node tools/nav-pruefung.mjs`, Bilder vom Druck in hell/dunkel auf aktivem und inaktivem Reiter.
