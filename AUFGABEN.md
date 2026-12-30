@@ -225,8 +225,15 @@ MorePage hatte schon vorher keine. Übrig sind nur die SVG-Attribute `ProgressPa
 - [ ] `TrainingPage.tsx:216` Name des aktiven Plans ist von 19 auf 17 px (`--text-lg`) geschrumpft, die
       einzige Stelle, die kleiner wird. Im Bild bei 390 px neben den 22 px auf Heute ansehen. Wirkt er zu
       schwach, `--text-xl` nehmen.
-- [ ] Eigener Schritt: `--text-soft` im Dunkelmodus (`tokens.css:15`, `#71717a`) hat nur 3,6 : 1 auf
-      `--surface` und 2,9 : 1 auf `--surface-3`. Auf etwa `#8b8b94` anheben (≥ 4,5 : 1 auf `#1a1b1f`),
-      danach hell (`tokens.css:117`) gegenprüfen. Betrifft u. a. `TrainingPage.tsx:62/77`,
-      `NutritionPage.tsx:522/602`, `ProgressPage.tsx:384`, `TodayPage.tsx:313`. Fehler war schon vorher da.
+- [x] `--text-soft` angehoben (Kontrast nachgerechnet, nicht im Bild gemessen): dunkel `#71717a` → `#95959d`
+      (≈ 5,1 : 1 auf `--surface`, ≈ 4,6 : 1 auf `--surface-3`; `#8b8b94` hätte auf `--surface-3` nur ≈ 4,1 : 1).
+      Hell `#71717a` → `#66666e` (≈ 5,7 : 1 auf Weiss, ≈ 4,6 : 1 auf `--surface-3`; vorher ≈ 3,9 : 1).
+      Betrifft u. a. `TrainingPage.tsx:62/77`, `NutritionPage.tsx:522/602`, `ProgressPage.tsx:384`,
+      `TodayPage.tsx:313`. Im Bild prüfen: bleibt `--text-soft` sichtbar schwächer als `--text-muted`?
+- [ ] Eigener Schritt: Unterseiten (u. a. `PlanListPage.tsx:155`, `ScanPage.tsx`, `BackupPage.tsx`) haben
+      noch `fontSize: 14`, die Hauptseiten jetzt 15 px. Auf dieselben Tokens umstellen.
+- [ ] `--text-xs` ist 12 px und liegt damit unter 13 px. Prüfen, ob der Token auf 13 px soll oder entfällt.
+- [ ] Systemlauf fehlt: `npm run typecheck && npm run lint && npm run build`, danach
+      `fahren.mjs … --vorher scripts/red-ui-hauptseiten.mjs --fenster 320x640@2,390x844@2`, alle 6 Seiten
+      hell und dunkel, oben und unten, 320 px mit langem Plannamen. Bis dahin «geprüft, nicht gelaufen».
 - [ ] Token `--text-2xl` (26px) fehlt noch in `tokens.css` (Teil von Claude, CSS-Dateien).
