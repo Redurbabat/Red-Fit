@@ -12,7 +12,9 @@
 
   --text: #f4f4f5;
   --text-muted: #a1a1aa;
-  --text-soft: #71717a;
+  /* #95959d: ~5.1:1 on --surface, ~4.6:1 on --surface-3 (was #71717a: 3.6 / 2.9:1).
+     Stays visibly below --text-muted #a1a1aa. */
+  --text-soft: #95959d;
   --text-disabled: #52525b;
 
   --accent: #ef4444;
@@ -70,6 +72,7 @@
   --text-md: 15px;
   --text-lg: 17px;
   --text-xl: 22px;
+  --text-2xl: 26px; /* page titles, desktop brand */
 
   /* Accent/danger used as small TEXT need more contrast than fills/icons.
      #f87171: ~6.8:1 on --bg, ~5.0:1 on --surface-3 (toast).
@@ -114,7 +117,9 @@
 
   --text: #18181b;
   --text-muted: #52525b;
-  --text-soft: #71717a;
+  /* #66666e: ~5.8:1 on white, ~4.6:1 on --surface-3 #e7e7ea
+     (was #71717a: only ~3.9:1 on --surface-3). */
+  --text-soft: #66666e;
   --text-disabled: #a1a1aa;
 
   --fit-glass-tint: rgba(252, 253, 255, 0.80);

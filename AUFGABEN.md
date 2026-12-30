@@ -193,3 +193,76 @@ Rechnung aus `mobile.css` und `components.css` (alle Werte über `--safe-bottom`
   wartet, gibt es im Code. Die Bilder zählen nicht. RED UI bleibt **nicht OK**, bis der Lauf oben mit
   `--vorher` gelaufen ist und die 40 Bilder angesehen sind.
 - Offen: Bottom Nav «kompakt» ist im Modul nicht eingestellt; kompakt fehlt im Lauf noch.
+
+## Schriftgrössen der fünf Hauptseiten auf Tokens — Stand 2026-12-30
+
+Status: **geprüft, nicht gelaufen.** typecheck, lint und build hat der Agent nicht ausgeführt.
+Grep: in Today, Training, Nutrition und Progress steht bei `fontSize` in style-Objekten keine Zahl mehr.
+MorePage hatte schon vorher keine. Übrig sind nur die SVG-Attribute `ProgressPage.tsx:104/114/137/144`
+(`fontSize={12}`, bleiben absichtlich so).
+
+### Bilder: warum sie «RED Fit lädt …» zeigten
+- Ursache: Das `--vorher`-Modul `scripts/red-ui/hauptseiten.mjs` hat nur geprüft, ob `#root` ein Kind hat.
+  Der Ladetext `<p class="boot-fallback">` aus `index.html` ist selbst so ein Kind. Die Prüfung war also
+  schon beim Ladebildschirm erfüllt.
+- Behoben: Das Modul wartet jetzt, bis `.boot-fallback` weg ist, `.app-shell` und `nav.bottom-nav` da sind
+  und in `.app-shell__content` kein `.skeleton` mehr steht. Sonst bricht es mit einer Meldung ab.
+  `/more` ist dazugekommen (vorher fehlte die fünfte Hauptseite).
+- `scripts/red-ui-hauptseiten.mjs`: kam in dieser Runde als zweites Wartemodul dazu, ist ein Werkzeug und
+  ändert nichts an der Oberfläche. Es ist jetzt nur noch ein Verweis auf `scripts/red-ui/hauptseiten.mjs`,
+  damit es nicht zwei Fassungen gibt.
+- [ ] Lauf ausführen und Bilder ansehen (noch nicht gelaufen):
+  `node .red-loop-anhang/skills/red-ui/scripts/fahren.mjs --url http://localhost:5173/ --aus .red-loop-anhang/schrift --vorher scripts/red-ui-hauptseiten.mjs --fenster 320x640@2,390x844@2`
+
+### Änderungen ausserhalb der Tabelle
+- `overflowWrap: "anywhere"` an `TodayPage.tsx:473`, `TrainingPage.tsx:198` und `:216`. Grund: Mit der
+  grösseren Schrift (14 → 15, 16 → 17) sollen lange Plan- und Workout-Namen umbrechen statt über den
+  Kartenrand zu laufen. Behalten.
+- `TrainingPage.tsx:62` Wochentag-Kürzel: `--text-xs` (12) → `--text-sm` (13), weil Text unter 13 px
+  nicht erlaubt ist. Zwei Buchstaben in sieben Spalten passen auch bei 320 px.
+
+### Offen
+- [ ] `TrainingPage.tsx:216` Name des aktiven Plans ist von 19 auf 17 px (`--text-lg`) geschrumpft, die
+      einzige Stelle, die kleiner wird. Im Bild bei 390 px neben den 22 px auf Heute ansehen. Wirkt er zu
+      schwach, `--text-xl` nehmen.
+- [x] `--text-soft` angehoben (Kontrast nachgerechnet, nicht im Bild gemessen): dunkel `#71717a` → `#95959d`
+      (≈ 5,1 : 1 auf `--surface`, ≈ 4,6 : 1 auf `--surface-3`; `#8b8b94` hätte auf `--surface-3` nur ≈ 4,1 : 1).
+      Hell `#71717a` → `#66666e` (≈ 5,7 : 1 auf Weiss, ≈ 4,6 : 1 auf `--surface-3`; vorher ≈ 3,9 : 1).
+      Betrifft u. a. `TrainingPage.tsx:62/77`, `NutritionPage.tsx:522/602`, `ProgressPage.tsx:384`,
+      `TodayPage.tsx:313`. Im Bild prüfen: bleibt `--text-soft` sichtbar schwächer als `--text-muted`?
+- [ ] Eigener Schritt: Unterseiten (u. a. `PlanListPage.tsx:155`, `ScanPage.tsx`, `BackupPage.tsx`) haben
+      noch `fontSize: 14`, die Hauptseiten jetzt 15 px. Auf dieselben Tokens umstellen.
+- [ ] `--text-xs` ist 12 px und liegt damit unter 13 px. Prüfen, ob der Token auf 13 px soll oder entfällt.
+- [ ] Systemlauf fehlt: `npm run typecheck && npm run lint && npm run build`, danach
+      `fahren.mjs … --vorher scripts/red-ui-hauptseiten.mjs --fenster 320x640@2,390x844@2`, alle 6 Seiten
+      hell und dunkel, oben und unten, 320 px mit langem Plannamen. Bis dahin «geprüft, nicht gelaufen».
+- [x] Token `--text-2xl` (26px) steht in `tokens.css:75`; `components.css` und `mobile.css` nutzen nur noch
+      `var(--text-*)`, ausser 16 px für Eingaben/Grundschrift (`components.css:10/339`) und dem Nav-Label
+      (`mobile.css:98/170`, 10.5/10 px, bleibt bis zur Messung mit `tools/nav-pruefung.mjs`).
+
+### Bilder der CSS-Runde: warum sie wieder «RED Fit lädt …» zeigten
+- Befund: Drei Bilder (Computer, Tablet, Handy) zeigen nur den Boot-Text aus `index.html:30`.
+- Ursache: Der Lauf ging ohne `--vorher` und ohne `--fenster`. Das sind genau die Standardfenster von
+  `fahren.mjs` (1280/1440/860/390), und ohne Wartemodul fotografiert es 600 ms nach «load», bevor React
+  den Boot-Text ersetzt hat. Kein Startfehler der App: `src/main.tsx` lädt die CSS-Dateien unverändert,
+  und reine CSS-Änderungen können das Rendern nicht stoppen. Das Wartemodul war schon richtig
+  (`scripts/red-ui/hauptseiten.mjs` wartet, bis `.boot-fallback` weg und `nav.bottom-nav` da ist).
+- Zwischenstand: Ein Script `red-ui:bilder` in `package.json` war die erste Antwort darauf. Wieder
+  entfernt (2026-12-30), weil es auf `.red-loop-anhang/` zeigte, das nicht im Repo liegt: nach dem
+  Commit wäre `npm run red-ui:bilder` in jedem anderen Checkout ins Leere gelaufen. Ausserdem lag die
+  Änderung ausserhalb des Auftrags (nur tokens/components/mobile.css). Der vollständige Befehl steht
+  im Kopf von `scripts/red-ui/hauptseiten.mjs` und hier:
+  `node .red-loop-anhang/skills/red-ui/scripts/fahren.mjs --url http://localhost:5173/ --aus .red-loop-anhang/schrift --projekt . --vorher scripts/red-ui-hauptseiten.mjs --fenster 320x640@2,390x844@2`
+- Zweiter Systemlauf 2026-12-30: `ergebnis-1..3.png` zeigen wieder nur «RED Fit lädt …» (Bild 3 geöffnet
+  und bestätigt). Gleiche Ursache: der Lauf ging erneut ohne `--vorher`. Die App kann das nicht
+  verhindern, ein kalter Vite-Server braucht länger als 600 ms. Der Lauf mit Wartemodul ist Pflicht.
+- [ ] Befehl oben ausführen und alle Bilder ansehen (noch nicht gelaufen). Bleibt der Boot-Text, bricht
+      das Modul ab; dann Konsole lesen und den Startfehler zuerst beheben.
+- [x] `mobile.css` Quick-Action-Label 12 → 13 px (`--text-sm`), weil der Token-Kommentar in `tokens.css`
+      `--text-xs` für Knöpfe ausschliesst und das Label auf einem Button steht. Damit «Mahlzeit» bei
+      320 px nicht umbricht: Gap 10 → 8 px und Padding `14px 4px` → `14px 2px`, dazu `min-width: 0`.
+      Rechnung: 276 px Inhalt − 3 × 8 px = 252 / 4 = 63 px je Kachel, − 4 px Padding − 2 px Rand =
+      57 px für Text. «Mahlzeit» (M a h l z e i t) bei 13 px semibold Inter ≈ 51 px (die frühere
+      Schätzung 58 px zählte jeden Buchstaben als breit). Ernährung hat 3 Spalten: 86 px je Kachel,
+      «Lebensmittel» ≈ 78 px. Nicht im Bild bestätigt; bei 320 px dunkel und hell prüfen, ob eine
+      Beschriftung zweizeilig wird.

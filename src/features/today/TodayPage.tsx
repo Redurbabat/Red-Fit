@@ -50,7 +50,7 @@ function formatGramValue(value: number): string {
 }
 
 const cardLabelStyle = {
-  fontSize: 13,
+  fontSize: "var(--text-sm)",
   fontWeight: 600 as const,
   color: "var(--text-muted)",
 };
@@ -169,7 +169,7 @@ export default function TodayPage() {
             <Dumbbell size={26} color="var(--accent)" aria-hidden="true" />
             <div style={{ minWidth: 0 }}>
               <p style={{ fontWeight: 700 }}>Du hast ein laufendes Training</p>
-              <p style={{ fontSize: 14, color: "var(--text-muted)" }}>
+              <p style={{ fontSize: "var(--text-md)", color: "var(--text-muted)" }}>
                 {activeWorkout.name} · gestartet um {formatTime(activeWorkout.startedAt)}
               </p>
             </div>
@@ -303,14 +303,14 @@ export default function TodayPage() {
         >
           <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-1)", minWidth: 0 }}>
             <span style={cardLabelStyle}>Gewicht</span>
-            <span style={{ fontSize: 22, fontWeight: 700 }}>
+            <span style={{ fontSize: "var(--text-xl)", fontWeight: 700 }}>
               {latestWeight === null
                 ? "…"
                 : latestWeight?.weightKg != null
                   ? formatKg(latestWeight.weightKg)
                   : "—"}
             </span>
-            <span style={{ fontSize: 13, color: "var(--text-soft)" }}>
+            <span style={{ fontSize: "var(--text-sm)", color: "var(--text-soft)" }}>
               {latestWeight?.weightKg != null
                 ? `Gemessen am ${formatDateShortGerman(latestWeight.date)}`
                 : "Noch kein Gewicht erfasst."}
@@ -470,8 +470,8 @@ function TodayWorkoutCard({
   return (
     <Card>
       <span style={cardLabelStyle}>Training</span>
-      <p style={{ fontSize: 20, fontWeight: 700, marginTop: "var(--space-1)" }}>{session.name}</p>
-      <p style={{ fontSize: 14, color: "var(--text-muted)", marginTop: "var(--space-1)", marginBottom: "var(--space-4)" }}>
+      <p style={{ fontSize: "var(--text-xl)", fontWeight: 700, marginTop: "var(--space-1)", overflowWrap: "anywhere" }}>{session.name}</p>
+      <p style={{ fontSize: "var(--text-md)", color: "var(--text-muted)", marginTop: "var(--space-1)", marginBottom: "var(--space-4)" }}>
         {exerciseCount} {exerciseCount === 1 ? "Übung" : "Übungen"} · ca. {minutes} Min
       </p>
       {hasActiveWorkout ? (
