@@ -198,7 +198,7 @@ export function QuickLogButton() {
             />
           )}
         </Field>
-        <Button onClick={() => void saveWeight()} style={{ marginTop: 12 }}>
+        <Button onClick={() => void saveWeight()} style={{ marginTop: "var(--space-3)" }}>
           Speichern
         </Button>
       </BottomSheet>

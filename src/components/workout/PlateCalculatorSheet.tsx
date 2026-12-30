@@ -39,7 +39,7 @@ export function PlateCalculatorSheet({ open, targetKg, onClose }: PlateCalculato
 
   return (
     <BottomSheet open={open} title="Scheibenrechner" onClose={onClose}>
-      <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
         <SegmentedControl
           ariaLabel="Stangengewicht"
           options={[
@@ -52,7 +52,7 @@ export function PlateCalculatorSheet({ open, targetKg, onClose }: PlateCalculato
         />
 
         <div style={{ textAlign: "center" }}>
-          <p style={{ fontSize: 14, color: "var(--text-muted)" }}>
+          <p style={{ fontSize: "var(--text-md)", color: "var(--text-muted)" }}>
             Ziel {formatKg(targetKg)}
             {breakdown.missingKg > 0 ? (
               <> · ladbar {formatKg(breakdown.achievableKg)}</>
@@ -102,11 +102,11 @@ export function PlateCalculatorSheet({ open, targetKg, onClose }: PlateCalculato
 
         <div style={{ textAlign: "center" }}>
           {breakdown.perSide.length === 0 ? (
-            <p style={{ fontSize: 15 }}>
+            <p style={{ fontSize: "var(--text-md)" }}>
               Leere Stange — {formatKg(breakdown.barKg)}.
             </p>
           ) : (
-            <p style={{ fontSize: 17, fontWeight: 700 }}>
+            <p style={{ fontSize: "var(--text-lg)", fontWeight: 700 }}>
               Pro Seite:{" "}
               {breakdown.perSide
                 .map((p) => String(p).replace(".", ","))
@@ -115,7 +115,7 @@ export function PlateCalculatorSheet({ open, targetKg, onClose }: PlateCalculato
             </p>
           )}
           {breakdown.missingKg > 0 ? (
-            <p style={{ fontSize: 13, color: "var(--text-muted)", marginTop: 4 }}>
+            <p style={{ fontSize: "var(--text-sm)", color: "var(--text-muted)", marginTop: "var(--space-1)" }}>
               {formatKg(breakdown.missingKg)} nicht ladbar mit Standardscheiben
               (kleinste 1,25 kg).
             </p>

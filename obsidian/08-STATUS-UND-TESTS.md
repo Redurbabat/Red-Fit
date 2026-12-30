@@ -1077,3 +1077,82 @@ Bilder: **keine**. Messdateien: **keine**. Lauf-Anleitung aus dem dritten Anlauf
 Nicht geprüft: alles, was Bilder oder Laufzeit braucht. Neu geprüft, nur per Lesen: `fahren.mjs:17/43` (Import einmal, `vorher` je Variante), `IconButton` setzt `aria-label` für «Vorheriger Tag» wie für «Nächster Tag» (`NutritionPage.tsx:282/291`), `formatDateGerman` liefert «Wochentag, T. Monat» (`dates.ts:75-77`).
 
 **Status Schritt 4: geprüft, nicht gelaufen.** Beide gemeldeten Skriptfehler sind behoben. Der Lauf selbst steht weiterhin aus und braucht einen Schritt mit Befehlsausführung oder den Besitzer. Schritt 5 bleibt **nicht freigegeben**.
+
+## 2026-12-30 — Schritt 5: SettingsPage-Nachzug und Workout-Komponenten auf Tokens (geprüft, nicht gelaufen)
+
+```
+Branch: red-loop/d9ada88f88, HEAD 3ec044d8 (Git-Status beim Start)
+Beschluss: Schritt 5 stellt nur den täglichen Workout-Weg um. Claude: sechs Training-Dateien (Commit 3ec044d8, schon im Worktree). ChatGPT: SettingsPage-Nachzug und fünf Komponenten, dieser Eintrag.
+Tatsächlich ausgeführte Befehle: keine (Rolle ohne Shell).
+Geändert: 6 Dateien in src/, 14 Stellen. Kein CSS, keine Eingabefelder, keine SVG-Attribute, keine 999-Pillen, keine Farben, Breiten, Höhen.
+```
+
+### Geänderte Stellen (Tabelle: Schrift 12→xs, 13→sm, 14/15→md, 16-19→lg, 20/22→xl, 26→2xl; Abstand 4/8/12/16/20/24→space-1..6, 2→4, 6→8, 10→12, 14→16, 18→20)
+
+| Datei | Zeile | Vorher | Nachher |
+|---|---|---|---|
+| `src/features/settings/SettingsPage.tsx` | 259 | `fontSize: 13` | `var(--text-sm)` |
+| `src/features/settings/SettingsPage.tsx` | 267 | `fontSize: 14` | `var(--text-md)` (15 px, +1) |
+| `src/components/ui/Stepper.tsx` | 58 | `gap: 6` | `var(--space-2)` (8 px, +2) |
+| `src/components/workout/PlateCalculatorSheet.tsx` | 42 | `gap: 14` | `var(--space-4)` (16 px, +2) |
+| `src/components/workout/PlateCalculatorSheet.tsx` | 55 | `fontSize: 14` | `var(--text-md)` (+1) |
+| `src/components/workout/PlateCalculatorSheet.tsx` | 105 | `fontSize: 15` | `var(--text-md)` |
+| `src/components/workout/PlateCalculatorSheet.tsx` | 109 | `fontSize: 17` | `var(--text-lg)` |
+| `src/components/workout/PlateCalculatorSheet.tsx` | 118 | `fontSize: 13` | `var(--text-sm)` |
+| `src/components/workout/PlateCalculatorSheet.tsx` | 118 | `marginTop: 4` | `var(--space-1)` |
+| `src/components/layout/QuickLogButton.tsx` | 201 | `marginTop: 12` | `var(--space-3)` |
+| `src/components/feedback/states.tsx` | 37 | `gap: 10` | `var(--space-3)` (12 px, +2) |
+| `src/components/feedback/ErrorBoundary.tsx` | 36 | `fontSize: 22` | `var(--text-xl)` |
+| `src/components/feedback/ErrorBoundary.tsx` | 40 | `gap: 10` | `var(--space-3)` (12 px, +2) |
+
+Zählung vorher per Grep `(fontSize|gap|padding\w*|margin\w*):\s*\d`: SettingsPage 3, Stepper 1, PlateCalculatorSheet 6, QuickLogButton 1, states 1, ErrorBoundary 3 = 15 Treffer, deckungsgleich mit der Planungstabelle (14 umgestellt, Rest Ausnahmen unten). Tokens gegen `src/styles/tokens.css:60-75` geprüft (xs 12, sm 13, md 15, lg 17, xl 22, 2xl 26; space-1..6 = 4/8/12/16/20/24).
+
+### Ausnahmen (bleiben als feste Zahl, mehr als 2 px neben dem Raster oder Zeichnung)
+
+| Datei | Zeile | Wert | Grund |
+|---|---|---|---|
+| `src/features/settings/SettingsPage.tsx` | 281 | `marginTop: 30` | bekannte Ausnahme aus Schritt 4, 6 px neben space-6 |
+| `src/components/workout/PlateCalculatorSheet.tsx` | 70 | `gap: 3` | Scheibengrafik, Breiten/Höhen daneben sind ebenfalls px; wie SVG eine Zeichnung |
+| `src/components/feedback/ErrorBoundary.tsx` | 35 | `paddingTop: 80` | weit neben dem Raster, Fehlerseite |
+
+Claudes Training-Dateien (nur gegengelesen, nicht angefasst): nach demselben Grep bleiben in `WorkoutPage.tsx` `paddingBottom: 96` (Z. 571), `fontSize: 44` (Z. 650, Timer-Zahl) und `fontSize: 24` (Z. 678, Seitentitel, 2 px neben xl und 2xl) sowie `margin: 0`/`padding: 0` in `WorkoutPage.tsx` und `ExerciseDetailPage.tsx`. Nullwerte brauchen kein Token.
+
+### Grep pro Datei nach der Umstellung
+
+| Datei | Treffer | Davon Ausnahme |
+|---|---|---|
+| `SettingsPage.tsx` | 1 | Z. 281 (30) |
+| `Stepper.tsx` | 0 | – |
+| `PlateCalculatorSheet.tsx` | 1 | Z. 70 (3) |
+| `QuickLogButton.tsx` | 0 | – |
+| `states.tsx` | 0 | – |
+| `ErrorBoundary.tsx` | 1 | Z. 35 (80) |
+
+Keine gemeinsame Datei mit Claude: seine sechs Dateien liegen unter `src/features/training/`, meine unter `src/components/` und `src/features/settings/`. Lint-Fix `setNotes.ts` (eslint-disable-Zeile aus PR #18) ist im Worktree vorhanden (`src/services/workout/setNotes.ts:10`).
+
+### Befehle
+
+| Befehl | Exit-Code | Fehler | Warnungen | Grössen | Stand |
+|---|---|---|---|---|---|
+| `npm run typecheck` | – | – | – | – | geprüft, nicht gelaufen. Erwartung grün: nur String-Literale in `style`-Objekten, `CSSProperties` erlaubt `string` |
+| `npm run lint` | – | – | – | – | geprüft, nicht gelaufen. Erwartung grün: `setNotes.ts`-Fix ist drin |
+| `npm run build` | – | – | – | Initial-JS / CSS / Three-Chunk: nicht gemessen | geprüft, nicht gelaufen |
+| Screenshots 320/390 px (`scripts/red-ui/hauptseiten.mjs`) | – | – | – | – | nicht gelaufen. Lauf-Anleitung aus Schritt 4, dritter Anlauf, gilt unverändert |
+
+### RED UI
+
+**RED UI: NICHT OK** (keine eigenen Bilder, kein Befehl gelaufen)
+
+Aus dem Code geprüft: Alle Änderungen verschieben Werte um höchstens 2 px (Stepper-Gap 6→8, Sheet-Gap 14→16, Skeleton-/Fehler-Gap 10→12, zwei Texte 14→15). Kontrast unverändert (keine Farbe berührt). Touchflächen unverändert (`stepper__btn`, `btn`, `fab` kommen aus CSS). Stepper bei 320 px: zwei Knöpfe plus Eingabe `maxWidth 110` plus Einheit; 2 px mehr Gap sind im Flex-Rest gedeckt, die Eingabe ist `flex: 1`. Eingabe-Schrift bleibt in `stepper__value` (CSS, nicht berührt).
+
+Nicht geprüft: Bilder vom Scheibenrechner, Stepper, Schnell-erfassen-Sheet, Lade-Skeleton und Fehlerseite bei 320 und 390 px. Ob 16 px Gap im Scheibenrechner-Sheet die Sheet-Höhe bei 320×568 über den sichtbaren Bereich schiebt (Rechnung: drei Gaps +6 px, unkritisch, aber nicht gesehen).
+
+### Agent Tester: Fälle (Nummern laufen weiter, alle offen)
+
+30. **Scheibenrechner 320 px, Ziel 137,5 kg, Stange 20:** Scheibenreihe pro Seite 25+25+5+2,5+1,25 muss in einer Zeile stehen; `gap: 3` unverändert, Text «Pro Seite» in `--text-lg`.
+31. **Scheibenrechner, Ziel 21 kg:** Hinweistext «nicht ladbar» in `--text-sm` mit `--space-1` Abstand, lesbar auf `--text-muted`.
+32. **Stepper 320 px, Wert 142,5 kg:** Eingabe und «kg» bleiben in einer Zeile neben zwei 44-px-Knöpfen.
+33. **Fehlerseite (ErrorBoundary):** drei Knöpfe untereinander, Gap 12 px, Titel 22 px, keine Überlappung mit der Nav.
+34. **Lade-Skeleton:** drei Balken je 56 px, Gap 12 px, keine Verschiebung beim Umschalten auf echte Daten (Höhe der `list-row` gegen 56 px prüfen).
+
+**Status Schritt 5: geprüft, nicht gelaufen.** Code-Umstellung ist vollständig (Claude 6 Dateien, ChatGPT 6 Dateien). Fertig erst mit Exit 0 bei typecheck, lint, build und angesehenen Bildern bei 320 und 390 px.
