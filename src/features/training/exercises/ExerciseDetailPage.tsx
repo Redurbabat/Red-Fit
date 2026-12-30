@@ -79,7 +79,7 @@ function ExerciseForm({ initial, submitLabel, onSubmit }: ExerciseFormProps) {
   };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
       <Field label="Name" error={nameError}>
         {(id) => (
           <TextInput
@@ -150,7 +150,7 @@ const stepBadgeStyle: CSSProperties = {
   borderRadius: 999,
   background: "var(--surface-3)",
   color: "var(--text-muted)",
-  fontSize: 13,
+  fontSize: "var(--text-sm)",
   fontWeight: 600,
   flexShrink: 0,
 };
@@ -263,7 +263,7 @@ export default function ExerciseDetailPage() {
         subtitle={exercise.sourceRef ? "Importierte Übung" : exercise.isCustom ? "Eigene Übung" : undefined}
         trailing={
           exercise.isCustom ? (
-            <div style={{ display: "flex", gap: 4 }}>
+            <div style={{ display: "flex", gap: "var(--space-1)" }}>
               <IconButton label="Übung bearbeiten" onClick={() => setEditOpen(true)}>
                 <Pencil size={20} />
               </IconButton>
@@ -275,7 +275,7 @@ export default function ExerciseDetailPage() {
         }
       />
 
-      <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
         <div className="chip-row" style={{ flexWrap: "wrap" }} aria-label="Eigenschaften">
           <span className="chip">{muscleGroupLabels[exercise.muscleGroup]}</span>
           <span className="chip">{equipmentLabels[exercise.equipment]}</span>
@@ -289,19 +289,19 @@ export default function ExerciseDetailPage() {
 
         {exercise.sourceRef ? (
           <Card>
-            <strong style={{ fontSize: 14 }}>Quelle und Lizenz</strong>
+            <strong style={{ fontSize: "var(--text-md)" }}>Quelle und Lizenz</strong>
             {exercise.taxonomyNeedsReview ? (
-              <p role="status" style={{ fontSize: 13, color: "var(--warning)", marginTop: 6 }}>
+              <p role="status" style={{ fontSize: "var(--text-sm)", color: "var(--warning)", marginTop: "var(--space-2)" }}>
                 Muskelgruppe nur aus der Quellkategorie geschätzt – bitte prüfen.
               </p>
             ) : null}
-            <p style={{ fontSize: 13, color: "var(--text-muted)", marginTop: 6 }}>
+            <p style={{ fontSize: "var(--text-sm)", color: "var(--text-muted)", marginTop: "var(--space-2)" }}>
               Quelle: {exercise.sourceRef}
             </p>
-            <p style={{ fontSize: 13, color: "var(--text-muted)", overflowWrap: "anywhere" }}>
+            <p style={{ fontSize: "var(--text-sm)", color: "var(--text-muted)", overflowWrap: "anywhere" }}>
               Urheber: {exercise.sourceAuthor ?? "Nicht angegeben"}
             </p>
-            <p style={{ fontSize: 13, color: "var(--text-muted)", overflowWrap: "anywhere" }}>
+            <p style={{ fontSize: "var(--text-sm)", color: "var(--text-muted)", overflowWrap: "anywhere" }}>
               Lizenz: {exercise.sourceLicense ?? "Nicht angegeben"}
             </p>
           </Card>
@@ -312,7 +312,7 @@ export default function ExerciseDetailPage() {
             style={{
               position: "relative",
               height: viewMode === "3d" ? 320 : 220,
-              padding: viewMode === "3d" ? 0 : 18,
+              padding: viewMode === "3d" ? 0 : "var(--space-5)",
               overflow: "hidden",
             }}
           >
@@ -351,13 +351,13 @@ export default function ExerciseDetailPage() {
                 top: 10,
                 left: 10,
                 minHeight: 44,
-                padding: "0 16px",
+                padding: "0 var(--space-4)",
                 borderRadius: 12,
                 background: "rgba(34, 35, 41, 0.85)",
                 border: "1px solid var(--border)",
                 color: viewMode === "3d" ? "var(--accent)" : "var(--text-muted)",
                 fontWeight: 700,
-                fontSize: 14,
+                fontSize: "var(--text-md)",
               }}
             >
               {viewMode === "3d" ? "Figur" : "3D"}
@@ -371,13 +371,13 @@ export default function ExerciseDetailPage() {
               flexDirection: "column",
               alignItems: "center",
               justifyContent: "center",
-              gap: 10,
+              gap: "var(--space-3)",
               textAlign: "center",
             }}
           >
             <Box size={32} color="var(--text-soft)" strokeWidth={1.5} />
             <strong>3D-Animation</strong>
-            <p style={{ color: "var(--text-muted)", fontSize: 14, margin: 0 }}>
+            <p style={{ color: "var(--text-muted)", fontSize: "var(--text-md)", margin: 0 }}>
               Hier erscheint später die Bewegungsanimation dieser Übung.
             </p>
           </Card>
@@ -393,14 +393,14 @@ export default function ExerciseDetailPage() {
             <div
               style={{
                 display: "flex",
-                gap: 16,
+                gap: "var(--space-4)",
                 justifyContent: "center",
-                marginTop: 10,
-                fontSize: 13,
+                marginTop: "var(--space-3)",
+                fontSize: "var(--text-sm)",
                 color: "var(--text-muted)",
               }}
             >
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: "var(--space-2)" }}>
                 <span
                   style={{
                     width: 10,
@@ -412,7 +412,7 @@ export default function ExerciseDetailPage() {
                 />
                 Hauptmuskeln
               </span>
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: "var(--space-2)" }}>
                 <span
                   style={{
                     width: 10,
@@ -437,13 +437,13 @@ export default function ExerciseDetailPage() {
                   listStyle: "none",
                   display: "flex",
                   flexDirection: "column",
-                  gap: 12,
+                  gap: "var(--space-3)",
                   margin: 0,
                   padding: 0,
                 }}
               >
                 {exercise.instructions.map((step, index) => (
-                  <li key={index} style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
+                  <li key={index} style={{ display: "flex", gap: "var(--space-3)", alignItems: "flex-start" }}>
                     <span style={stepBadgeStyle} aria-hidden="true">
                       {index + 1}
                     </span>
@@ -464,17 +464,17 @@ export default function ExerciseDetailPage() {
                   listStyle: "none",
                   display: "flex",
                   flexDirection: "column",
-                  gap: 10,
+                  gap: "var(--space-3)",
                   margin: 0,
                   padding: 0,
                 }}
               >
                 {exercise.commonMistakes.map((mistake, index) => (
-                  <li key={index} style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
+                  <li key={index} style={{ display: "flex", gap: "var(--space-3)", alignItems: "flex-start" }}>
                     <X
                       size={18}
                       color="var(--danger)"
-                      style={{ flexShrink: 0, marginTop: 2 }}
+                      style={{ flexShrink: 0, marginTop: "var(--space-1)" }}
                       aria-hidden="true"
                     />
                     <span style={{ flex: 1, minWidth: 0 }}>{mistake}</span>
@@ -494,17 +494,17 @@ export default function ExerciseDetailPage() {
                   listStyle: "none",
                   display: "flex",
                   flexDirection: "column",
-                  gap: 10,
+                  gap: "var(--space-3)",
                   margin: 0,
                   padding: 0,
                 }}
               >
                 {exercise.tips.map((tip, index) => (
-                  <li key={index} style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
+                  <li key={index} style={{ display: "flex", gap: "var(--space-3)", alignItems: "flex-start" }}>
                     <Lightbulb
                       size={18}
                       color="var(--accent-2)"
-                      style={{ flexShrink: 0, marginTop: 2 }}
+                      style={{ flexShrink: 0, marginTop: "var(--space-1)" }}
                       aria-hidden="true"
                     />
                     <span style={{ flex: 1, minWidth: 0 }}>{tip}</span>
@@ -519,11 +519,11 @@ export default function ExerciseDetailPage() {
           <section>
             <SectionHeader title="Letzte Leistung" />
             <Card>
-              <div style={{ display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
-                <strong style={{ fontSize: 17 }}>
+              <div style={{ display: "flex", alignItems: "baseline", gap: "var(--space-2)", flexWrap: "wrap" }}>
+                <strong style={{ fontSize: "var(--text-lg)" }}>
                   {lastPerformance.sets.map(formatSetPerformance).join(" · ")}
                 </strong>
-                <span style={{ color: "var(--text-muted)", fontSize: 14 }}>
+                <span style={{ color: "var(--text-muted)", fontSize: "var(--text-md)" }}>
                   · {formatDateShortGerman(lastPerformance.date)}
                 </span>
               </div>

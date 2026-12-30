@@ -197,12 +197,12 @@ function ExerciseRow({ planExercise, exerciseName, onChange, onRemove }: Exercis
         </div>
       </div>
       {expanded ? (
-        <div style={{ padding: "4px 0 12px" }}>
+        <div style={{ padding: "var(--space-1) 0 var(--space-3)" }}>
           <div
             style={{
               display: "grid",
               gridTemplateColumns: "repeat(2, 1fr)",
-              gap: "0 12px",
+              gap: "0 var(--space-3)",
             }}
           >
             <IntField
@@ -293,11 +293,11 @@ function SessionEditor({
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
-          gap: 10,
-          marginBottom: 10,
+          gap: "var(--space-3)",
+          marginBottom: "var(--space-3)",
         }}
       >
-        <span style={{ fontSize: 13, fontWeight: 700, color: "var(--text-muted)" }}>
+        <span style={{ fontSize: "var(--text-sm)", fontWeight: 700, color: "var(--text-muted)" }}>
           Einheit {index + 1}
         </span>
         <IconButton label={`Einheit ${session.name || index + 1} entfernen`} onClick={onRemove}>
@@ -342,7 +342,7 @@ function SessionEditor({
       </Field>
 
       {session.exercises.length === 0 ? (
-        <p style={{ fontSize: 14, color: "var(--text-muted)", padding: "8px 0" }}>
+        <p style={{ fontSize: "var(--text-md)", color: "var(--text-muted)", padding: "var(--space-2) 0" }}>
           Noch keine Übungen in dieser Einheit.
         </p>
       ) : (
@@ -371,7 +371,7 @@ function SessionEditor({
         </div>
       )}
 
-      <div style={{ marginTop: 10 }}>
+      <div style={{ marginTop: "var(--space-3)" }}>
         <Button variant="secondary" small autoWidth onClick={onAddExercise}>
           <Plus size={16} aria-hidden="true" /> Übung hinzufügen
         </Button>
@@ -694,7 +694,7 @@ export default function PlanEditorPage() {
           />
         </Card>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
           {sessions.map((session, index) => (
             <SessionEditor
               key={session.id}
@@ -709,7 +709,7 @@ export default function PlanEditorPage() {
         </div>
       )}
 
-      <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 16 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)", marginTop: "var(--space-4)" }}>
         <Button variant="secondary" onClick={addSession}>
           <Plus size={18} aria-hidden="true" /> Einheit hinzufügen
         </Button>

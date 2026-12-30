@@ -31,7 +31,7 @@ function ActiveBadge() {
         borderColor: "var(--accent)",
         color: "var(--text)",
         minHeight: 28,
-        fontSize: 13,
+        fontSize: "var(--text-sm)",
       }}
     >
       Aktiv
@@ -102,7 +102,7 @@ export default function PlanListPage() {
           />
         </Card>
       ) : (
-        <Card style={{ paddingTop: 4, paddingBottom: 4 }}>
+        <Card style={{ paddingTop: "var(--space-1)", paddingBottom: "var(--space-1)" }}>
           {plans.map((plan) => (
             <div key={plan.id} className="list-row">
               <button
@@ -141,25 +141,25 @@ export default function PlanListPage() {
         </Card>
       )}
 
-      <div style={{ marginTop: 14 }}>
+      <div style={{ marginTop: "var(--space-4)" }}>
         <Button onClick={() => navigate("/training/plans/new")}>
           <Plus size={18} aria-hidden="true" /> Plan erstellen
         </Button>
       </div>
 
       <SectionHeader title="Vorlagen" />
-      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
         {PLAN_TEMPLATES.map((template) => (
           <Card key={template.key}>
-            <p style={{ fontSize: 17, fontWeight: 700 }}>{template.name}</p>
-            <p style={{ fontSize: 14, color: "var(--text-muted)", marginTop: 2 }}>
+            <p style={{ fontSize: "var(--text-lg)", fontWeight: 700 }}>{template.name}</p>
+            <p style={{ fontSize: "var(--text-md)", color: "var(--text-muted)", marginTop: "var(--space-1)" }}>
               {difficultyLabels[template.level]} · {template.daysPerWeek}× pro Woche ·{" "}
               {trainingLocationLabels[template.location]}
             </p>
-            <p style={{ fontSize: 13, color: "var(--text-soft)", marginTop: 6 }}>
+            <p style={{ fontSize: "var(--text-sm)", color: "var(--text-soft)", marginTop: "var(--space-2)" }}>
               {template.sessions.map((s) => s.name).join(" · ")}
             </p>
-            <div style={{ marginTop: 12 }}>
+            <div style={{ marginTop: "var(--space-3)" }}>
               <Button
                 variant="secondary"
                 small
