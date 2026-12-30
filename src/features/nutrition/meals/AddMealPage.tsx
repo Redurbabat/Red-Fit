@@ -21,15 +21,22 @@ import {
   rawEquivalentGrams,
 } from "../../../services/calculations/cookingYield";
 import { foodRepository, mealRepository } from "../../../services/storage";
-import { formatDateGerman, getLocalDateKey, parseDateKey } from "../../../utils/dates";
+import {
+  formatDateGerman,
+  getLocalDateKey,
+  mealTypeForHour,
+  parseDateKey,
+} from "../../../utils/dates";
 import { newId } from "../../../utils/ids";
 import { mealTypeLabels } from "../../../utils/labels";
 import { formatGrams, formatKcal, parseDecimalInput, roundTo } from "../../../utils/numbers";
 
+// A valid query param wins; without one, preselect the meal that fits the
+// current time of day so a quick evening log does not land in "Frühstück".
 function parseMealTypeParam(raw: string | null): MealType {
   return raw && (MEAL_TYPES as readonly string[]).includes(raw)
     ? (raw as MealType)
-    : "breakfast";
+    : mealTypeForHour(new Date().getHours());
 }
 
 function parseDateParam(raw: string | null): string {
@@ -345,7 +352,7 @@ export default function AddMealPage() {
             />
             <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)", marginTop: "var(--space-4)" }}>
               <Button disabled={saving} onClick={() => void handleSave()}>
-                {saving ? "Wird gespeichert…" : "Hinzufügen"}
+                {saving ? "Wird gespeichert…" : `Zum ${mealTypeLabels[mealType]} hinzufügen`}
               </Button>
               <Button variant="ghost" onClick={() => setSelectedFood(null)}>
                 Abbrechen
