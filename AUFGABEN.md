@@ -247,11 +247,22 @@ MorePage hatte schon vorher keine. Übrig sind nur die SVG-Attribute `ProgressPa
   den Boot-Text ersetzt hat. Kein Startfehler der App: `src/main.tsx` lädt die CSS-Dateien unverändert,
   und reine CSS-Änderungen können das Rendern nicht stoppen. Das Wartemodul war schon richtig
   (`scripts/red-ui/hauptseiten.mjs` wartet, bis `.boot-fallback` weg und `nav.bottom-nav` da ist).
-- Behoben: `npm run red-ui:bilder` startet den Lauf nur noch mit Wartemodul und 320/390 px, damit die
-  Parameter nicht mehr vergessen werden (Dev-Server auf 5173 muss laufen).
-- [ ] `npm run red-ui:bilder` ausführen und alle Bilder ansehen (noch nicht gelaufen). Bleibt der
-      Boot-Text, bricht das Modul ab; dann Konsole lesen und den Startfehler zuerst beheben.
-- [ ] `mobile.css:256` Quick-Action-Label 12 px (`--text-xs`). Rechnung bei 320 px: 276 px Inhalt, drei
-      Lücken à 10 px, 4 Spalten → ≈ 61 px je Kachel, ≈ 53 px für Text. «Mahlzeit» braucht bei 13 px
-      semibold ≈ 58 px, würde also umbrechen. Darum nicht blind auf `--text-sm`. Lösungen zur Wahl nach
-      dem Bild: Kachel-Padding `14px 4px` → `14px 2px` plus `--text-sm`, oder Gap 10 → 8 px.
+- Zwischenstand: Ein Script `red-ui:bilder` in `package.json` war die erste Antwort darauf. Wieder
+  entfernt (2026-12-30), weil es auf `.red-loop-anhang/` zeigte, das nicht im Repo liegt: nach dem
+  Commit wäre `npm run red-ui:bilder` in jedem anderen Checkout ins Leere gelaufen. Ausserdem lag die
+  Änderung ausserhalb des Auftrags (nur tokens/components/mobile.css). Der vollständige Befehl steht
+  im Kopf von `scripts/red-ui/hauptseiten.mjs` und hier:
+  `node .red-loop-anhang/skills/red-ui/scripts/fahren.mjs --url http://localhost:5173/ --aus .red-loop-anhang/schrift --projekt . --vorher scripts/red-ui-hauptseiten.mjs --fenster 320x640@2,390x844@2`
+- Zweiter Systemlauf 2026-12-30: `ergebnis-1..3.png` zeigen wieder nur «RED Fit lädt …» (Bild 3 geöffnet
+  und bestätigt). Gleiche Ursache: der Lauf ging erneut ohne `--vorher`. Die App kann das nicht
+  verhindern, ein kalter Vite-Server braucht länger als 600 ms. Der Lauf mit Wartemodul ist Pflicht.
+- [ ] Befehl oben ausführen und alle Bilder ansehen (noch nicht gelaufen). Bleibt der Boot-Text, bricht
+      das Modul ab; dann Konsole lesen und den Startfehler zuerst beheben.
+- [x] `mobile.css` Quick-Action-Label 12 → 13 px (`--text-sm`), weil der Token-Kommentar in `tokens.css`
+      `--text-xs` für Knöpfe ausschliesst und das Label auf einem Button steht. Damit «Mahlzeit» bei
+      320 px nicht umbricht: Gap 10 → 8 px und Padding `14px 4px` → `14px 2px`, dazu `min-width: 0`.
+      Rechnung: 276 px Inhalt − 3 × 8 px = 252 / 4 = 63 px je Kachel, − 4 px Padding − 2 px Rand =
+      57 px für Text. «Mahlzeit» (M a h l z e i t) bei 13 px semibold Inter ≈ 51 px (die frühere
+      Schätzung 58 px zählte jeden Buchstaben als breit). Ernährung hat 3 Spalten: 86 px je Kachel,
+      «Lebensmittel» ≈ 78 px. Nicht im Bild bestätigt; bei 320 px dunkel und hell prüfen, ob eine
+      Beschriftung zweizeilig wird.
