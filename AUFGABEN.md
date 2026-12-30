@@ -236,4 +236,22 @@ MorePage hatte schon vorher keine. Übrig sind nur die SVG-Attribute `ProgressPa
 - [ ] Systemlauf fehlt: `npm run typecheck && npm run lint && npm run build`, danach
       `fahren.mjs … --vorher scripts/red-ui-hauptseiten.mjs --fenster 320x640@2,390x844@2`, alle 6 Seiten
       hell und dunkel, oben und unten, 320 px mit langem Plannamen. Bis dahin «geprüft, nicht gelaufen».
-- [ ] Token `--text-2xl` (26px) fehlt noch in `tokens.css` (Teil von Claude, CSS-Dateien).
+- [x] Token `--text-2xl` (26px) steht in `tokens.css:75`; `components.css` und `mobile.css` nutzen nur noch
+      `var(--text-*)`, ausser 16 px für Eingaben/Grundschrift (`components.css:10/339`) und dem Nav-Label
+      (`mobile.css:98/170`, 10.5/10 px, bleibt bis zur Messung mit `tools/nav-pruefung.mjs`).
+
+### Bilder der CSS-Runde: warum sie wieder «RED Fit lädt …» zeigten
+- Befund: Drei Bilder (Computer, Tablet, Handy) zeigen nur den Boot-Text aus `index.html:30`.
+- Ursache: Der Lauf ging ohne `--vorher` und ohne `--fenster`. Das sind genau die Standardfenster von
+  `fahren.mjs` (1280/1440/860/390), und ohne Wartemodul fotografiert es 600 ms nach «load», bevor React
+  den Boot-Text ersetzt hat. Kein Startfehler der App: `src/main.tsx` lädt die CSS-Dateien unverändert,
+  und reine CSS-Änderungen können das Rendern nicht stoppen. Das Wartemodul war schon richtig
+  (`scripts/red-ui/hauptseiten.mjs` wartet, bis `.boot-fallback` weg und `nav.bottom-nav` da ist).
+- Behoben: `npm run red-ui:bilder` startet den Lauf nur noch mit Wartemodul und 320/390 px, damit die
+  Parameter nicht mehr vergessen werden (Dev-Server auf 5173 muss laufen).
+- [ ] `npm run red-ui:bilder` ausführen und alle Bilder ansehen (noch nicht gelaufen). Bleibt der
+      Boot-Text, bricht das Modul ab; dann Konsole lesen und den Startfehler zuerst beheben.
+- [ ] `mobile.css:256` Quick-Action-Label 12 px (`--text-xs`). Rechnung bei 320 px: 276 px Inhalt, drei
+      Lücken à 10 px, 4 Spalten → ≈ 61 px je Kachel, ≈ 53 px für Text. «Mahlzeit» braucht bei 13 px
+      semibold ≈ 58 px, würde also umbrechen. Darum nicht blind auf `--text-sm`. Lösungen zur Wahl nach
+      dem Bild: Kachel-Padding `14px 4px` → `14px 2px` plus `--text-sm`, oder Gap 10 → 8 px.
