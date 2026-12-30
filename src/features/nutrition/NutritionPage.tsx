@@ -10,7 +10,7 @@ import {
   Target,
   Trash2,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { BottomSheet, ConfirmDialog } from "../../components/feedback/Modal";
 import { EmptyState, LoadingState } from "../../components/feedback/states";
@@ -19,6 +19,7 @@ import { PageHeader, SectionHeader } from "../../components/layout/PageHeader";
 import { Button, IconButton } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 import { Field, NumberInput } from "../../components/ui/inputs";
+import { useLocalDateKey } from "../../hooks/useLocalDateKey";
 import { MacroBar, ProgressBar } from "../../components/ui/ProgressBar";
 import type { FoodItem, MealFoodEntry, MealLog, MealType, WaterLog } from "../../models";
 import {
@@ -38,6 +39,7 @@ import {
 } from "../../services/storage";
 import {
   addDays,
+  followToday,
   formatDateGerman,
   formatTime,
   getLocalDateKey,
@@ -112,12 +114,22 @@ export default function NutritionPage() {
   const navigate = useNavigate();
   const { showToast } = useToast();
   const [searchParams] = useSearchParams();
-  const today = getLocalDateKey();
+  const today = useLocalDateKey();
 
   // AddMealPage returns with ?date=… so the saved entry's day stays visible.
   const [selectedDate, setSelectedDate] = useState(() =>
     parseDateParam(searchParams.get("date")),
   );
+
+  // After midnight the selection follows the new day only if "today" was
+  // selected before; an explicitly chosen other day stays. The ref is read
+  // here, never inside the state updater.
+  const prevTodayRef = useRef(today);
+  useEffect(() => {
+    const prev = prevTodayRef.current;
+    prevTodayRef.current = today;
+    setSelectedDate((sel) => followToday(sel, prev, today));
+  }, [today]);
   const isToday = selectedDate === today;
 
   const mealLogs = useLiveQuery(

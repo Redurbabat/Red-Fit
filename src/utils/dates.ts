@@ -12,6 +12,19 @@ export function getLocalDateKey(date: Date = new Date()): LocalDateKey {
   return `${y}-${m}-${d}`;
 }
 
+/**
+ * Selected day after the current day changed (e.g. past midnight).
+ * A selection that was "today" moves along to the new today; any other
+ * explicitly chosen day stays as it is.
+ */
+export function followToday(
+  selected: LocalDateKey,
+  prevToday: LocalDateKey,
+  nextToday: LocalDateKey,
+): LocalDateKey {
+  return selected === prevToday ? nextToday : selected;
+}
+
 export function nowIso(): ISODateTime {
   return new Date().toISOString();
 }

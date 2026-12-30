@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   addDays,
+  followToday,
   formatDuration,
   getDayIndex,
   getIsoWeekKey,
@@ -52,6 +53,21 @@ describe("getWeekStart / getDayIndex", () => {
     expect(getDayIndex(new Date(2026, 7, 3))).toBe(0); // Mo
     expect(getDayIndex(new Date(2026, 7, 8))).toBe(5); // Sa
     expect(getDayIndex(new Date(2026, 7, 9))).toBe(6); // So
+  });
+});
+
+describe("followToday", () => {
+  it("moves along when today was selected", () => {
+    expect(followToday("2026-08-08", "2026-08-08", "2026-08-09")).toBe("2026-08-09");
+  });
+
+  it("keeps another selected day", () => {
+    expect(followToday("2026-08-05", "2026-08-08", "2026-08-09")).toBe("2026-08-05");
+  });
+
+  it("keeps the selection when today did not change", () => {
+    expect(followToday("2026-08-08", "2026-08-08", "2026-08-08")).toBe("2026-08-08");
+    expect(followToday("2026-08-05", "2026-08-08", "2026-08-08")).toBe("2026-08-05");
   });
 });
 
