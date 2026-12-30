@@ -122,7 +122,7 @@
   left: calc(50% - 9px);
   width: 18px;
   height: 2px;
-  border-radius: 2px; /* Mini-Strich, kein Token */
+  border-radius: 2px; /* tiny active bar, no token on purpose */
   background: var(--accent);
 }
 
