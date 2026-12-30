@@ -243,7 +243,7 @@ export default function ProgressPage() {
             />
           </div>
           <Card style={{ marginTop: "var(--space-3)" }}>
-            <span style={{ fontSize: 13, fontWeight: 600, color: "var(--text-muted)" }}>
+            <span style={{ fontSize: "var(--text-sm)", fontWeight: 600, color: "var(--text-muted)" }}>
               Gewichtsverlauf
             </span>
             {weightPoints.length >= 2 ? (
@@ -251,7 +251,7 @@ export default function ProgressPage() {
                 <WeightChart points={weightPoints} />
               </div>
             ) : (
-              <p style={{ fontSize: 14, color: "var(--text-muted)", marginTop: "var(--space-2)" }}>
+              <p style={{ fontSize: "var(--text-md)", color: "var(--text-muted)", marginTop: "var(--space-2)" }}>
                 Ab zwei Gewichtseinträgen siehst du hier deinen Verlauf.
               </p>
             )}
@@ -349,7 +349,7 @@ export default function ProgressPage() {
               <Trophy size={22} color="var(--carbs)" aria-hidden="true" />
               <div style={{ minWidth: 0 }}>
                 <p style={{ fontWeight: 600 }}>{record.exerciseName}</p>
-                <p style={{ fontSize: 14, color: "var(--text-muted)", marginTop: "var(--space-1)" }}>
+                <p style={{ fontSize: "var(--text-md)", color: "var(--text-muted)", marginTop: "var(--space-1)" }}>
                   {formatKg(record.maxWeightKg)} × {record.maxRepsAtMaxWeight}
                 </p>
               </div>
@@ -381,7 +381,7 @@ export default function ProgressPage() {
               value={formatGrams(nutritionAverages.avgProtein)}
             />
           </div>
-          <p style={{ fontSize: 13, color: "var(--text-soft)", marginTop: "var(--space-2)" }}>
+          <p style={{ fontSize: "var(--text-sm)", color: "var(--text-soft)", marginTop: "var(--space-2)" }}>
             Basierend auf {nutritionAverages.daysWithLogs}{" "}
             {nutritionAverages.daysWithLogs === 1 ? "Tag" : "Tagen"} mit Einträgen.
           </p>
