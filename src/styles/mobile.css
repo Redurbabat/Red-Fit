@@ -240,7 +240,9 @@
 .quick-actions {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 10px;
+  /* 8px, not 10: at 320px (276px content) four tiles get 63px each, so the
+     13px label fits ("Mahlzeit" ≈ 51px at 600 weight) without wrapping. */
+  gap: 8px;
 }
 
 .quick-action {
@@ -248,12 +250,14 @@
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  padding: 14px 4px;
+  padding: 14px 2px;
+  min-width: 0;
   background: var(--surface);
   border: 1px solid var(--border-soft);
   border-radius: var(--radius-md);
   color: var(--text-muted);
-  font-size: var(--text-xs);
+  /* Button label: --text-xs is reserved for meta text, buttons stay >= 13px. */
+  font-size: var(--text-sm);
   font-weight: 600;
   transition: background 140ms var(--ease), transform 120ms var(--ease);
   min-height: 74px;

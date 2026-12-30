@@ -14,7 +14,6 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:e2e": "node tools/e2e-smoke.mjs",
-    "red-ui:bilder": "node .red-loop-anhang/skills/red-ui/scripts/fahren.mjs --url http://localhost:5173/ --aus .red-loop-anhang/schrift --projekt . --vorher scripts/red-ui-hauptseiten.mjs --fenster 320x640@2,390x844@2",
     "desktop:icons": "node tools/prepare-windows-icons.mjs",
     "test:native-icons": "node --test tools/native-icons.selftest.mjs",
     "native:plan": "node tools/bootstrap-native.mjs --plan",
