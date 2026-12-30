@@ -1020,3 +1020,60 @@ Danach lesen: `.red-loop-anhang/hauptseiten/hauptseiten-messung.json` (52 Zeilen
 Nicht geprüft: alles, was Bilder oder Laufzeit braucht. Neu geprüft, nur per Lesen: `fahren.mjs` hat kein Varianten-Zeitlimit; `min-height`/`box-sizing` für Fall 11; Desktop-Padding für Fall «ab 1024 px».
 
 **Status Schritt 4: geprüft, nicht gelaufen.** Behoben wurde nur, was ohne Shell geht: beide Skripte messen jetzt FAB, Datum, Nav-Label und Rollbalken. Der Lauf selbst steht weiterhin aus und braucht einen Schritt mit Befehlsausführung oder den Besitzer. Schritt 5 bleibt **nicht freigegeben**.
+
+## 2026-12-30 — Schritt 4, vierter Anlauf (Fehlerbehebung): zwei Skriptfehler behoben, Systemlauf weiter offen (geprüft, nicht gelaufen)
+
+```
+Branch: red-loop/cbdf4c8a40, HEAD a18d2b6a (Git-Status beim Start)
+Befund davor: FEHLER. Zwei echte Fehler in den Prüfskripten, Kernauftrag (Befehle, Bilder) weiterhin nicht gelaufen.
+Tatsächlich ausgeführte Befehle: keine (Rolle ohne Shell).
+Geändert: scripts/red-ui/hauptseiten.mjs, tools/nav-pruefung.mjs, diese Datei. Kein src/, kein CSS.
+```
+
+### Fehler 1: Datum-Variante bricht ab 2027-01-01 ab
+
+**Ursache:** `openNutritionDate` klickte nur vorwärts und verlangte wörtlich «Donnerstag, 31. Dezember». Nächster Treffer nach dem 31.12.2026 ist der 31.12.2037, also rund 4000 Klicks bei erlaubten 400. Beide Datum-Varianten in beiden Fenstern wären ab morgen «ging nicht».
+
+**Fix (nur Skript, `NutritionPage.tsx` unverändert):**
+- `naechsterDonnerstag31()` rechnet in Node den nächsten «Donnerstag, 31.» in beide Richtungen (±400 Tage). Ein Dezember-Treffer in Reichweite gewinnt, sonst der nächste Monat mit 31 Tagen. Node und App laufen auf derselben Maschine mit demselben lokalen Datum.
+- Klick auf «Nächster Tag» oder «Vorheriger Tag», 60 ms Abstand. Grösste Lücke zwischen zwei Donnerstag-31ern: 2026-12-31 → 2028-08-31 (609 Tage), also höchstens ≈ 305 Klicks ≈ 18 s.
+- Danach Prüfung, dass das Label mit «Donnerstag, 31.» beginnt, sonst `throw` mit Ist-Text.
+- Neu in der Messung: `datum.zielBreite` = Breite von «Donnerstag, 31. Dezember» per Canvas in der Schrift des Spans, `datum.platz` = Spanbreite, `datum.zielPasst`. Damit beantwortet jeder Lauf die 320-px-Frage für den längsten Text, egal welcher Monat im Bild steht. Konsole warnt: «‹Donnerstag, 31. Dezember› braucht X px, Platz Y px».
+
+Hinweis zum Befund: «31. September» gibt es nicht (30 Tage). Monate mit 31 Tagen: Januar, März, Mai, Juli, August, Oktober, Dezember. Dezember ist der längste Name davon, Oktober einen Buchstaben kürzer.
+
+### Fehler 2: Messdateien wachsen mit jedem Lauf
+
+**Ursache:** `appendFileSync` ohne Leeren. Zweiter Lauf: 104 statt 52 Zeilen in `hauptseiten-messung.json`, 40 statt 20 in `nav-messung.json`. Alte und neue Werte gemischt.
+
+**Fix:** Beide Skripte löschen ihre Messdatei einmal beim Modul-Import (`fs.rmSync(..., { force: true })`). Nicht im `vorher`-Export: `fahren.mjs:43` ruft `vorher` je Variante und Fenster auf, `fahren.mjs:17` importiert das Modul genau einmal. Folge für nav-pruefung: je URL (`/today`, `/nutrition`, `/settings`) ein eigener `--aus`-Ordner, sonst verschwindet die vorige Messung. Das war ohnehin nötig, weil die PNG-Namen die URL nicht enthalten und sich sonst überschreiben. Kopfkommentar angepasst.
+
+### Befehle
+
+| Befehl | Exit-Code | Fehler | Warnungen | Grössen | Stand |
+|---|---|---|---|---|---|
+| `npm run typecheck` | – | – | – | – | geprüft, nicht gelaufen |
+| `npm run lint` | – | – | – | – | geprüft, nicht gelaufen. Die .mjs-Skripte fallen nicht unter lint (nur `**/*.{ts,tsx}`) |
+| `npm run build` | – | – | – | Initial-JS / CSS / Three-Chunk: nicht gemessen | geprüft, nicht gelaufen |
+| `npm test` | – | – | – | – | geprüft, nicht gelaufen. Erwartung wie dritter Anlauf (6 rot in `photoBackupService.test.ts`, Lösung in PR #18) |
+
+Bilder: **keine**. Messdateien: **keine**. Lauf-Anleitung aus dem dritten Anlauf gilt unverändert; für nav-pruefung je URL ein eigener `--aus`.
+
+### Agent Tester: Fälle (Nummern laufen weiter, alle offen)
+
+22. **Lauf am 2027-01-02:** `ernaehrung-datum-*` muss in beiden Fenstern ein Bild liefern. Erwartet: 2 Klicks zurück auf «Donnerstag, 31. Dezember» (2026-12-31 liegt in Reichweite und Dezember gewinnt).
+23. **Lauf am 2028-01-15:** 2026-12-31 liegt 380 Tage zurück (in Reichweite), 2028-08-31 liegt 229 Tage voraus. Dezember gewinnt trotz weiterem Weg: 380 Klicks zurück ≈ 23 s. Variante darf nicht abbrechen; `fahren.mjs` hat kein Varianten-Zeitlimit. Lauf am 2028-02-01: Dezember 2026 ist 397 Tage zurück, ausser Reichweite, dann 2028-08-31 mit 212 Klicks vorwärts und Label «Donnerstag, 31. August»; `datum.zielBreite` liefert trotzdem den Dezember-Wert.
+24. **Zwei Läufe hintereinander ohne Löschen von `.red-loop-anhang/hauptseiten`:** `hauptseiten-messung.json` muss 52 Zeilen behalten, `nav-messung.json` 20 (8 Varianten × 2 Fenster + 2 Pfadcheck-Zeilen je Fenster = 20).
+25. **Drei Fenster parallel, Datei beim Import gelöscht:** Löschung passiert vor dem ersten `newPage`, kein Kontext verliert Zeilen. Zählen.
+26. **Datum-Variante am Preview mit leerer Datenbank, 320 px:** `datum.zeilen` ist vermutlich `null` (`line-height: normal`). Dann zählen `datum.hoehe` (≈ 22 px = eine Zeile) und `datum.zielPasst`. Beides gegen das PNG.
+27. **Heute leer bei 320×568 am Preview:** `rollbalken` muss `false` sein (Rechnung dritter Anlauf, Padding 96 px). Ist er `true`, das 96-px-Padding in `mobile.css:17` ansehen, nicht die Seite.
+28. **Schnellklick 60 ms:** 305 Klicks mit funktionalem `setSelectedDate((d) => addDays(d, 1))` dürfen keinen Schritt verlieren. Die Endprüfung «beginnt mit Donnerstag, 31.» fängt das. Fällt sie, Abstand auf 120 ms setzen und melden.
+29. **Datum weit in der Vergangenheit/Zukunft:** `goalRepository.getForDate` und die Live-Queries laufen für ein Datum ohne Daten. Erwartet: leere Mahlzeiten-Liste, kein Fehler in `seitenfehler` im PNG-Eintrag von `funde.json`.
+
+### RED UI
+
+**RED UI: NICHT OK** (keine eigenen Bilder, kein Befehl gelaufen; die Tabelle aus dem zweiten Anlauf gilt unverändert)
+
+Nicht geprüft: alles, was Bilder oder Laufzeit braucht. Neu geprüft, nur per Lesen: `fahren.mjs:17/43` (Import einmal, `vorher` je Variante), `IconButton` setzt `aria-label` für «Vorheriger Tag» wie für «Nächster Tag» (`NutritionPage.tsx:282/291`), `formatDateGerman` liefert «Wochentag, T. Monat» (`dates.ts:75-77`).
+
+**Status Schritt 4: geprüft, nicht gelaufen.** Beide gemeldeten Skriptfehler sind behoben. Der Lauf selbst steht weiterhin aus und braucht einen Schritt mit Befehlsausführung oder den Besitzer. Schritt 5 bleibt **nicht freigegeben**.
