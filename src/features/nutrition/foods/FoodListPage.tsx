@@ -106,7 +106,7 @@ export default function FoodListPage() {
         }
       />
 
-      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
         <TextInput
           value={query}
           placeholder="Name, Marke oder Barcode suchen …"

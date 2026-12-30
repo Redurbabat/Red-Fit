@@ -177,7 +177,7 @@ export default function ShoppingPage() {
     <>
       <PageHeader title="Einkaufsliste" />
 
-      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
         <Card flat>
           <button
             type="button"
@@ -214,7 +214,7 @@ export default function ShoppingPage() {
         ) : (
           <Card>
             {visibleItems.length === 0 ? (
-              <p style={{ color: "var(--text-muted)", padding: "10px 0" }}>
+              <p style={{ color: "var(--text-muted)", padding: "var(--space-3) 0" }}>
                 Alle Artikel sind erledigt.
               </p>
             ) : (
@@ -260,10 +260,10 @@ export default function ShoppingPage() {
         )}
 
         <Card flat>
-          <p style={{ fontSize: 13, color: "var(--text-muted)", marginBottom: 8 }}>
+          <p style={{ fontSize: "var(--text-sm)", color: "var(--text-muted)", marginBottom: "var(--space-2)" }}>
             Artikel hinzufügen
           </p>
-          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+          <div style={{ display: "flex", gap: "var(--space-2)", alignItems: "center" }}>
             <TextInput
               value={nameInput}
               onChange={(e) => setNameInput(e.target.value)}
@@ -298,7 +298,7 @@ export default function ShoppingPage() {
         </Card>
 
         {list.items.length > 0 ? (
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-2)" }}>
             <Button variant="ghost" small autoWidth onClick={() => setHideDone(!hideDone)}>
               {hideDone ? "Erledigte anzeigen" : "Erledigte ausblenden"}
             </Button>
@@ -322,7 +322,7 @@ export default function ShoppingPage() {
       </div>
 
       <BottomSheet open={pickerOpen} title="Listen" onClose={() => setPickerOpen(false)}>
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
           <Card flat>
             {lists.map((l) => {
               const done = l.items.filter((i) => i.checked).length;

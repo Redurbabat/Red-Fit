@@ -122,8 +122,8 @@ export default function ScanPage() {
     <>
       <PageHeader title="Scannen" back />
 
-      <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-        <p style={{ fontSize: 14, color: "var(--text-muted)" }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
+        <p style={{ fontSize: "var(--text-md)", color: "var(--text-muted)" }}>
           Wenn das Produkt nicht gefunden wird, kannst du die Nährwerte selbst
           speichern.
         </p>
@@ -153,18 +153,18 @@ export default function ScanPage() {
         {result ? (
           result.food ? (
             <Card>
-              <p style={{ fontSize: 17, fontWeight: 600 }}>{result.food.name}</p>
-              <p style={{ fontSize: 14, color: "var(--text-muted)", marginTop: 4 }}>
+              <p style={{ fontSize: "var(--text-lg)", fontWeight: 600 }}>{result.food.name}</p>
+              <p style={{ fontSize: "var(--text-md)", color: "var(--text-muted)", marginTop: "var(--space-1)" }}>
                 {result.food.brand ? `${result.food.brand} · ` : ""}
                 {formatKcal(result.food.kcalPer100g)} / 100 g
               </p>
-              <p style={{ fontSize: 14, color: "var(--text-muted)", marginTop: 2 }}>
+              <p style={{ fontSize: "var(--text-md)", color: "var(--text-muted)", marginTop: "var(--space-1)" }}>
                 {formatGrams(result.food.proteinPer100g)} Protein ·{" "}
                 {formatGrams(result.food.carbsPer100g)} KH ·{" "}
                 {formatGrams(result.food.fatPer100g)} Fett
               </p>
               <div
-                style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 14 }}
+                style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)", marginTop: "var(--space-4)" }}
               >
                 <Button
                   onClick={() =>
@@ -186,15 +186,15 @@ export default function ScanPage() {
             </Card>
           ) : (
             <Card>
-              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)" }}>
                 <PackageSearch size={22} aria-hidden="true" />
-                <p style={{ fontSize: 17, fontWeight: 600 }}>Nicht gefunden</p>
+                <p style={{ fontSize: "var(--text-lg)", fontWeight: 600 }}>Nicht gefunden</p>
               </div>
-              <p style={{ fontSize: 14, color: "var(--text-muted)", marginTop: 4 }}>
+              <p style={{ fontSize: "var(--text-md)", color: "var(--text-muted)", marginTop: "var(--space-1)" }}>
                 Für den Barcode {result.code} ist noch kein Lebensmittel gespeichert.
               </p>
               <div
-                style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 14 }}
+                style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)", marginTop: "var(--space-4)" }}
               >
                 <Button
                   variant="secondary"
@@ -212,7 +212,7 @@ export default function ScanPage() {
                 </Button>
               </div>
               {online.status === "notFound" ? (
-                <p style={{ fontSize: 14, color: "var(--text-muted)", marginTop: 10 }}>
+                <p style={{ fontSize: "var(--text-md)", color: "var(--text-muted)", marginTop: "var(--space-3)" }}>
                   Online nichts gefunden. Du kannst die Nährwerte selbst speichern.
                 </p>
               ) : null}
@@ -222,20 +222,20 @@ export default function ScanPage() {
 
         {online.status === "found" ? (
           <Card>
-            <p style={{ fontSize: 13, color: "var(--text-soft)" }}>Online gefunden — vor dem Speichern prüfen:</p>
-            <p style={{ fontSize: 17, fontWeight: 600, marginTop: 6 }}>{online.result.name}</p>
+            <p style={{ fontSize: "var(--text-sm)", color: "var(--text-soft)" }}>Online gefunden — vor dem Speichern prüfen:</p>
+            <p style={{ fontSize: "var(--text-lg)", fontWeight: 600, marginTop: "var(--space-2)" }}>{online.result.name}</p>
             {online.result.brand ? (
-              <p style={{ fontSize: 14, color: "var(--text-muted)", marginTop: 2 }}>
+              <p style={{ fontSize: "var(--text-md)", color: "var(--text-muted)", marginTop: "var(--space-1)" }}>
                 {online.result.brand}
               </p>
             ) : null}
-            <p style={{ fontSize: 14, color: "var(--text-muted)", marginTop: 6 }}>
+            <p style={{ fontSize: "var(--text-md)", color: "var(--text-muted)", marginTop: "var(--space-2)" }}>
               {formatKcal(online.result.kcalPer100g)} / 100 g ·{" "}
               {formatGrams(online.result.proteinPer100g)} Protein ·{" "}
               {formatGrams(online.result.carbsPer100g)} KH ·{" "}
               {formatGrams(online.result.fatPer100g)} Fett
             </p>
-            <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 14 }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)", marginTop: "var(--space-4)" }}>
               <Button onClick={() => void saveOnlineResult(online.result)}>
                 Lebensmittel speichern
               </Button>
@@ -265,7 +265,7 @@ export default function ScanPage() {
                     display: "block",
                   }}
                 />
-                <div style={{ marginTop: 12 }}>
+                <div style={{ marginTop: "var(--space-3)" }}>
                   <Button variant="ghost" onClick={() => setScanning(false)}>
                     Scan abbrechen
                   </Button>
@@ -273,16 +273,16 @@ export default function ScanPage() {
               </Card>
             ) : (
               <Button variant="secondary" onClick={startCamera}>
-                <Camera size={18} aria-hidden="true" style={{ marginRight: 6 }} />
+                <Camera size={18} aria-hidden="true" style={{ marginRight: "var(--space-2)" }} />
                 Kamera öffnen
               </Button>
             )}
             {cameraError ? (
-              <p style={{ fontSize: 14, color: "var(--text-muted)" }}>{cameraError}</p>
+              <p style={{ fontSize: "var(--text-md)", color: "var(--text-muted)" }}>{cameraError}</p>
             ) : null}
           </>
         ) : (
-          <p style={{ fontSize: 14, color: "var(--text-muted)" }}>
+          <p style={{ fontSize: "var(--text-md)", color: "var(--text-muted)" }}>
             Dein Browser unterstützt keinen Kamera-Scan. Nutze die manuelle Eingabe.
           </p>
         )}

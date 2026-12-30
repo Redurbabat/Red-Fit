@@ -250,7 +250,7 @@ export default function AddMealPage() {
       >
         {selectedFood ? (
           <>
-            <p style={{ fontSize: 14, color: "var(--text-muted)", marginBottom: 12 }}>
+            <p style={{ fontSize: "var(--text-md)", color: "var(--text-muted)", marginBottom: "var(--space-3)" }}>
               {selectedFood.brand ? `${selectedFood.brand} · ` : ""}
               {formatKcal(selectedFood.kcalPer100g)} / 100 g · {mealTypeLabels[mealType]}
             </p>
@@ -306,7 +306,7 @@ export default function AddMealPage() {
               ))}
             </div>
             {weightBasis === "cooked" && cookingYield ? (
-              <p style={{ fontSize: 13, color: "var(--text-muted)", marginTop: 8 }}>
+              <p style={{ fontSize: "var(--text-sm)", color: "var(--text-muted)", marginTop: "var(--space-2)" }}>
                 Näherung für {cookingYield.label}: 1 g roh entspricht etwa{" "}
                 {cookingYield.factor.toLocaleString("de-DE", { maximumFractionDigits: 2 })} g gekocht.
                 {cookingYield.kind === "fatLoss"
@@ -333,7 +333,7 @@ export default function AddMealPage() {
               )}
             </Field>
             {weightBasis === "cooked" && cookingYield && effectiveEstimateLevel !== estimateLevel ? (
-              <p style={{ fontSize: 12, color: "var(--warning)", marginTop: 8 }}>
+              <p style={{ fontSize: "var(--text-xs)", color: "var(--warning)", marginTop: "var(--space-2)" }}>
                 Wegen der Umrechnung wird die Menge mindestens als{" "}
                 {cookingYield.uncertainty === "medium" ? "grob" : "leicht"} geschätzt markiert.
               </p>
@@ -343,7 +343,7 @@ export default function AddMealPage() {
               amountInput={amountInput}
               cookingFactor={cookingFactor}
             />
-            <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 16 }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)", marginTop: "var(--space-4)" }}>
               <Button disabled={saving} onClick={() => void handleSave()}>
                 {saving ? "Wird gespeichert…" : "Hinzufügen"}
               </Button>
@@ -391,7 +391,7 @@ function LiveNutrition({
   if (amountG <= 0) return null;
   const n = calculateFoodNutrition(food, amountG);
   return (
-    <p style={{ fontSize: 14, color: "var(--text-muted)", marginTop: 4 }}>
+    <p style={{ fontSize: "var(--text-md)", color: "var(--text-muted)", marginTop: "var(--space-1)" }}>
       {cookingFactor !== 1 ? `≈ ${formatGrams(amountG)} roh/trocken · ` : ""}
       {formatKcal(n.kcal)} · {formatGrams(n.protein)} Protein · {formatGrams(n.carbs)} KH ·{" "}
       {formatGrams(n.fat)} Fett

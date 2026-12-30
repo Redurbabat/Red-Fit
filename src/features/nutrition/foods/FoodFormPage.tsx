@@ -268,7 +268,7 @@ export default function FoodFormPage() {
         back
       />
 
-      <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
         <Field label="Name *" error={errors.name}>
           {(id) => (
             <TextInput
@@ -413,7 +413,7 @@ export default function FoodFormPage() {
 
         {isEdit ? (
           <Button variant="danger" onClick={() => setConfirmOpen(true)}>
-            <Trash2 size={18} aria-hidden="true" style={{ marginRight: 6 }} />
+            <Trash2 size={18} aria-hidden="true" style={{ marginRight: "var(--space-2)" }} />
             Lebensmittel löschen
           </Button>
         ) : null}

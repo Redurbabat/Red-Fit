@@ -360,8 +360,8 @@ export default function MealPlanPage() {
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
-          gap: 8,
-          marginBottom: 12,
+          gap: "var(--space-2)",
+          marginBottom: "var(--space-3)",
         }}
       >
         <IconButton label="Vorherige Woche" onClick={() => setWeekStart(addDays(weekStart, -7))}>
@@ -376,7 +376,7 @@ export default function MealPlanPage() {
       {plan === undefined || foods === undefined ? (
         <LoadingState rows={5} />
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
           {days.every((day) => day.entries.length === 0) &&
           (previousPlan?.days.some((day) => day.entries.length > 0) ?? false) ? (
             <Button variant="secondary" onClick={() => void adoptPreviousWeek()}>
@@ -397,7 +397,7 @@ export default function MealPlanPage() {
           ))}
 
           <Button variant="secondary" onClick={() => void handleCreateShoppingList()}>
-            <ShoppingCart size={18} aria-hidden="true" style={{ marginRight: 8 }} />
+            <ShoppingCart size={18} aria-hidden="true" style={{ marginRight: "var(--space-2)" }} />
             Einkaufsliste erstellen
           </Button>
         </div>
@@ -413,7 +413,7 @@ export default function MealPlanPage() {
         onClose={closeSheet}
       >
         {sheetDate ? (
-          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
             <div className="chip-row" role="group" aria-label="Mahlzeit wählen">
               {PLAN_MEAL_TYPES.map((type) => (
                 <Chip
@@ -453,7 +453,7 @@ export default function MealPlanPage() {
                 </Field>
 
                 {visibleResults.length === 0 ? (
-                  <p style={{ fontSize: 14, color: "var(--text-muted)" }}>
+                  <p style={{ fontSize: "var(--text-md)", color: "var(--text-muted)" }}>
                     {trimmedQuery === ""
                       ? "Noch keine Lebensmittel vorhanden."
                       : `Für „${trimmedQuery}“ wurde nichts gefunden.`}
@@ -522,7 +522,7 @@ export default function MealPlanPage() {
               </Field>
             )}
 
-            <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 4 }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)", marginTop: "var(--space-1)" }}>
               <Button disabled={saving} onClick={() => void handleSaveEntry()}>
                 {saving ? "Wird gespeichert…" : "Eintrag speichern"}
               </Button>
@@ -618,7 +618,7 @@ function DayCard({ day, foodById, recipeById, onAdd, onCopy, onRemoveEntry }: Da
 
   return (
     <Card>
-      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)" }}>
         <div style={{ flex: 1, minWidth: 0 }}>
           <p style={{ fontWeight: 600, color: isToday ? "var(--accent)" : undefined }}>
             {weekdayNameDe(getDayIndex(date))}
@@ -629,7 +629,7 @@ function DayCard({ day, foodById, recipeById, onAdd, onCopy, onRemoveEntry }: Da
             </span>
           </p>
           {kcal > 0 ? (
-            <p style={{ fontSize: 13, color: "var(--text-muted)" }}>
+            <p style={{ fontSize: "var(--text-sm)", color: "var(--text-muted)" }}>
               {formatKcal(kcal)} · {formatGrams(protein, 0)} P
             </p>
           ) : null}
@@ -650,10 +650,10 @@ function DayCard({ day, foodById, recipeById, onAdd, onCopy, onRemoveEntry }: Da
       {PLAN_MEAL_TYPES.map((mealType) => {
         const entries = day.entries.filter((entry) => entry.mealType === mealType);
         return (
-          <div key={mealType} style={{ marginTop: 10 }}>
+          <div key={mealType} style={{ marginTop: "var(--space-3)" }}>
             <p
               style={{
-                fontSize: 12,
+                fontSize: "var(--text-xs)",
                 textTransform: "uppercase",
                 letterSpacing: 0.4,
                 color: "var(--text-soft)",
@@ -662,7 +662,7 @@ function DayCard({ day, foodById, recipeById, onAdd, onCopy, onRemoveEntry }: Da
               {mealTypeLabels[mealType]}
             </p>
             {entries.length === 0 ? (
-              <p style={{ fontSize: 13, color: "var(--text-soft)" }}>–</p>
+              <p style={{ fontSize: "var(--text-sm)", color: "var(--text-soft)" }}>–</p>
             ) : (
               entries.map((entry) => (
                 <PlanEntryRow
@@ -704,7 +704,7 @@ function PlanEntryRow({ entry, foodById, recipeById, onRemove }: PlanEntryRowPro
   return (
     <div className="list-row">
       <span className="list-row__body" style={{ display: "block" }}>
-        <span className="list-row__title" style={{ display: "block", fontSize: 15 }}>
+        <span className="list-row__title" style={{ display: "block", fontSize: "var(--text-md)" }}>
           {title}
         </span>
         {subtitle ? (
@@ -728,7 +728,7 @@ function EntryLiveNutrition({ food, amountInput }: { food: FoodItem; amountInput
   if (value == null || value <= 0) return null;
   const n = calculateFoodNutrition(food, value);
   return (
-    <p style={{ fontSize: 14, color: "var(--text-muted)" }}>
+    <p style={{ fontSize: "var(--text-md)", color: "var(--text-muted)" }}>
       {formatKcal(n.kcal)} · {formatGrams(n.protein)} Protein · {formatGrams(n.carbs)} KH ·{" "}
       {formatGrams(n.fat)} Fett
     </p>
