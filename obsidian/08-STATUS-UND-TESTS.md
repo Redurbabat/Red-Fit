@@ -952,3 +952,71 @@ Fälle 1–10 aus dem Block oben bleiben offen. Neu dazu:
 15. **Preview ohne Demo-Daten:** `/src/...` wird am Preview nicht ausgeliefert, Seed fällt auf IndexedDB zurück. Datenbank-Name `red-fit` stimmt mit `database.ts:22` überein (per Grep bestätigt). Offen bleibt, ob die Stores `metadata` und `settings` am Preview schon existieren, bevor das Skript schreibt; sonst «Weitergeleitet nach /onboarding».
 
 **Status Schritt 4: geprüft, nicht gelaufen.** Neu im Code: FAB-Padding und Datum-Variante. Fertig erst mit Exit 0 bei allen drei Befehlen, 52 + 52 Bildern angesehen und Nav-Messung gelesen.
+
+## 2026-12-30 — Schritt 4, dritter Anlauf (Fehlerbehebung): Systemlauf weiter offen, Messung ergänzt (geprüft, nicht gelaufen)
+
+```
+Branch: red-loop/cbdf4c8a40, HEAD d73c075f (Git-Status beim Start; `git rev-parse` nicht gelaufen)
+Befund davor: FEHLER. Kernauftrag (typecheck, lint, build, Bilder 320/390 px, Nav-Messung) nicht erfüllt, Fix ohne Bild.
+Tatsächlich ausgeführte Befehle: keine. Auch die Fehlerbehebungs-Rolle hatte keine Befehlsausführung.
+Im Worktree (per Glob geprüft): kein node_modules, kein dist/, kein *.png, kein nav-messung.json, kein hauptseiten-messung.json.
+```
+
+**Ehrlich:** Der Befund «Lauf fehlt vollständig» ist richtig und bleibt bestehen. Ohne Shell kann ihn kein Schritt dieser Art beheben. Was hier behoben wurde, ist die zweite Lücke: Bisher hätte selbst ein Lauf die drei Sichtfragen nur über Pixel beantwortet. Jetzt liefern beide Skripte Zahlen dazu, die man am Bild bestätigt.
+
+### Geändert in diesem Anlauf (nur Testcode, kein `src/`)
+
+| Datei | Änderung | Grund |
+|---|---|---|
+| `tools/nav-pruefung.mjs` (`missUnten`) | Neues Feld `unten.fab`: Position, Grösse, `luftZurNav` (Soll 24), `luftZumInhalt` (Soll ≥ 16 nach dem 96-px-Padding, vorher ≈ −40), `letzterInhaltVerdeckt` (Inhalt unterhalb der FAB-Oberkante **und** rechts von der FAB-Linken). `null`, wenn der FAB versteckt ist (Tastatur) oder fehlt. | Der Befund nannte: nav-pruefung misst nur gegen die Nav, der FAB fehlt. Die Frage «Verdeckt der FAB die letzte Zeile?» hat jetzt einen Messwert. |
+| `scripts/red-ui/hauptseiten.mjs` | Neue Funktion `messe`: schreibt je Variante und Fenster eine Zeile in `<aus>/hauptseiten-messung.json` mit `rollbalken` (Seitenhöhe > Fensterhöhe), `luftZurNav`, `fab.letzterInhaltVerdeckt`, `datum.zeilen` (Höhe ÷ Zeilenhöhe) und `navLabels[].abgeschnitten` / `.zeilen`. Konsole: `MESSUNG <variante> <fenster>: …` mit Warnungen. Lokale Variable `path` in `open` zu `pfad` umbenannt, weil `node:path` jetzt importiert ist. | Tester-Fall 11 (Rollbalken bei kurzem Inhalt), Datum-Frage und Nav-Label-Frage bekommen Zahlen aus demselben Lauf wie die Bilder. |
+| `scripts/red-ui/hauptseiten.mjs` (Kommentar) | Schleife «Nächster Tag»: 400 × 120 ms ≈ 48 s Obergrenze. `fahren.mjs:42` hat nur 30 s für das erste `goto`, **kein** Zeitlimit je Variante. Die Variante bricht also nicht ab. Normalfall nach dem 2026-12-30 ist ein Klick (31.12.2026 ist ein Donnerstag). | Tester-Fall aus dem Befund geprüft, per Lesen von `fahren.mjs:36-53`. |
+
+Nicht geändert: `src/styles/mobile.css` (96 px bleibt, Begründung unten), `NutritionPage.tsx:287`, `SettingsPage.tsx:259/267` (ChatGPT), Nav-Label 10.5 px.
+
+### Padding 96 px: Prüfung der Nebenwirkungen aus dem Code (keine Bilder)
+
+- **Kurzer Inhalt, 320×568 (Fall 11):** `.app-shell` hat `min-height: 100dvh`, `.app-shell__content` ist `flex: 1` mit `box-sizing: border-box` (`base.css:5`). Das Padding liegt also **innerhalb** der Mindesthöhe. Ein Rollbalken entsteht erst, wenn Kopf (16 px + Safe-Top) + Inhalt + 76 + 96 px > 568 px, also ab etwa 380 px echtem Inhalt. Vorher lag die Grenze bei etwa 436 px. Leere Heute-Seite: Vorhersage **kein** Rollbalken, aber das ist eine Rechnung. Messwert: `rollbalken` in `hauptseiten-messung.json`, Variante `heute-*-oben` am Preview (Port 4173, leere Datenbank).
+- **Tastatur offen (Fall 12):** `mobile.css:390-396` versteckt Nav und FAB nur mit `visibility: hidden`; das Padding bleibt. Das war vorher auch so (76 + 40 px), jetzt 76 + 96 px Leerraum. Ein Kürzen des Paddings bei `.app-shell--keyboard-open` würde den Scroll-Offset beim Öffnen der Tastatur springen lassen (Seitenhöhe ändert sich im Moment des Fokus). **Darum bewusst nicht geändert.** Am Gerät prüfen: Eingabe auf Ernährung fokussieren, nach unten scrollen, stört der Leerraum?
+- **Desktop ab 1024 px:** `mobile.css:369-373` setzt eigenes Padding 90 px, `.fab` bei `bottom: 24px` (`:379-382`). FAB-Oberkante 80 px, Padding 90 px: 10 px Luft, kein Regress durch die Änderung, weil der Mobile-Wert dort überschrieben wird. Kein Bild dazu.
+
+### Befehle
+
+| Befehl | Exit-Code | Fehler | Warnungen | Grössen | Stand |
+|---|---|---|---|---|---|
+| `npm run typecheck` | – | – | – | – | geprüft, nicht gelaufen |
+| `npm run lint` | – | – | – | – | geprüft, nicht gelaufen. Erwartet 0 Fehler (`setNotes.ts:10` Ausnahmezeile steht) |
+| `npm run build` | – | – | – | Initial-JS / CSS / Three-Chunk: nicht gemessen | geprüft, nicht gelaufen |
+| `npm test` | – | – | – | – | geprüft, nicht gelaufen. Erwartet nach Besitzer-Messung auf main: 6 rot in `photoBackupService.test.ts` («asset.blob.arrayBuffer is not a function»). Lösung liegt in PR #18 (4 Dateien, Wort für Wort). Ohne Git-Zugriff hier nicht übernehmbar; **nicht** eigenständig nachgebaut, sonst Konflikt mit #18. |
+
+Bilder: **keine**. Messdateien: **keine**.
+
+### Lauf-Anleitung (für den Schritt mit Shell, unverändert plus Messdateien)
+
+```
+npm run typecheck ; npm run lint ; npm run build        # Exit-Codes, Fehler, Warnungen, Grössen aus der Vite-Ausgabe
+npm run dev                                             # Fenster 1, Port 5173 (Demo-Daten)
+node .red-loop-anhang/skills/red-ui/scripts/fahren.mjs --url http://localhost:5173/ --aus .red-loop-anhang/hauptseiten --projekt . --vorher scripts/red-ui/hauptseiten.mjs --fenster 320x568@2,390x844@3
+npm run preview                                         # Fenster 2, Port 4173 (leer)
+node .red-loop-anhang/skills/red-ui/scripts/fahren.mjs --url http://localhost:4173/ --aus .red-loop-anhang/hauptseiten-leer --projekt . --vorher scripts/red-ui/hauptseiten.mjs --fenster 320x568@2,390x844@3
+node .red-loop-anhang/skills/red-ui/scripts/fahren.mjs --url http://localhost:4173/today --aus .red-loop-anhang/nav-bilder --projekt . --vorher tools/nav-pruefung.mjs --fenster 320x568@2,390x844@3
+```
+
+Danach lesen: `.red-loop-anhang/hauptseiten/hauptseiten-messung.json` (52 Zeilen), `.red-loop-anhang/hauptseiten-leer/hauptseiten-messung.json` (52 Zeilen), `.red-loop-anhang/nav-bilder/nav-messung.json`. Jede Warnung «FAB verdeckt», «Datum auf 2 Zeilen», «Nav-Label abgeschnitten» am zugehörigen PNG öffnen und bestätigen oder verwerfen. Erst dann die Tabelle oben ausfüllen.
+
+### Agent Tester: Fälle (Nummern laufen weiter, alle offen)
+
+16. **Messung gegen Bild:** `datum.zeilen` = 2 bei 320 px, aber im Bild steht nur eine Zeile? Dann stimmt die Zeilenhöhe (`line-height: normal` liefert `NaN` → `zeilen: null`). Dann `datum.hoehe` mit 17 px × 1,3 ≈ 22 px vergleichen.
+17. **FAB-Messung ohne Inhalt:** Preview mit leerer Datenbank, Seite «Mehr» oder «Einstellungen»: Ist das letzte Kind von `.app-shell__content` eine Karte, die bis an den Rand reicht? Sonst misst `luftZumInhalt` gegen ein kurzes Element links, und der FAB rechts ist frei, obwohl die Karte darüber lang ist. Am Bild «unten» gegenprüfen.
+18. **Drei Fenster gleichzeitig** (`fahren.mjs:53`): Drei Kontexte seeden parallel in je eine eigene IndexedDB. Am Dev-Server gleichzeitig drei `import("/src/services/demoData/seed.ts")`. Ist der Dev-Server kalt, dauert der erste Import länger als 20 s (`waitFor`-Limit in `hauptseiten.mjs`)? Dann einmal vorher die Seite im Browser öffnen oder das Limit erhöhen.
+19. **Chrome ohne Playwright:** `hauptseiten.mjs` nutzt `page.click` (im Fallback vorhanden) und kein `locator`. `nav-pruefung.mjs` nutzt `page.mouse.move/down/up` (im Fallback vorhanden). Beide laufen ohne `node_modules`; prüfen, ob der Fallback `page.evaluate` mit String-Argument versteht (`hauptseiten.mjs` `waitFor` mit `data-theme`-String).
+20. **Datum-Variante bei 390 px:** Vorhersage eine Zeile, Platz ≈ 242 px. `datum.breite` muss ≤ 242 sein; liegt er bei 235–242, ist er auf einem iPhone mit grösserer Systemschrift zwei Zeilen. Dann trotzdem Kurzform an ChatGPT melden.
+21. **Tastatur offen (iPhone, nicht Playwright):** Ernährung, Eingabe «Gramm» fokussieren, nach unten scrollen: 172 px Leerraum (76 + 96) unter dem letzten Eintrag. Stört das? Wenn ja, Fix mit Scroll-Sprung-Test, nicht blind.
+
+### RED UI
+
+**RED UI: NICHT OK** (keine eigenen Bilder, kein Befehl gelaufen; die Tabelle aus dem zweiten Anlauf gilt unverändert)
+
+Nicht geprüft: alles, was Bilder oder Laufzeit braucht. Neu geprüft, nur per Lesen: `fahren.mjs` hat kein Varianten-Zeitlimit; `min-height`/`box-sizing` für Fall 11; Desktop-Padding für Fall «ab 1024 px».
+
+**Status Schritt 4: geprüft, nicht gelaufen.** Behoben wurde nur, was ohne Shell geht: beide Skripte messen jetzt FAB, Datum, Nav-Label und Rollbalken. Der Lauf selbst steht weiterhin aus und braucht einen Schritt mit Befehlsausführung oder den Besitzer. Schritt 5 bleibt **nicht freigegeben**.

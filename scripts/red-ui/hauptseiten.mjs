@@ -6,6 +6,8 @@
  *
  * Variants: 6 pages × dark/light × top/bottom (24 per viewport) plus
  * `ernaehrung-datum-{dunkel,hell}` (nutrition header with the longest date).
+ * Every variant appends one line to <aus>/hauptseiten-messung.json: scrollbar,
+ * gap to nav, FAB over last content, date lines, nav labels cut or wrapped.
  *
  * Why this exists: fahren.mjs screenshots 600 ms after "load". On a cold Vite
  * dev server the module graph (and with it every CSS file, see src/main.tsx)
@@ -20,6 +22,19 @@
  * Only use with a throwaway browser profile — fahren.mjs creates a fresh
  * context per run, so no real user data is touched.
  */
+
+import fs from "node:fs";
+import path from "node:path";
+
+// Output folder = fahren.mjs --aus; one JSON line per variant and viewport in
+// hauptseiten-messung.json. Numbers answer the three sight questions of design
+// step 4 (nav label cut, date on one line, FAB over last content) so the run
+// does not depend on reading pixels alone. Every number must still be confirmed
+// on the matching PNG.
+const AUS = (() => {
+  const i = process.argv.indexOf("--aus");
+  return i > 0 ? process.argv[i + 1] : ".red-loop-anhang/hauptseiten";
+})();
 
 const PAGES = [
   ["heute", "/today"],
@@ -131,7 +146,73 @@ export default async function vorher(page) {
   );
 }
 
-async function open(page, theme, route, position) {
+/** Measures what the eye should confirm on the PNG. Runs in the page. */
+const messung = () => {
+  const r = (n) => Math.round(n);
+  const content = document.querySelector(".app-shell__content");
+  const kids = content ? [...content.children] : [];
+  const letzter = kids[kids.length - 1];
+  const lb = letzter?.getBoundingClientRect();
+  const nav = document.querySelector("nav.bottom-nav");
+  const nb = nav?.getBoundingClientRect();
+  const fab = document.querySelector(".fab");
+  const fb = fab && getComputedStyle(fab).visibility !== "hidden" ? fab.getBoundingClientRect() : null;
+  const datum = document.querySelector("button[aria-label='Nächster Tag']")?.previousElementSibling;
+  const db = datum?.getBoundingClientRect();
+  const dlh = datum ? parseFloat(getComputedStyle(datum).lineHeight) : NaN;
+  const labels = [...document.querySelectorAll(".bottom-nav__label")].map((l) => {
+    const lh = parseFloat(getComputedStyle(l).lineHeight); // NaN for "normal"
+    return {
+      text: l.textContent,
+      fontSize: getComputedStyle(l).fontSize,
+      abgeschnitten: l.scrollWidth > l.clientWidth + 0.5,
+      hoehe: r(l.getBoundingClientRect().height),
+      zeilen: Number.isFinite(lh) ? r(l.getBoundingClientRect().height / lh) : null,
+    };
+  });
+  return {
+    pfad: location.pathname,
+    theme: document.documentElement.getAttribute("data-theme"),
+    fenster: `${innerWidth}x${innerHeight}`,
+    seitenhoehe: document.documentElement.scrollHeight,
+    rollbalken: document.documentElement.scrollHeight > innerHeight + 1,
+    inhaltKinder: kids.length,
+    letzterInhaltUnten: lb ? r(lb.bottom) : null,
+    navOben: nb ? r(nb.top) : null,
+    luftZurNav: lb && nb ? r(nb.top - lb.bottom) : null,
+    fab: fb
+      ? {
+          oben: r(fb.top),
+          links: r(fb.left),
+          luftZumInhalt: lb ? r(fb.top - lb.bottom) : null,
+          letzterInhaltVerdeckt: lb ? r(lb.bottom) > r(fb.top) && r(lb.right) > r(fb.left) : null,
+        }
+      : null,
+    datum: datum
+      ? {
+          text: datum.textContent,
+          breite: r(db.width),
+          hoehe: r(db.height),
+          zeilen: Number.isFinite(dlh) ? r(db.height / dlh) : null,
+          abgeschnitten: datum.scrollWidth > datum.clientWidth + 0.5,
+        }
+      : null,
+    navLabels: labels,
+  };
+};
+
+async function messe(page, variante) {
+  const m = await page.evaluate(messung);
+  fs.mkdirSync(AUS, { recursive: true });
+  fs.appendFileSync(path.join(AUS, "hauptseiten-messung.json"), JSON.stringify({ variante, ...m }) + "\n");
+  const warn = [];
+  if (m.fab?.letzterInhaltVerdeckt) warn.push("FAB verdeckt letzten Inhalt");
+  if (m.datum && m.datum.zeilen > 1) warn.push(`Datum auf ${m.datum.zeilen} Zeilen`);
+  for (const l of m.navLabels) if (l.abgeschnitten || l.zeilen > 1) warn.push(`Nav-Label «${l.text}» ${l.abgeschnitten ? "abgeschnitten" : "umgebrochen"}`);
+  console.log(`MESSUNG ${variante} ${m.fenster}: ${warn.length ? warn.join(" · ") : "ok (am Bild bestätigen)"}`);
+}
+
+async function open(page, theme, route, position, variante) {
   const origin = await page.evaluate(() => location.origin);
   await seed(page, theme);
   await page.goto(origin + route);
@@ -144,22 +225,31 @@ async function open(page, theme, route, position) {
   );
   // Data screens load async from Dexie; give them a moment, then check route.
   await page.waitForTimeout(800);
-  const path = await page.evaluate(() => location.pathname);
-  if (path !== route) throw new Error(`Weitergeleitet nach ${path} statt ${route}`);
+  const pfad = await page.evaluate(() => location.pathname);
+  if (pfad !== route) throw new Error(`Weitergeleitet nach ${pfad} statt ${route}`);
   await page.evaluate(position === "unten" ? scrollToBottom : scrollToTop);
   await page.waitForTimeout(300);
+  if (variante) await messe(page, variante);
 }
 
 /** Nutrition: step the day picker until the longest German date label shows
  *  ("Donnerstag, 31. Dezember"), the 320px worst case for the header row. */
-async function openNutritionDate(page, theme) {
+//  Worst case: 400 clicks × 120 ms ≈ 48 s. fahren.mjs has no per-variant
+//  timeout (only 30 s for the initial goto), so this never aborts the variant;
+//  it only delays the two date screenshots. Next Thursday, 31 December after
+//  2026-12-30 is 2026-12-31, so normally it is a single click.
+async function openNutritionDate(page, theme, variante) {
   await open(page, theme, "/nutrition", "oben");
   const target = "Donnerstag, 31. Dezember";
   for (let i = 0; i < 400; i += 1) {
     const label = await page.evaluate(
       () => document.querySelector("button[aria-label='Nächster Tag']")?.previousElementSibling?.textContent ?? "",
     );
-    if (label.startsWith(target)) return;
+    if (label.startsWith(target)) {
+      await page.waitForTimeout(300);
+      await messe(page, variante);
+      return;
+    }
     await page.click("button[aria-label='Nächster Tag']");
     await page.waitForTimeout(120);
   }
@@ -170,14 +260,17 @@ export const varianten = {
   ...Object.fromEntries(
     PAGES.flatMap(([name, route]) =>
       THEMES.flatMap((theme) =>
-        POSITIONS.map((position) => [
-          `${name}-${theme}-${position}`,
-          (page) => open(page, theme, route, position),
-        ]),
+        POSITIONS.map((position) => {
+          const variante = `${name}-${theme}-${position}`;
+          return [variante, (page) => open(page, theme, route, position, variante)];
+        }),
       ),
     ),
   ),
   ...Object.fromEntries(
-    THEMES.map((theme) => [`ernaehrung-datum-${theme}`, (page) => openNutritionDate(page, theme)]),
+    THEMES.map((theme) => {
+      const variante = `ernaehrung-datum-${theme}`;
+      return [variante, (page) => openNutritionDate(page, theme, variante)];
+    }),
   ),
 };

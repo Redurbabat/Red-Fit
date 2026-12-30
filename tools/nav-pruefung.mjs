@@ -138,6 +138,13 @@ const missUnten = async (page, platzhalter) => {
       .pop();
     const lb = letzter?.getBoundingClientRect();
     const verwertbar = ph !== 'body' && !!lb;
+    // FAB (QuickLogButton, .fab) sits 24 px above the nav. The last content line is only
+    // safe when it ends above the FAB's top edge OR lies fully left of the FAB.
+    const fab = document.querySelector('.fab');
+    const fb = fab && getComputedStyle(fab).visibility !== 'hidden' ? fab.getBoundingClientRect() : null;
+    const fabUeberlappt = verwertbar && fb
+      ? Math.round(lb.bottom) > Math.round(fb.top) && Math.round(lb.right) > Math.round(fb.left)
+      : null;
     return {
       dockStateUnten: nav.getAttribute('data-dock-state'),
       navHoeheUnten: Math.round(nb.height),
@@ -145,6 +152,16 @@ const missUnten = async (page, platzhalter) => {
       letzterInhaltUnten: lb ? Math.round(lb.bottom) : null,
       letzterInhaltVerdeckt: verwertbar ? Math.round(lb.bottom) > Math.round(nb.top) : null,
       luftZurNav: verwertbar ? Math.round(nb.top - lb.bottom) : null,
+      fab: fb
+        ? {
+            oben: Math.round(fb.top),
+            links: Math.round(fb.left),
+            groesse: `${Math.round(fb.width)}x${Math.round(fb.height)}`,
+            luftZurNav: Math.round(nb.top - fb.bottom),
+            letzterInhaltVerdeckt: fabUeberlappt,
+            luftZumInhalt: verwertbar ? Math.round(fb.top - lb.bottom) : null,
+          }
+        : null,
     };
   }, platzhalter);
 };
