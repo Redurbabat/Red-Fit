@@ -791,3 +791,98 @@ Korrektur zum Stand oben: `setNotes.ts` ist erledigt (Commit dec92b3d). Die Radi
   - **Offene Frage an den Besitzer:** Konzentrisch wären bei `.segmented__option` 10 − 3 Padding − 0 Rand = 7px. Mit Freigabe `calc(var(--radius-sm) - 3px)` setzen. Bis dahin gilt der Token mit 10px (bei 44px Höhe etwas runder als die Hülle).
 - **Nav-Label:** 10.5px / 10px bleiben, bis es Messwerte gibt.
 - **Lauf offen:** `npm run typecheck && npm run lint && npm run build`, `node .red-loop-anhang/skills/red-ui/scripts/fahren.mjs … --vorher tools/nav-pruefung.mjs` (Zeilen in der «Lauf-Anleitung» oben; `tools/nav-pruefung.mjs` läuft nicht allein), Bilder vom Druck in hell/dunkel auf aktivem und inaktivem Reiter.
+
+## 2026-12-30 — Schritt 4: Schriftgrössen auf Tokens, Systemlauf und Screenshots (geprüft, nicht gelaufen)
+
+```
+Branch: red-loop/d3ce0b0fb2, HEAD a7da8d29 (aus dem Git-Status beim Start; `git rev-parse` nicht gelaufen)
+Ziel: Teil 1 (Seiten) und Teil 2 (Token --text-2xl, components.css, mobile.css) prüfen, Systemlauf, Bilder der fünf Hauptseiten.
+Tatsächlich ausgeführte Befehle: keine. Dieser Schritt hatte keine Befehlsausführung.
+Im Worktree: kein node_modules, kein dist/, in .red-loop-anhang/ nur die Skills, keine Bilder, kein nav-messung.json.
+```
+
+### Teil 1 und Teil 2 (statisch, per Grep auf dem Worktree)
+
+| Prüfpunkt | Befund | Stand |
+|---|---|---|
+| Token `--text-2xl` | `src/styles/tokens.css:75` = `26px` (Reihe: xs 12, sm 13, md 15, lg 17, xl 22, 2xl 26) | steht |
+| Fünf Hauptseiten, feste `fontSize: <Zahl>` | `TodayPage.tsx`, `TrainingPage.tsx`, `NutritionPage.tsx`, `MorePage.tsx`: **0** Treffer. `ProgressPage.tsx`: nur SVG `fontSize={12}` (Zeilen 104, 114, 137, 144), bleibt laut Beschluss | steht |
+| Fünf Hauptseiten, `fontSize: "var(--text-…)"` | Training 10, Nutrition 8, Today 6, Progress 4, More 0 (MorePage hat keine Inline-Schrift, nur Klassen) | steht |
+| `components.css` / `mobile.css` / `base.css`, feste `font-size` | nur noch `16px` (Eingaben: `base.css:30`, `:63`, `components.css:10`, `:339`) und Nav-Label `10.5px` / `10px` (`mobile.css:98`, `:170`). Alles beabsichtigt | steht |
+| Andere Seiten (nicht Teil des Schritts) | ≈ 130 feste Inline-Werte bleiben, z. B. `WorkoutPage.tsx`, `BackupPage.tsx`, `ScanPage.tsx`, `OnboardingPage.tsx`, `RecipesPage.tsx`. Häufigste Werte 14 und 13. Folgeschritt, nicht hier | offen (bewusst) |
+| Dateien ausserhalb der Teillisten | `index.html` (siehe «Offener Punkt» unten). `git diff --stat main..HEAD` nicht gelaufen, darum keine vollständige Liste | teilweise geprüft |
+
+### Befehle
+
+| Befehl | Exit-Code | Fehler | Warnungen | Grössen | Stand | Quelle |
+|---|---|---|---|---|---|---|
+| `npm run typecheck` | – | – | – | – | geprüft, nicht gelaufen | – |
+| `npm run lint` | – | – | – | – | geprüft, nicht gelaufen. Erwartet: 0 Fehler (Ausnahmezeile `setNotes.ts:10` steht) | – |
+| `npm run build` | – | – | – | Initial-JS, CSS, Three-Chunk: nicht gemessen | geprüft, nicht gelaufen | – |
+
+Letzter echter Messwert bleibt der des Besitzers auf main `0154d7b5` (typecheck grün, build grün, lint 1 Fehler). Für diesen Branch gibt es **keine** Zahl. Erwartung: typecheck grün, weil nur String-Werte in `style`-Objekten getauscht wurden; build grün, weil CSS-Variablen nicht geprüft werden; Bundle-Grössen ohne messbare Änderung (gleiche Zahl an Bytes ± Namen).
+
+### Screenshots Hauptseiten
+
+Bilder: **keine**. Das Modul steht bereit: `scripts/red-ui/hauptseiten.mjs` (6 Routen × hell/dunkel × oben/unten = 24 Varianten je Fenster, bei `--fenster 320x568@2,390x844@3` also 48 Bilder). Es seedet Demo-Daten nur am Dev-Server (`/src/services/demoData/seed.ts`), am Preview setzt es nur Onboarding und Thema (leere Seiten). Darum beide Läufe:
+
+```
+npm run dev                                                        # Fenster 1, Port 5173
+node .red-loop-anhang/skills/red-ui/scripts/fahren.mjs --url http://localhost:5173/ --aus .red-loop-anhang/hauptseiten --projekt . --vorher scripts/red-ui/hauptseiten.mjs --fenster 320x568@2,390x844@3
+npm run build ; npm run preview                                    # Fenster 2, Port 4173
+node .red-loop-anhang/skills/red-ui/scripts/fahren.mjs --url http://localhost:4173/ --aus .red-loop-anhang/hauptseiten-leer --projekt . --vorher scripts/red-ui/hauptseiten.mjs --fenster 320x568@2,390x844@3
+```
+
+Hinweis für den Lauf: `hauptseiten.mjs` wartet, bis `.boot-fallback` aus `index.html` weg ist und `body` eine Hintergrundfarbe hat. Ohne das gab es früher weisse Leerbilder.
+
+**Aus dem Code abgeleitet (Vorhersage, kein Messwert):**
+
+| Ort | Rechnung | Urteil (Vorhersage) |
+|---|---|---|
+| Datum `NutritionPage.tsx:287` | Breite 320 − 2 × 22 (`--content-padding`) = 276. Zwei `.icon-btn` je 44 px, zwei Lücken `--space-2`. Platz ≈ 276 − 88 − 16 = **172 px**. «Donnerstag, 31. Dezember» bei 17 px fett ≈ 210–225 px | **Bricht bei 320 px auf zwei Zeilen** (span ist Flex-Kind, kein `nowrap`). Nicht abgeschnitten, nicht verdeckt, aber die Pfeile stehen dann neben zwei Zeilen. Bei 390 px: Platz ≈ 242 px, passt knapp auf eine Zeile. «Heute» passt immer. Unverändert durch 14 → 15, weil der Wert schon `--text-lg` ist. |
+| Karte «Aktiver Plan» `TrainingPage.tsx:212-237` | Name 17 px fett mit `overflowWrap: anywhere` (Zeile 216). Zeile 217, 221, 231, 236 jetzt 15 px statt 14 px | Langer Name ohne Leerzeichen bricht innerhalb des Worts, läuft nicht über. Bei Einheit mit 0 Übungen erscheinen Zeile 221 («Nächste Einheit … · 0 Übungen») **und** Zeile 236 («Diese Einheit hat noch keine Übungen …») zusammen. Das ist gewollt (Hinweis plus Handlung), kein Doppel. Zeile 231 erscheint nur ohne Einheit, nie zusammen mit 236. |
+| Text über der Bottom Nav | `mobile.css:13-14`: Content-Padding unten = 76 + Safe-Bottom + 40 px. FAB sitzt 24 px über der Nav (`components.css:635`), 56 px hoch | Letzter Text liegt **40 px über der Nav**, nicht verdeckt. Auf Seiten mit FAB kann der FAB die rechte Seite der letzten Zeile verdecken (FAB-Oberkante 80 px über der Nav, Padding nur 40 px). Welche Hauptseite einen FAB hat: in `src/features` kein `className="fab"` gefunden, vermutlich über eine Komponente. **Am Bild «unten» prüfen.** |
+| Kontrast hell `--text-muted` | `#52525b` auf `--surface` hell, 15 px normal | ≈ 7 : 1 auf Weiss, bleibt über 4,5 : 1. Grössere Schrift ändert den Kontrast nicht. |
+| 14 → 15 px allgemein | Zeilen werden ≈ 7 % breiter | Ein Umbruch mehr möglich bei Listenzeilen mit Zahl rechts (`list-row`). Nichts fest begrenzt (`max-height`) ausser dem Nav-Label, das nicht geändert wurde. |
+
+### Nav-Messung
+
+`tools/nav-pruefung.mjs` liegt im Worktree, **nicht gelaufen**. Befehle stehen in der «Lauf-Anleitung» oben (Zeilen mit Port 4173, `--ruhig`, `/today` und `/nutrition`). Es gibt keine `nav-messung.json`. Darum **keine Entscheidung zum Nav-Label**: 10,5 px / 10 px bleiben. Die Vorhersage aus Schritt 2 (320 px: «Ernährung» bei 12 px passt nicht, bei 390 px knapp) ist weder bestätigt noch widerlegt.
+
+### RED UI
+
+**RED UI: NICHT OK** (keine eigenen Bilder, darum kein OK möglich)
+
+| Ort | Fehler | Schwere | Lösung |
+|---|---|---|---|
+| Ernährung, 320 px, Datum | «Donnerstag, 31. Dezember» bricht zwischen den Pfeilen auf zwei Zeilen (Vorhersage) | stört | messen; wenn bestätigt: Kurzform «Do., 31. Dez.» unter 360 px oder Pfeile und Datum in zwei Reihen |
+| Seiten mit FAB, Position unten | FAB kann letzte Zeile rechts verdecken, Padding 40 px < FAB-Oberkante 80 px (Vorhersage) | stört | messen; wenn bestätigt: Padding unten auf `+ 96px` auf Seiten mit FAB |
+| Bottom Nav, 320 px | «Ernährung» bei 10 px knapp (offen aus Schritt 2) | stört | Nav-Messung laufen lassen |
+| Hellmodus, Start | kurzer dunkler Blitz aus `index.html:24` (siehe offener Punkt) | klein | Schritt 6 |
+
+Nicht geprüft: alles, was Bilder oder Laufzeit braucht. Kein Bild wurde geöffnet.
+
+### Offener Punkt: `index.html` (Herkunft unklar, kommt in Schritt 6)
+
+`index.html:20-26` enthält einen Boot-Fallback: `:where(html) { background: #0f1012; color-scheme: dark; }` und `:where(.boot-fallback)` mit Text «RED Fit lädt …» in `#root` (Zeile 30). Der Kommentar sagt, `base.css` gewinne wegen Spezifität 0 immer. Das stimmt für die Farbe, **aber erst, wenn die CSS geladen ist**: Im Hellmodus ist die Seite bis dahin dunkel und wechselt dann auf hell, das ist der kurze dunkle Blitz. Auch `color-scheme: dark` färbt Rollbalken und Formularelemente bis zum Laden dunkel. Herkunft: nicht in den Teillisten von Schritt 2 bis 4, kein Eintrag in diesem Dokument, `git log -- index.html` nicht gelaufen. `scripts/red-ui/hauptseiten.mjs:43-51` und `:119-128` kennen den Fallback schon, die Änderung ist also älter als dieses Skript oder gleichzeitig entstanden. **Nicht in Schritt 4 anfassen.** In Schritt 6: Herkunft per `git log`, Dauer des Blitzes messen (CPU 4× gedrosselt, kalter Dev-Server), dann entscheiden: Thema aus `localStorage` im Inline-Skript lesen oder Fallback neutral (`color-scheme: light dark`).
+
+### Agent Tester: Fälle für den Lauf
+
+1. **Leer:** Preview (Port 4173), frische Datenbank, alle fünf Seiten bei 320 px hell. Leerzustände bei 15 px noch in der Karte, kein Text unter dem Kartenrand?
+2. **Voll:** Dev-Server mit Demo-Daten. Zusätzlich von Hand: Ernährung 30 Einträge an einem Tag, Training mit Planname aus 60 Zeichen ohne Leerzeichen (`overflowWrap: anywhere` greift?), Fortschritt mit 12 Monaten Gewicht (SVG-Achsen 12 px überlappen?).
+3. **Datum:** `/nutrition`, Tag auf den 31. stellen (Pfeil «Nächster Tag» bis «Donnerstag, 31. Dezember»), 320 px. Zwei Zeilen oder eine?
+4. **Unten:** Jede Seite ans Ende gescrollt, 320 und 390 px. Liegt die letzte Zeile hinter Nav oder FAB? `hauptseiten.mjs` macht das Bild «unten» von selbst.
+5. **Zoom 200 % / Dynamic Type gross:** Nav-Label `max-height: 16px`: Unterlänge von «g» in «Ernährung», «Training» abgeschnitten?
+6. **Langsam:** CPU 4× gedrosselt, Dev-Server kalt, Hellmodus. Wie lange ist die Seite dunkel? Zeit notieren für Schritt 6.
+7. **Theme-Wechsel** hell → dunkel bei offener Seite: springt keine Schrift (alles Tokens, erwartet: nein).
+8. **Komma-Eingabe** «80,5» im Gewichtsfeld (16 px bleibt): kein iOS-Zoom, Wert wird gespeichert.
+9. **Altes Gerät (iPhone 8, iOS 15):** `:where()` in `index.html` gibt es seit Safari 14, `--accent-soft` ist `rgba(…)` (`tokens.css:82`, `:155`), also ohne `color-mix()` und überall sicher. Offen bleibt `backdrop-filter: blur(16px)` auf der Nav: ruckelt es beim Scrollen auf einem iPhone 8?
+10. **Zweimal schnell «Vorheriger Tag»** auf Ernährung: Datum springt zwei Tage, Einträge laden ohne Flackern (`LoadingState` kurz sichtbar?).
+
+### Gegencheck der Vorhersagen aus Schritt 2
+
+Keine Messwerte, darum kein Gegencheck möglich. Die Lint-Erwartung «0 Fehler» bleibt **unbestätigt**. Die Tabellen «Aus dem CSS abgeleitet» (Schritt 2) und «Aus dem Code abgeleitet» (oben) sind weiterhin Vorhersagen.
+
+**Status Schritt 4: geprüft, nicht gelaufen.** Teil 1 und Teil 2 stehen im Code. Fertig ist Schritt 4 erst mit Exit 0 bei allen drei Befehlen, 48 + 48 Bildern angesehen und Nav-Messung gelesen.
+
+**Nächster Schritt:** Ein Schritt mit Befehlsausführung arbeitet die Befehle oben ab und ersetzt in diesem Block jede Zeile «geprüft, nicht gelaufen» und jede «Vorhersage» durch Zahl und Quelle. Erst danach Meldung an ChatGPT «Tokens stehen, Build grün».
