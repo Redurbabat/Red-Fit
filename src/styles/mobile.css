@@ -192,6 +192,12 @@
     transform: none;
     background: var(--accent-soft);
   }
+
+  /* Active tab already sits on the red-tinted selection (12 %), so it needs a stronger press tint. */
+  .bottom-nav__item[aria-current="page"]:active,
+  .bottom-nav__item[aria-current="page"][data-pressed="true"] {
+    background: color-mix(in srgb, var(--accent) 20%, transparent);
+  }
 }
 
 :root[data-reduced-motion="true"] .bottom-nav,
@@ -205,6 +211,11 @@
 :root[data-reduced-motion="true"] .bottom-nav__item[data-pressed="true"] {
   transform: none;
   background: var(--accent-soft);
+}
+
+:root[data-reduced-motion="true"] .bottom-nav__item[aria-current="page"]:active,
+:root[data-reduced-motion="true"] .bottom-nav__item[aria-current="page"][data-pressed="true"] {
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
 }
 
 /* Sticky action area above the bottom nav (e.g. workout controls). */

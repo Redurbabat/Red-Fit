@@ -17,9 +17,17 @@
     <link rel="icon" type="image/png" href="/icons/icon-192.png" />
 
     <title>RED Fit</title>
+    <!-- Boot fallback before the CSS bundle and React load. Matches the dark default (--bg #0f1012).
+         :where() keeps specificity at 0, so base.css (html { background: var(--bg) }) always wins,
+         also for the light theme. A blank white page now only means: nothing was served at all. -->
+    <style>
+      :where(html) { background: #0f1012; color-scheme: dark; }
+      :where(.boot-fallback) { margin: 0; padding: 24px; font: 15px/1.4 system-ui, sans-serif; color: #a1a1aa; }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <!-- React (createRoot) replaces this text. If it stays visible, the JS bundle did not start. -->
+    <div id="root"><p class="boot-fallback">RED Fit lädt …</p></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

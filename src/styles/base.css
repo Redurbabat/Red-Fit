@@ -13,6 +13,8 @@ body {
 
 html {
   -webkit-text-size-adjust: 100%;
+  /* Same as body, so overscroll and the boot fallback in index.html follow the chosen theme. */
+  background: var(--bg);
 }
 
 body {
