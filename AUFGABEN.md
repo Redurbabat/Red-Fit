@@ -148,3 +148,48 @@
       `ExerciseDetailPage.tsx:356`).
 - [ ] Kontrast im Bild bestätigen: `--accent-text`/`--danger-text` (#b91c1c hell, #f87171 dunkel)
       bei Sektions-Aktion, Toast-Aktion, Danger-Button, Feldfehler, Desktop-Nav aktiv.
+
+## Abstands-Raster 4/8/12/16/20/24 (fünf Hauptseiten) — Stand 2026-12-30
+
+Status: **geprüft, nicht gelaufen.** typecheck, lint und build hat der Agent nicht ausgeführt.
+
+### Stehen gelassen (Abweichung > 2 px)
+- [ ] `src/features/settings/SettingsPage.tsx:281` `marginTop: 30` über «Alle lokalen Daten löschen».
+      Nächster Rasterwert 24 (6 px weg). Absichtlich grösserer Abstand vor der Gefahr-Aktion.
+      Besitzer entscheiden: auf `var(--space-6)` (24) setzen oder ein Token `--space-8` (32) anlegen.
+      Sonst keine Zahlenwerte für gap/padding/margin mehr in den fünf Seiten
+      (`TrainingPage.tsx:69` `margin: "0 auto"` ist kein Rasterwert und bleibt).
+
+### Bottom Nav: statisch geprüft, kein Bild
+Rechnung aus `mobile.css` und `components.css` (alle Werte über `--safe-bottom`, das kürzt sich weg):
+- Seitenende: `.app-shell__content` unten = Nav-Höhe 76 + 40 = 116 px Platz. Oberkante Nav = 10 + 76 = 86 px.
+  Letztes Element endet also 30 px über der Nav. Nicht verdeckt.
+- Die Raster-Änderungen (14→16, 10→12, auch `TrainingPage.tsx:368` `marginTop` 16) liegen **über**
+  dem letzten Element. Sie machen die Seite nur länger, der Abstand zur Nav bleibt gleich.
+- Toast: unten bei 76 + 14 = 90 px, 4 px über der Nav. Nicht verdeckt.
+- [ ] **Alter Fund, nicht durch das Raster verursacht:** FAB (`.fab`, 56 px, unten bei 76 + 24 = 100 px,
+      oben bei 156 px) liegt am Seitenende rechts über den unteren 40 px des letzten Elements.
+      Betroffen: der volle Knopf «Manuelles Workout starten» (`TrainingPage.tsx:368`) und
+      «Alle lokalen Daten löschen» (`SettingsPage.tsx:281`), Höhe 52 px. Ursache: unteres Padding
+      von `.app-shell__content` (`mobile.css:14`, +40 px) ist kleiner als die FAB-Oberkante (+80 px).
+      Lösung in CSS (in dieser Runde gesperrt): `+ 40px` auf `+ 96px` (56 px FAB + 24 + 16 Luft).
+- [ ] Mit Bildern bestätigen: 390×844 und 428×926, jede der fünf Seiten ganz nach unten gerollt,
+      Bottom Nav normal und kompakt, mit FAB.
+
+### Bildlauf: warum die ersten Bilder weiss waren
+- Ursache: `fahren.mjs` macht das Bild 600 ms nach «load». Bei kaltem Vite-Server ist der Modulbaum
+  dann noch nicht ausgewertet. Alle CSS-Dateien hängen an `src/main.tsx`, darum war nicht einmal der
+  dunkle Hintergrund da. Der Vergleich «0.0 % anders» war leer gegen leer und zählt nicht.
+- Lösung: `scripts/red-ui/hauptseiten.mjs` als `--vorher`. Es wartet auf `.app-shell`, auf einen
+  gesetzten Body-Hintergrund und auf das gewählte `data-theme`, sonst bricht es ab (kein leeres Bild).
+  Es füllt Demodaten über `seedDemoData()` ein (nur Dev-Server, sonst nur Onboarding fertig) und
+  fährt jede Hauptseite dunkel/hell, oben/unten:
+  `node .red-loop-anhang/skills/red-ui/scripts/fahren.mjs --url http://localhost:5173/ --aus .red-loop-anhang/hauptseiten --vorher scripts/red-ui/hauptseiten.mjs --fenster 390x844@2,428x926@3`
+- [ ] Lauf ausführen und alle 40 Bilder ansehen (noch nicht gelaufen).
+- Systemlauf 2026-12-30: `.red-loop-anhang/ergebnis-1..3.png` sind wieder ganz weiss. Weiss heisst: nicht
+  einmal `base.css` war aktiv (sonst wäre der Body dunkel), also lief `src/main.tsx` beim Bild noch nicht.
+  Statisch geprüft: die fünf Seiten haben keinen Syntaxfehler bei den `var(--space-*)`-Werten, und Routen,
+  `.app-shell`, `seedDemoData`, `updateMetadata`, `data-theme` und die DB `red-fit`, auf die das Modul
+  wartet, gibt es im Code. Die Bilder zählen nicht. RED UI bleibt **nicht OK**, bis der Lauf oben mit
+  `--vorher` gelaufen ist und die 40 Bilder angesehen sind.
+- Offen: Bottom Nav «kompakt» ist im Modul nicht eingestellt; kompakt fehlt im Lauf noch.
