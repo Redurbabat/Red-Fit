@@ -470,7 +470,7 @@ function TodayWorkoutCard({
   return (
     <Card>
       <span style={cardLabelStyle}>Training</span>
-      <p style={{ fontSize: "var(--text-xl)", fontWeight: 700, marginTop: "var(--space-1)" }}>{session.name}</p>
+      <p style={{ fontSize: "var(--text-xl)", fontWeight: 700, marginTop: "var(--space-1)", overflowWrap: "anywhere" }}>{session.name}</p>
       <p style={{ fontSize: "var(--text-md)", color: "var(--text-muted)", marginTop: "var(--space-1)", marginBottom: "var(--space-4)" }}>
         {exerciseCount} {exerciseCount === 1 ? "Übung" : "Übungen"} · ca. {minutes} Min
       </p>
