@@ -7,6 +7,7 @@ import {
   getLocalDateKey,
   getWeekStart,
   greetingForHour,
+  mealTypeForHour,
   parseDateKey,
 } from "./dates";
 
@@ -75,5 +76,24 @@ describe("greetingForHour", () => {
     expect(greetingForHour(13)).toBe("Guten Tag");
     expect(greetingForHour(20)).toBe("Guten Abend");
     expect(greetingForHour(2)).toBe("Guten Abend");
+  });
+});
+
+describe("mealTypeForHour", () => {
+  it("picks the meal by hour, boundaries inclusive", () => {
+    expect(mealTypeForHour(0)).toBe("breakfast");
+    expect(mealTypeForHour(9)).toBe("breakfast");
+    expect(mealTypeForHour(10)).toBe("lunch");
+    expect(mealTypeForHour(13)).toBe("lunch");
+    expect(mealTypeForHour(14)).toBe("snack");
+    expect(mealTypeForHour(16)).toBe("snack");
+    expect(mealTypeForHour(17)).toBe("dinner");
+    expect(mealTypeForHour(23)).toBe("dinner");
+  });
+
+  it("falls back to breakfast for out-of-range input", () => {
+    expect(mealTypeForHour(-1)).toBe("breakfast");
+    expect(mealTypeForHour(24)).toBe("breakfast");
+    expect(mealTypeForHour(Number.NaN)).toBe("breakfast");
   });
 });
