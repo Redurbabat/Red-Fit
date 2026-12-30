@@ -122,7 +122,7 @@
   left: calc(50% - 9px);
   width: 18px;
   height: 2px;
-  border-radius: 2px;
+  border-radius: 2px; /* Mini-Strich, kein Token */
   background: var(--accent);
 }
 
@@ -186,8 +186,11 @@
     transition: none;
   }
 
-  .bottom-nav__item:active {
+  /* Reduced motion: no scale, a calm tint shows the press instead. */
+  .bottom-nav__item:active,
+  .bottom-nav__item[data-pressed="true"] {
     transform: none;
+    background: var(--accent-soft);
   }
 }
 
@@ -196,6 +199,12 @@
 :root[data-reduced-motion="true"] .bottom-nav__label,
 :root[data-reduced-motion="true"] .bottom-nav__selection {
   transition: none;
+}
+
+:root[data-reduced-motion="true"] .bottom-nav__item:active,
+:root[data-reduced-motion="true"] .bottom-nav__item[data-pressed="true"] {
+  transform: none;
+  background: var(--accent-soft);
 }
 
 /* Sticky action area above the bottom nav (e.g. workout controls). */
