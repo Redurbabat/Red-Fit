@@ -35,6 +35,17 @@ export function parseDateKey(key: LocalDateKey): Date {
   return new Date(y, m - 1, d);
 }
 
+/**
+ * Validate a date key coming from outside (e.g. a URL search param).
+ * The round-trip check rejects calendar-impossible values like "2026-13-45"
+ * that would otherwise be stored raw and never be reachable via day nav.
+ * Returns null for anything that is not a real local calendar day.
+ */
+export function parseDateKeyParam(raw: string | null): LocalDateKey | null {
+  if (raw === null || !/^\d{4}-\d{2}-\d{2}$/.test(raw)) return null;
+  return getLocalDateKey(parseDateKey(raw)) === raw ? raw : null;
+}
+
 export function addDays(key: LocalDateKey, days: number): LocalDateKey {
   const date = parseDateKey(key);
   date.setDate(date.getDate() + days);

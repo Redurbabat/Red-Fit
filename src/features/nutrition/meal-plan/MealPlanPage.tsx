@@ -1,6 +1,6 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { ChevronLeft, ChevronRight, Copy, Plus, ShoppingCart, X } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { BottomSheet, ConfirmDialog } from "../../../components/feedback/Modal";
 import { LoadingState } from "../../../components/feedback/states";
@@ -8,6 +8,7 @@ import { useToast } from "../../../components/feedback/ToastProvider";
 import { PageHeader } from "../../../components/layout/PageHeader";
 import { Button, IconButton } from "../../../components/ui/Button";
 import { Card } from "../../../components/ui/Card";
+import { useLocalDateKey } from "../../../hooks/useLocalDateKey";
 import {
   Chip,
   Field,
@@ -35,9 +36,9 @@ import {
 } from "../../../services/storage";
 import {
   addDays,
+  followToday,
   formatDateShortGerman,
   getDayIndex,
-  getLocalDateKey,
   getWeekStart,
   parseDateKey,
   weekdayNameDe,
@@ -62,9 +63,18 @@ export default function MealPlanPage() {
   const navigate = useNavigate();
   const { showToast } = useToast();
 
-  const [weekStart, setWeekStart] = useState<LocalDateKey>(() =>
-    getWeekStart(getLocalDateKey()),
-  );
+  const today = useLocalDateKey();
+  const [weekStart, setWeekStart] = useState<LocalDateKey>(() => getWeekStart(today));
+
+  // After a day change (e.g. past midnight) the plan follows into the new
+  // week only if the current week was shown. The ref is read and written
+  // outside the state updater so a StrictMode double run stays harmless.
+  const prevTodayRef = useRef(today);
+  useEffect(() => {
+    const prev = prevTodayRef.current;
+    prevTodayRef.current = today;
+    setWeekStart((ws) => followToday(ws, getWeekStart(prev), getWeekStart(today)));
+  }, [today]);
 
   // undefined = loading, null = no plan stored for this week yet.
   const plan = useLiveQuery(
@@ -117,7 +127,7 @@ export default function MealPlanPage() {
     );
   }, [plan, weekStart]);
 
-  const isCurrentWeek = weekStart === getWeekStart(getLocalDateKey());
+  const isCurrentWeek = weekStart === getWeekStart(today);
   const weekTitle = `${formatDateShortGerman(weekStart)} – ${formatDateShortGerman(addDays(weekStart, 6))}`;
 
   function openSheet(date: LocalDateKey) {
@@ -388,6 +398,7 @@ export default function MealPlanPage() {
             <DayCard
               key={day.date}
               day={day}
+              today={today}
               foodById={foodById}
               recipeById={recipeById}
               onAdd={() => openSheet(day.date)}
@@ -593,6 +604,8 @@ export default function MealPlanPage() {
 
 interface DayCardProps {
   day: MealPlanDay;
+  /** Current local day key from useLocalDateKey (follows midnight). */
+  today: LocalDateKey;
   foodById: Map<string, FoodItem>;
   recipeById: Map<string, Recipe>;
   onAdd: () => void;
@@ -600,9 +613,17 @@ interface DayCardProps {
   onRemoveEntry: (entryId: string) => void;
 }
 
-function DayCard({ day, foodById, recipeById, onAdd, onCopy, onRemoveEntry }: DayCardProps) {
+function DayCard({
+  day,
+  today,
+  foodById,
+  recipeById,
+  onAdd,
+  onCopy,
+  onRemoveEntry,
+}: DayCardProps) {
   const date = parseDateKey(day.date);
-  const isToday = day.date === getLocalDateKey();
+  const isToday = day.date === today;
 
   // Day macros: sum over food entries only (notes and recipes carry no amount here).
   let kcal = 0;
