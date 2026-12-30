@@ -242,7 +242,7 @@ export default function WorkoutSummaryPage() {
           {records.map((record) => (
             <Card
               key={record.exerciseId}
-              style={{ display: "flex", alignItems: "center", gap: 14 }}
+              style={{ display: "flex", alignItems: "center", gap: "var(--space-4)" }}
             >
               <Trophy size={26} color="var(--accent-2)" style={{ flexShrink: 0 }} aria-hidden="true" />
               <div style={{ minWidth: 0 }}>
@@ -251,7 +251,7 @@ export default function WorkoutSummaryPage() {
                     ? formatKg(record.maxWeightKg)
                     : `${record.maxRepsAtMaxWeight} Wdh. (Eigengewicht)`}
                 </div>
-                <div style={{ fontSize: 13, color: "var(--text-muted)" }}>
+                <div style={{ fontSize: "var(--text-sm)", color: "var(--text-muted)" }}>
                   {record.maxWeightKg > 0
                     ? `Neuer Gewichts- oder Wiederholungsbestwert · ${record.maxRepsAtMaxWeight} Wdh.`
                     : "Neuer Wiederholungsbestwert"}
@@ -266,15 +266,15 @@ export default function WorkoutSummaryPage() {
         <SectionHeader title="Übungen" />
         {log.exerciseLogs.length === 0 ? (
           <Card>
-            <span style={{ color: "var(--text-muted)", fontSize: 14 }}>
+            <span style={{ color: "var(--text-muted)", fontSize: "var(--text-md)" }}>
               Keine Übungen protokolliert.
             </span>
           </Card>
         ) : (
           log.exerciseLogs.map((exerciseLog) => (
             <Card key={exerciseLog.id}>
-              <div style={{ fontWeight: 700, marginBottom: 8 }}>{exerciseLog.name}</div>
-              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+              <div style={{ fontWeight: 700, marginBottom: "var(--space-2)" }}>{exerciseLog.name}</div>
+              <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)" }}>
                 {exerciseLog.setLogs.map((set, index) => (
                   <div key={set.id}>
                     <div
@@ -282,7 +282,7 @@ export default function WorkoutSummaryPage() {
                         display: "flex",
                         justifyContent: "space-between",
                         alignItems: "center",
-                        fontSize: 14,
+                        fontSize: "var(--text-md)",
                         color: set.completed ? "var(--text)" : "var(--text-soft)",
                       }}
                     >
@@ -291,7 +291,7 @@ export default function WorkoutSummaryPage() {
                         style={{
                           display: "inline-flex",
                           alignItems: "center",
-                          gap: 8,
+                          gap: "var(--space-2)",
                           fontVariantNumeric: "tabular-nums",
                           fontWeight: 600,
                         }}
@@ -307,8 +307,8 @@ export default function WorkoutSummaryPage() {
                     {set.notes?.trim() ? (
                       <p
                         style={{
-                          margin: "4px 0 8px",
-                          fontSize: 13,
+                          margin: "var(--space-1) 0 var(--space-2)",
+                          fontSize: "var(--text-sm)",
                           color: "var(--text-muted)",
                           whiteSpace: "pre-wrap",
                           overflowWrap: "anywhere",
@@ -329,12 +329,12 @@ export default function WorkoutSummaryPage() {
         <SectionHeader title="Notiz" />
         {notesConflict ? (
           <div role="alert" style={{
-            padding: 14,
-            marginBottom: 12,
+            padding: "var(--space-4)",
+            marginBottom: "var(--space-3)",
             border: "1px solid var(--warning)",
             borderRadius: "var(--radius-md)",
           }}>
-            <p style={{ marginBottom: 10 }}>
+            <p style={{ marginBottom: "var(--space-3)" }}>
               Diese Trainingsnotizen wurden in einem anderen Fenster verändert.
               Ungespeicherte Änderungen hier werden nicht übernommen.
             </p>
@@ -356,7 +356,7 @@ export default function WorkoutSummaryPage() {
       </section>
 
       <Button
-        style={{ marginTop: 20 }}
+        style={{ marginTop: "var(--space-5)" }}
         onClick={() => {
           // Do not navigate away if the final unsaved note failed to persist.
           void flushNotes(true).then((saved) => {

@@ -73,7 +73,7 @@ function ExerciseForm({ submitLabel, onSubmit }: ExerciseFormProps) {
   };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
       <Field label="Name" error={nameError}>
         {(id) => (
           <TextInput
@@ -253,7 +253,7 @@ export default function ExerciseListPage() {
         }
       />
 
-      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
         <div style={{ display: "flex", justifyContent: "flex-end" }}>
           <Button variant="secondary" small autoWidth onClick={() => setImportOpen(true)}>
             <BookOpen size={16} aria-hidden="true" /> wger-Katalog
@@ -340,7 +340,7 @@ export default function ExerciseListPage() {
         title="wger-Übungen hinzufügen"
         onClose={() => { if (!importBusy) setImportOpen(false); }}
       >
-        <p style={{ fontSize: 14, color: "var(--text-muted)", marginBottom: 14 }}>
+        <p style={{ fontSize: "var(--text-md)", color: "var(--text-muted)", marginBottom: "var(--space-4)" }}>
           Die {BUNDLED_WGER_CATALOG_SIZE} geprüften wger-Übungen sind in RED Fit
           enthalten und auch offline verfügbar. Du kannst sie zunächst ansehen
           und anschließend ausdrücklich importieren. Urheber und
@@ -355,7 +355,7 @@ export default function ExerciseListPage() {
           <BookOpen size={17} aria-hidden="true" />
           {importBusy ? "Katalog wird geladen …" : `Mitgelieferten Katalog ansehen (${BUNDLED_WGER_CATALOG_SIZE})`}
         </Button>
-        <p style={{ fontSize: 13, color: "var(--text-muted)", margin: "16px 0 8px" }}>
+        <p style={{ fontSize: "var(--text-sm)", color: "var(--text-muted)", margin: "var(--space-4) 0 var(--space-2)" }}>
           Alternativ: eigene, lizenzierte wger-JSON-Datei auswählen.
         </p>
         <Field label="JSON-Datei auswählen" error={importError || undefined}>
@@ -372,23 +372,23 @@ export default function ExerciseListPage() {
         </Field>
         {importPreview.length > 0 ? (
           <>
-            <p role="status" style={{ fontWeight: 700, marginBottom: 8 }}>
+            <p role="status" style={{ fontWeight: 700, marginBottom: "var(--space-2)" }}>
               Vorschau: {importPreview.length} Übungen · Urheber und Lizenzen prüfen
             </p>
-            <div style={{ maxHeight: 180, overflowY: "auto", marginBottom: 12 }}>
+            <div style={{ maxHeight: 180, overflowY: "auto", marginBottom: "var(--space-3)" }}>
               {importPreview.slice(0, 20).map((entry) => (
-                <p key={entry.sourceKey} style={{ fontSize: 13, padding: "3px 0" }}>
+                <p key={entry.sourceKey} style={{ fontSize: "var(--text-sm)", padding: "var(--space-1) 0" }}>
                   {entry.name} · {entry.attribution.author} · {entry.attribution.license}
                 </p>
               ))}
               {importPreview.length > 20 ? (
-                <p style={{ fontSize: 13, color: "var(--text-muted)" }}>
+                <p style={{ fontSize: "var(--text-sm)", color: "var(--text-muted)" }}>
                   … und {importPreview.length - 20} weitere
                 </p>
               ) : null}
             </div>
             {importPreview.some((entry) => entry.needsMuscleReview) ? (
-              <p style={{ fontSize: 13, color: "var(--warning)", marginBottom: 12 }}>
+              <p style={{ fontSize: "var(--text-sm)", color: "var(--warning)", marginBottom: "var(--space-3)" }}>
                 {importPreview.filter((entry) => entry.needsMuscleReview).length} Übungen haben
                 keine eindeutige Muskelangabe in der Quelle. Ihre Zuordnung muss
                 nach dem Import geprüft werden.
