@@ -38,10 +38,20 @@ export function clampMin(value: number, min: number): number {
   return value < min ? min : value;
 }
 
-/** Parse a user-typed decimal ("80,5" or "80.5"); returns null when invalid. */
+/**
+ * Strict decimal input: optional leading minus, digits with at most one
+ * "." or "," separator. Rejects hex, exponents, "+", spaces and "Infinity".
+ */
+const DECIMAL_INPUT_PATTERN = /^-?(\d+([.,]\d*)?|[.,]\d+)$/;
+
+/**
+ * Parse a user-typed decimal ("80,5" or "80.5") strictly;
+ * returns null when the text is not a plain decimal number.
+ */
 export function parseDecimalInput(raw: string): number | null {
-  const cleaned = raw.trim().replace(",", ".");
-  if (cleaned === "") return null;
-  const value = Number(cleaned);
+  const trimmed = raw.trim();
+  if (!DECIMAL_INPUT_PATTERN.test(trimmed)) return null;
+  // The pattern allows at most one separator, so a single replace is enough.
+  const value = Number(trimmed.replace(",", "."));
   return Number.isFinite(value) ? value : null;
 }
