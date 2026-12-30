@@ -186,4 +186,10 @@ Rechnung aus `mobile.css` und `components.css` (alle Werte über `--safe-bottom`
   fährt jede Hauptseite dunkel/hell, oben/unten:
   `node .red-loop-anhang/skills/red-ui/scripts/fahren.mjs --url http://localhost:5173/ --aus .red-loop-anhang/hauptseiten --vorher scripts/red-ui/hauptseiten.mjs --fenster 390x844@2,428x926@3`
 - [ ] Lauf ausführen und alle 40 Bilder ansehen (noch nicht gelaufen).
+- Systemlauf 2026-12-30: `.red-loop-anhang/ergebnis-1..3.png` sind wieder ganz weiss. Weiss heisst: nicht
+  einmal `base.css` war aktiv (sonst wäre der Body dunkel), also lief `src/main.tsx` beim Bild noch nicht.
+  Statisch geprüft: die fünf Seiten haben keinen Syntaxfehler bei den `var(--space-*)`-Werten, und Routen,
+  `.app-shell`, `seedDemoData`, `updateMetadata`, `data-theme` und die DB `red-fit`, auf die das Modul
+  wartet, gibt es im Code. Die Bilder zählen nicht. RED UI bleibt **nicht OK**, bis der Lauf oben mit
+  `--vorher` gelaufen ist und die 40 Bilder angesehen sind.
 - Offen: Bottom Nav «kompakt» ist im Modul nicht eingestellt; kompakt fehlt im Lauf noch.
