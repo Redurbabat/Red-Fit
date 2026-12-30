@@ -195,7 +195,7 @@ export default function TrainingPage() {
             <Dumbbell size={26} color="var(--accent)" aria-hidden="true" />
             <div style={{ minWidth: 0 }}>
               <p style={{ fontWeight: 700 }}>Du hast ein laufendes Training</p>
-              <p style={{ fontSize: "var(--text-md)", color: "var(--text-muted)" }}>
+              <p style={{ fontSize: "var(--text-md)", color: "var(--text-muted)", overflowWrap: "anywhere" }}>
                 {activeWorkout.name} · gestartet um {formatTime(activeWorkout.startedAt)}
               </p>
             </div>
@@ -213,7 +213,7 @@ export default function TrainingPage() {
           <span style={{ fontSize: "var(--text-sm)", fontWeight: 600, color: "var(--text-muted)" }}>
             Aktiver Plan
           </span>
-          <p style={{ fontSize: "var(--text-lg)", fontWeight: 700, marginTop: "var(--space-1)" }}>{activePlan.name}</p>
+          <p style={{ fontSize: "var(--text-lg)", fontWeight: 700, marginTop: "var(--space-1)", overflowWrap: "anywhere" }}>{activePlan.name}</p>
           <p style={{ fontSize: "var(--text-md)", color: "var(--text-muted)", marginTop: "var(--space-1)" }}>
             {fitnessGoalLabels[activePlan.goal]} · {activePlan.daysPerWeek}× pro Woche
           </p>
